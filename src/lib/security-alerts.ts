@@ -16,7 +16,7 @@ export interface SecurityEvent {
   details?: unknown;
 }
 
-interface Alert {
+export interface Alert {
   key: string;
   title: string;
   body: string;
@@ -95,6 +95,16 @@ export async function suspicious(e: SecurityEvent): Promise<Alert | null> {
           }
         : null;
     }
+    case "bot.blocked": {
+      const bots = await count({ action: "bot.blocked" }, 60);
+      return bots >= 30
+        ? {
+            key: "bot-burst",
+            title: "הרבה ניסיונות של בוטים",
+            body: `${bots} טפסים נחסמו כחשודים כבוטים בשעה האחרונה (הרשמה או איפוס סיסמה). ההגנה עובדת, אבל כדאי לבדוק מאיפה זה מגיע.`,
+          }
+        : null;
+    }
     case "password.reset_requested": {
       const resets = await count({ action: "password.reset_requested" }, 60);
       return resets >= 20
@@ -135,34 +145,55 @@ export async function suspicious(e: SecurityEvent): Promise<Alert | null> {
 export async function checkSecurityEvent(e: SecurityEvent) {
   try {
     const alert = await suspicious(e);
-    if (!alert) return;
-    const recent = await db.auditLog.findFirst({
-      where: { action: "security.alert", targetId: alert.key, createdAt: { gte: new Date(Date.now() - DEDUPE_MS) } },
-      select: { id: true },
-    });
-    if (recent) return;
-    await db.auditLog.create({
-      data: {
-        action: "security.alert",
-        targetType: "security",
-        targetId: alert.key,
-        actor: "מערכת",
-        ip: e.ip ?? null,
-        details: { title: alert.title, body: alert.body },
-      },
-    });
-    const admins = await db.user.findMany({ where: { role: "ADMIN" }, select: { id: true, email: true } });
-    await queueEmails(
-      admins.map((a) => ({
-        userId: a.id,
-        to: a.email,
-        kind: "INSTANT",
-        subject: `התראת אבטחה: ${alert.title}`,
-        text: `${alert.body}\n\nכל ההתראות ביומן הפעולות: ${appUrl("/admin/audit?group=security")}`,
-      })),
-    );
-    await deliverQueued(10);
+    if (alert) await alertAdmins(alert, { ip: e.ip ?? null });
   } catch (err) {
     console.error("security alert failed", err);
   }
+}
+
+/**
+ * שולח התראה לכל מנהלי המערכת באימייל ורושם אותה ביומן, פעם אחת בשעה לכל נושא (key).
+ * משמש גם להתראות אבטחה וגם לתקלות באתר (src/lib/monitoring.ts)
+ */
+export async function alertAdmins(
+  alert: Alert,
+  {
+    ip = null,
+    action = "security.alert",
+    link = "/admin/audit?group=security",
+    subjectPrefix = "התראת אבטחה",
+  }: {
+    ip?: string | null;
+    action?: string;
+    link?: string;
+    subjectPrefix?: string;
+  } = {},
+): Promise<boolean> {
+  const recent = await db.auditLog.findFirst({
+    where: { action, targetId: alert.key, createdAt: { gte: new Date(Date.now() - DEDUPE_MS) } },
+    select: { id: true },
+  });
+  if (recent) return false;
+  await db.auditLog.create({
+    data: {
+      action,
+      targetType: "security",
+      targetId: alert.key,
+      actor: "מערכת",
+      ip,
+      details: { title: alert.title, body: alert.body },
+    },
+  });
+  const admins = await db.user.findMany({ where: { role: "ADMIN" }, select: { id: true, email: true } });
+  await queueEmails(
+    admins.map((a) => ({
+      userId: a.id,
+      to: a.email,
+      kind: "INSTANT",
+      subject: `${subjectPrefix}: ${alert.title}`,
+      text: `${alert.body}\n\nפרטים ביומן הפעולות: ${appUrl(link)}`,
+    })),
+  );
+  await deliverQueued(10);
+  return true;
 }

@@ -80,7 +80,11 @@ export default async function CustomerLayout({ children }: { children: React.Rea
         <CustomerSidebar
           businessName={customer.businessName}
           cuisine={customer.cuisine}
-          saved={saved.map((b) => ({ id: b.id, name: b.name, lastCheck: b.runs[0]?.createdAt.toISOString() ?? null }))}
+          saved={saved.map((b) => ({
+            id: b.id,
+            name: b.name,
+            checkedDaysAgo: b.runs[0] ? Math.floor((Date.now() - b.runs[0].createdAt.getTime()) / 86_400_000) : null,
+          }))}
           replies={inquiryReplies + matchReplies}
           reviewsAboutMe={reviewsAboutMe}
           unread={unread}

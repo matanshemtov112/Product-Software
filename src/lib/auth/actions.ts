@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { VOLUME_RANGES } from "@/lib/customer/volume";
 import { audit, clientIp } from "@/lib/audit";
+import { BOT_MESSAGE, botReason } from "@/lib/bot/guard";
 import { db } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { isValidIsraeliNumber } from "@/lib/business-number";
@@ -167,8 +168,14 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
   const parsed = registerSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "פרטים חסרים" };
   const data = parsed.data;
+  const ip = await clientIp();
+  const bot = await botReason(form, { minSeconds: 3, ip });
+  if (bot) {
+    await audit({ action: "bot.blocked", targetType: "Form", details: { form: "register", reason: bot, ip } });
+    return { error: BOT_MESSAGE };
+  }
   // נספרות רק הרשמות שהצליחו, כך שטעות הקלדה או אימייל קיים לא חוסמים משתמש אמיתי לשעה
-  const registerKey = `register:${await clientIp()}`;
+  const registerKey = `register:${ip}`;
   if (await rateLimit.blocked(registerKey, LIMITS.register)) {
     return { error: "יותר מדי הרשמות מהכתובת הזו. נסו שוב מאוחר יותר." };
   }

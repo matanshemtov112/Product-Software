@@ -28,6 +28,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # עוצר אם יש פרצה ידועה ברמה גבוהה בספריות שהאתר משתמש בהן
+      - run: npm audit --omit=dev --audit-level=high
       - run: npx prisma migrate deploy
       - run: npm run db:seed
       - run: npm run lint

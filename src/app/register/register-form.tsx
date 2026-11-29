@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Field, FormError, Input, Select, SubmitButton } from "@/components/form";
 import { register } from "@/lib/auth/actions";
 import { KindToggle } from "@/components/kind-toggle";
+import { BotFields } from "@/components/bot-fields";
 import { VOLUME_RANGES } from "@/lib/customer/volume";
 
 const BUSINESS_TYPES = ["מסעדה", "בית קפה", "קייטרינג", "מלון", "מאפייה", "יצרן מזון", "אחר"];
@@ -13,9 +14,13 @@ const BUSINESS_TYPES = ["מסעדה", "בית קפה", "קייטרינג", "מל
 export function RegisterForm({
   regions,
   initialKind,
+  stamp,
+  siteKey,
 }: {
   regions: { id: string; name: string }[];
   initialKind: "customer" | "supplier";
+  stamp: string;
+  siteKey: string | null;
 }) {
   const [kind, setKind] = useState(initialKind);
   const [state, action, pending] = useActionState(register, {});
@@ -23,6 +28,7 @@ export function RegisterForm({
   return (
     <ActionForm action={action} className="flex flex-col gap-4">
       <KindToggle value={kind} onChange={setKind} />
+      <BotFields stamp={stamp} siteKey={siteKey} />
 
       <Field label="שם מלא">
         <Input name="name" autoComplete="name" required />

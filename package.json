@@ -25,13 +25,13 @@
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "read-excel-file": "9.3.14",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
     "@types/leaflet": "^1.9.20",
-    "@types/node": "^20",
+    "@types/node": "^22.20.7",
     "@types/qrcode": "^1.5.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -41,9 +41,14 @@
     "tailwindcss": "^4",
     "tsx": "^4.20.6",
     "typescript": "^5",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
+  },
+  "overrides": {
+    "postcss": "^8.5.34",
+    "deepmerge-ts": "^8.0.2",
+    "effect": "^3.22.5"
   }
 }

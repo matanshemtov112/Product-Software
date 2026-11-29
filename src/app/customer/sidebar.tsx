@@ -7,9 +7,8 @@ import { BellLink } from "@/components/notifications/bell-link";
 import { Needs } from "@/components/needs";
 
 /** כמה זמן עבר מהבדיקה האחרונה, בניסוח קצר */
-function since(iso: string | null) {
-  if (!iso) return "לא נבדק";
-  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000);
+function since(days: number | null) {
+  if (days === null) return "לא נבדק";
   if (days < 1) return "נבדק היום";
   if (days < 30) return `נבדק לפני ${days} ימים`;
   return "הגיע הזמן לבדוק";
@@ -28,7 +27,8 @@ export function CustomerSidebar({
   agreements: number;
   businessName: string;
   cuisine: string;
-  saved: { id: string; name: string; lastCheck: string | null }[];
+  /** ימים מאז הבדיקה האחרונה, מחושב בשרת כדי שהטקסט יהיה זהה בשרת ובדפדפן */
+  saved: { id: string; name: string; checkedDaysAgo: number | null }[];
   replies: number;
   reviewsAboutMe: number;
   unread: number;
@@ -81,7 +81,7 @@ export function CustomerSidebar({
           ) : (
             <ul className="flex flex-col gap-0.5">
               {saved.map((b) => {
-                const stale = since(b.lastCheck) === "הגיע הזמן לבדוק";
+                const stale = since(b.checkedDaysAgo) === "הגיע הזמן לבדוק";
                 return (
                   <li key={b.id}>
                     <Link
@@ -91,7 +91,7 @@ export function CustomerSidebar({
                       <span className="min-w-0">
                         <span className="block truncate">{b.name}</span>
                         <span className={`block text-xs ${stale ? "text-accent" : "text-muted"}`}>
-                          {since(b.lastCheck)}
+                          {since(b.checkedDaysAgo)}
                         </span>
                       </span>
                     </Link>

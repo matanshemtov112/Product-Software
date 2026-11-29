@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { getSession } from "@/lib/auth/current";
 import { logout } from "@/lib/auth/actions";
@@ -8,6 +8,16 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "השוואת ספקים",
   description: "השוואת ספקים וסלי רכש לעסקי מזון",
+  applicationName: "השוואת ספקים",
+  appleWebApp: { capable: true, title: "השוואת ספקים", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#faf6ef",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

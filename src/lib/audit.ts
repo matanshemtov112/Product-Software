@@ -56,6 +56,9 @@ export const AUDIT_LABEL: Record<string, string> = {
   "phone.changed": "טלפון הוחלף ואומת",
   "phone.conflict": "טלפון של חשבון מסוג אחר נחסם",
   "register.suspect": "עסק סומן לבדיקה (ייתכן ספק)",
+  "bot.blocked": "טופס נחסם כחשוד כבוט",
+  "app.error": "תקלה באתר",
+  "app.alert": "התראה על תקלה באתר",
   "register.blocked_supplier": "הרשמת עסק נחסמה (ח.פ. של ספק)",
   "customer.suspect_cleared": "סימון חשד הוסר",
   "customer.blocked": "עסק נחסם",
@@ -129,6 +132,7 @@ const SECURITY_ACTIONS = new Set([
   "register.suspect",
   "register.blocked_supplier",
   "phone.conflict",
+  "bot.blocked",
 ]);
 
 export async function audit(entry: AuditEntry) {

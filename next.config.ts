@@ -9,11 +9,13 @@ function contentSecurityPolicy() {
   return [
     "default-src 'self'",
     // Next.js מוסיף קוד קטן בתוך הדף; בפיתוח הוא צריך גם eval
-    `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
+    // challenges.cloudflare.com: בדיקת "אני לא רובוט" בהרשמה, רק כשמוגדר TURNSTILE_SITE_KEY
+    `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com${dev ? " 'unsafe-eval'" : ""}`,
+    "frame-src https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https://tile.openstreetmap.org https://upload.wikimedia.org https://thumb.wikimedia.org https://images.openfoodfacts.org https://static.openfoodfacts.org",
     "font-src 'self' data:",
-    `connect-src 'self'${dev ? " ws:" : ""}`,
+    `connect-src 'self' https://challenges.cloudflare.com${dev ? " ws:" : ""}`,
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

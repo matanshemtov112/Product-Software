@@ -981,6 +981,15 @@ async function main() {
   ] as const;
   for (const u of staff) await db.user.create({ data: { ...u, passwordHash } });
 
+  // חשבונות הדמו נחשבים כבעלי טלפון מאומת, כדי שאפשר להיכנס בלי SMS (לכל אחד מספר דמו משלו)
+  const demoUsers = await db.user.findMany({ where: { role: { not: "ADMIN" } }, orderBy: { email: "asc" } });
+  for (const [i, u] of demoUsers.entries()) {
+    await db.user.update({
+      where: { id: u.id },
+      data: { phone: u.phone ?? `050-00001${String(i).padStart(2, "0")}`, phoneVerifiedAt: new Date() },
+    });
+  }
+
   console.log(
     `Seeded ${REGIONS.length} regions, ${CATEGORIES.length} categories, ${PRODUCTS.length} products, ${SUPPLIERS.length} suppliers. Demo password: ${DEMO_PASSWORD}`,
   );

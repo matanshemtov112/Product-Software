@@ -22,8 +22,13 @@ const GROUPS: { key: string; label: string; actions: string[] }[] = [
       "password.reset_requested",
       "password.reset",
       "logout.everywhere",
+      "bot.blocked",
+      "register.suspect",
+      "register.blocked_supplier",
+      "phone.conflict",
     ],
   },
+  { key: "errors", label: "תקלות", actions: ["app.error", "app.alert"] },
   {
     key: "logins",
     label: "כניסות",

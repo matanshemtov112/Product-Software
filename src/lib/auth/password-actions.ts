@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { audit, clientIp } from "@/lib/audit";
+import { BOT_MESSAGE, botReason } from "@/lib/bot/guard";
 import { db } from "@/lib/db";
 import { appUrl, deliverQueued, queueEmails } from "@/lib/email";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
@@ -68,6 +69,11 @@ export async function requestPasswordReset(_: PasswordFormState, form: FormData)
   const email = z.string().trim().toLowerCase().email().safeParse(form.get("email"));
   if (!email.success) return { error: "נא למלא אימייל תקין" };
   const ip = (await clientIp()) ?? "unknown";
+  const bot = await botReason(form, { minSeconds: 2, ip: ip === "unknown" ? null : ip });
+  if (bot) {
+    await audit({ action: "bot.blocked", targetType: "Form", details: { form: "forgot-password", reason: bot, ip } });
+    return { error: BOT_MESSAGE };
+  }
   const allowed =
     (await rateLimit.hit(`reset-ip:${ip}`, LIMITS.passwordReset)) &&
     (await rateLimit.hit(`reset:${email.data}`, LIMITS.passwordReset));
