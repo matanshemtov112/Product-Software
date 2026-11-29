@@ -389,3 +389,37 @@ export async function reviewDocument(form: FormData) {
   await syncVerification(doc.supplierId);
   revalidatePath("/admin", "layout");
 }
+
+/** עסק שסומן כחשוד (ייתכן ספק שנרשם כעסק): הסרת החשד, חסימה או ביטול חסימה */
+export async function decideSuspectCustomer(form: FormData) {
+  await requireRole("ADMIN");
+  const customerId = str(form, "customerId");
+  const decision = str(form, "decision");
+  const customer = await db.customer.findUnique({
+    where: { id: customerId },
+    select: { id: true, businessName: true },
+  });
+  if (!customer) return;
+  if (decision === "clear") {
+    await db.customer.update({ where: { id: customer.id }, data: { suspectReason: null, suspectAt: null } });
+    await audit({
+      action: "customer.suspect_cleared",
+      targetType: "customer",
+      targetId: customer.id,
+      details: { business: customer.businessName },
+    });
+  } else if (decision === "block" || decision === "unblock") {
+    const blocked = decision === "block";
+    await db.customer.update({ where: { id: customer.id }, data: { blockedAt: blocked ? new Date() : null } });
+    // חסימה מנתקת מיד את כל המשתמשים של העסק
+    if (blocked)
+      await db.user.updateMany({ where: { customerId: customer.id }, data: { sessionVersion: { increment: 1 } } });
+    await audit({
+      action: blocked ? "customer.blocked" : "customer.unblocked",
+      targetType: "customer",
+      targetId: customer.id,
+      details: { business: customer.businessName },
+    });
+  }
+  revalidatePath("/admin/users");
+}

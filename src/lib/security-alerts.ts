@@ -56,6 +56,20 @@ export async function suspicious(e: SecurityEvent): Promise<Alert | null> {
           }
         : null;
     }
+    case "register.suspect": {
+      const d = (e.details ?? {}) as { business?: string; reason?: string };
+      return {
+        key: `register-suspect:${e.userId ?? e.actor}`,
+        title: "ייתכן שספק נרשם כעסק",
+        body: `העסק ${d.business ?? e.actor ?? ""} סומן לבדיקה: ${d.reason ?? ""}. אפשר לבדוק בעמוד המשתמשים בניהול.`,
+      };
+    }
+    case "register.blocked_supplier":
+      return {
+        key: `register-blocked:${e.actor}`,
+        title: "ניסיון להירשם כעסק עם ח.פ. של ספק",
+        body: `${e.actor ?? "מישהו"} ניסה להירשם כעסק עם ח.פ. של ספק רשום (כתובת ${e.ip ?? "לא ידועה"}). ההרשמה נחסמה.`,
+      };
     case "2fa.disabled":
       return {
         key: `2fa-off:${e.userId}`,

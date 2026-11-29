@@ -131,6 +131,14 @@ export default async function CustomerHome() {
 
   return (
     <div className="flex flex-col gap-4">
+      {!customer.companyNumber && !customer.ownerSupplierId && (
+        <p role="status" className="rounded-md bg-accent-soft px-4 py-3 text-sm">
+          חסר לנו הח.פ. או מספר העוסק של העסק.{" "}
+          <Link href="/customer/profile#company-number" className="font-medium text-accent">
+            להשלמה בפרטי העסק
+          </Link>
+        </p>
+      )}
       <div>
         <h1 className="text-3xl font-bold">
           {greeting()}, {customer.businessName}

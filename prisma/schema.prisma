@@ -192,6 +192,13 @@ model Region {
 model Customer {
   id                   String                 @id @default(cuid())
   businessName         String
+  /// ח.פ. או עוסק מורשה. חובה בהרשמה מאז 2026-11-29 (null בעסקים ותיקים עד שישלימו). לא יכול להיות של ספק
+  companyNumber        String?
+  /// סיבה לחשד שזה ספק שנרשם כעסק (טלפון או דומיין של ספק); null = אין חשד. צוות הפלטפורמה בודק
+  suspectReason        String?
+  suspectAt            DateTime?
+  /// צוות הפלטפורמה חסם את העסק (למשל ספק שהתחזה לעסק): המשתמשים שלו לא נכנסים לאזור העסק
+  blockedAt            DateTime?
   businessType         String
   city                 String
   /// כתובת העסק (רחוב ומספר)
@@ -228,6 +235,8 @@ model Customer {
   notifications        Notification[]
   supplierBlocks       SupplierBlock[]
   createdAt            DateTime               @default(now())
+
+  @@index([companyNumber])
 }
 
 model Supplier {

@@ -52,6 +52,12 @@ export const AUDIT_LABEL: Record<string, string> = {
   "side.switched": "מעבר בין צד הספק לצד הקנייה",
   "buying.opened": "פתיחת חשבון קנייה לספק",
   register: "הרשמה",
+  "register.suspect": "עסק סומן לבדיקה (ייתכן ספק)",
+  "register.blocked_supplier": "הרשמת עסק נחסמה (ח.פ. של ספק)",
+  "customer.suspect_cleared": "סימון חשד הוסר",
+  "customer.blocked": "עסק נחסם",
+  "customer.unblocked": "חסימת עסק בוטלה",
+  "business.number_added": "ח.פ. נוסף לעסק",
   "price.changed": "שינוי מחיר",
   "price.held": "שינוי מחיר גדול ממתין לאישור",
   "price.promotion-ended": "סיום מבצע",
@@ -117,6 +123,8 @@ const SECURITY_ACTIONS = new Set([
   "login.mfa_failed",
   "2fa.disabled",
   "2fa.disable_failed",
+  "register.suspect",
+  "register.blocked_supplier",
 ]);
 
 export async function audit(entry: AuditEntry) {

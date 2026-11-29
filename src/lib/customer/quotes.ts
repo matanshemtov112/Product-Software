@@ -32,6 +32,8 @@ export const customerForUser = cache(async (userId: string) => {
   // משתמש שהמנהל הסיר מהצוות חוזר להתחברות
   if (!user) redirect("/login");
   if (!user.customer) throw new Error("User is not linked to a customer");
+  // עסק שצוות הפלטפורמה חסם (למשל ספק שנרשם כעסק כדי לראות מחירי מתחרים)
+  if (user.customer.blockedAt) redirect("/no-access?blocked=1");
   return user.customer;
 });
 

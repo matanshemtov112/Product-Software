@@ -42,6 +42,9 @@ export function RegisterForm({
           <Field label="שם העסק">
             <Input name="businessName" required />
           </Field>
+          <Field label="ח.פ. או מספר עוסק מורשה">
+            <Input name="companyNumber" inputMode="numeric" pattern="[\d\s-]{9,11}" dir="ltr" required />
+          </Field>
           <Field label="סוג העסק">
             <Select name="businessType" defaultValue={BUSINESS_TYPES[0]}>
               {BUSINESS_TYPES.map((t) => (

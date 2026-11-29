@@ -7,6 +7,7 @@ import { volumeRangeFor } from "@/lib/customer/volume";
 import { CuisinePicker } from "../cuisine-picker";
 import { BusinessForm } from "./business-form";
 import { KosherForm } from "./kosher-form";
+import { CompanyNumberForm } from "./company-number-form";
 
 export default async function CustomerProfile() {
   const session = await requireRole("CUSTOMER");
@@ -23,8 +24,14 @@ export default async function CustomerProfile() {
         <h1 className="text-2xl font-bold">פרטי העסק</h1>
         <p className="text-sm text-muted">
           {customer.businessName} · {customer.businessType} · {customer.region.name}
+          {customer.companyNumber && ` · ח.פ. ${customer.companyNumber}`}
         </p>
       </div>
+      {!customer.companyNumber && !customer.ownerSupplierId && (
+        <Card title="ח.פ. או מספר עוסק" id="company-number">
+          {manager ? <CompanyNumberForm /> : <p className="text-sm text-muted">רק מנהל העסק יכול להשלים את הח.פ.</p>}
+        </Card>
+      )}
       <Card title="כתובת והיקף רכש">
         <BusinessForm
           city={customer.city}

@@ -9,8 +9,22 @@ export const dynamic = "force-dynamic";
 const HOME = { CUSTOMER: "/customer", SUPPLIER: "/supplier", ADMIN: "/admin" } as const;
 
 /** לכאן מגיעים כשעובד מנסה פעולה שהתפקיד שלו לא מרשה */
-export default async function NoAccessPage({ searchParams }: { searchParams: Promise<{ need?: string }> }) {
-  const { need } = await searchParams;
+export default async function NoAccessPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ need?: string; blocked?: string }>;
+}) {
+  const { need, blocked } = await searchParams;
+  if (blocked) {
+    return (
+      <div className="mx-auto flex max-w-lg flex-col gap-4">
+        <h1 className="text-2xl font-bold">החשבון חסום</h1>
+        <Card>
+          <p>צוות הפלטפורמה חסם את חשבון העסק הזה. אם לדעתכם זו טעות, פנו אלינו ונבדוק.</p>
+        </Card>
+      </div>
+    );
+  }
   const session = await getSession();
   const role = session ? await teamRoleOf(session.userId) : null;
   const reason = need && need in DENIED ? DENIED[need as Permission] : "התפקיד שלכם לא מאפשר את הפעולה הזו.";

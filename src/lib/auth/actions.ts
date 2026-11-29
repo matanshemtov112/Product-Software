@@ -7,6 +7,8 @@ import { VOLUME_RANGES } from "@/lib/customer/volume";
 import { audit, clientIp } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/db-errors";
+import { isValidIsraeliNumber } from "@/lib/business-number";
+import { checkCustomerIdentity } from "@/lib/customer/identity";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { getSession, revocationKey } from "./current";
 import { dummyHash, hashPassword, verifyPassword } from "./password";
@@ -91,10 +93,24 @@ const accountFields = {
   phone: z.string().trim().optional(),
 };
 
+/** ח.פ. או עוסק מורשה: 9 ספרות עם ספרת ביקורת תקינה */
+const businessNumber = (label: string) =>
+  z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/[\s-]/g, ""))
+    .pipe(
+      z
+        .string()
+        .regex(/^\d{9}$/, `${label} צריך להיות 9 ספרות`)
+        .refine(isValidIsraeliNumber, `${label} לא תקין. בדקו שהקלדתם נכון`),
+    );
+
 const customerSchema = z.object({
   ...accountFields,
   kind: z.literal("customer"),
   businessName: z.string().trim().min(2, "נא למלא שם עסק"),
+  companyNumber: businessNumber("ח.פ. או מספר עוסק"),
   businessType: z.string().trim().min(2, "נא לבחור סוג עסק"),
   city: z.string().trim().min(2, "נא למלא עיר"),
   address: z.string().trim().max(120, "הכתובת ארוכה מדי").optional(),
@@ -107,10 +123,7 @@ const supplierSchema = z.object({
   ...accountFields,
   kind: z.literal("supplier"),
   companyName: z.string().trim().min(2, "נא למלא שם חברה"),
-  companyNumber: z
-    .string()
-    .trim()
-    .regex(/^\d{9}$/, "ח.פ. צריך להיות 9 ספרות"),
+  companyNumber: businessNumber("ח.פ."),
 });
 
 /** היקף הרכש הכולל שנבחר בהרשמה, כשדות לשמירה */
@@ -152,6 +165,20 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
   const account = { name: data.name, email: data.email, phone: data.phone || null, passwordHash };
 
   if (data.kind === "customer") {
+    // ספק שנרשם כעסק כדי לראות את מחירי המתחרים: ח.פ. של ספק נחסם, טלפון או דומיין של ספק מסומנים לבדיקה
+    const identity = await checkCustomerIdentity({
+      companyNumber: data.companyNumber,
+      phone: data.phone,
+      email: data.email,
+    });
+    if (identity.block) {
+      await audit({
+        action: "register.blocked_supplier",
+        actor: data.email,
+        details: { companyNumber: data.companyNumber },
+      });
+      return { error: identity.block };
+    }
     const user = await createAccount(() =>
       db.user.create({
         data: {
@@ -162,6 +189,9 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
           customer: {
             create: {
               businessName: data.businessName,
+              companyNumber: data.companyNumber,
+              suspectReason: identity.suspect?.reason ?? null,
+              suspectAt: identity.suspect ? new Date() : null,
               businessType: data.businessType,
               city: data.city,
               address: data.address || null,
@@ -181,8 +211,17 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
       userId: user.id,
       actor: user.name,
       targetType: "customer",
-      details: { email: user.email },
+      details: { email: user.email, companyNumber: data.companyNumber },
     });
+    if (identity.suspect) {
+      await audit({
+        action: "register.suspect",
+        userId: user.id,
+        actor: user.name,
+        targetType: "customer",
+        details: { email: user.email, business: data.businessName, reason: identity.suspect.reason },
+      });
+    }
     redirect(HOME_BY_ROLE.CUSTOMER);
   }
 
@@ -209,6 +248,25 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
   );
   if ("error" in user) return user;
   await rateLimit.hit(registerKey, LIMITS.register);
+  // עסק שכבר רשום עם אותו ח.פ.: מסמנים אותו לבדיקה (ייתכן שהספק פתח קודם חשבון עסק)
+  const sameNumber = await db.customer.findMany({
+    where: { companyNumber: data.companyNumber, ownerSupplierId: null },
+    select: { id: true, businessName: true },
+  });
+  if (sameNumber.length > 0) {
+    const reason = `אותו ח.פ. כמו הספק ${data.companyName}`;
+    await db.customer.updateMany({
+      where: { id: { in: sameNumber.map((c) => c.id) } },
+      data: { suspectReason: reason, suspectAt: new Date() },
+    });
+    await audit({
+      action: "register.suspect",
+      userId: user.id,
+      actor: user.name,
+      targetType: "customer",
+      details: { business: sameNumber.map((c) => c.businessName).join(", "), reason },
+    });
+  }
   await startSession(user);
   await audit({
     action: "register",

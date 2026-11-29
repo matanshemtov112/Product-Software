@@ -16,6 +16,8 @@ import { analyzeBasket, customerForUser, getBasket } from "@/lib/customer/quotes
 import { CUISINES } from "@/lib/customer/templates";
 import { VOLUME_RANGES } from "@/lib/customer/volume";
 import { isKosherLevel } from "@/lib/kosher";
+import { isValidIsraeliNumber } from "@/lib/business-number";
+import { checkCustomerIdentity } from "@/lib/customer/identity";
 import { notify } from "@/lib/notifications";
 import { shekels } from "@/lib/format";
 import { db } from "@/lib/db";
@@ -79,6 +81,34 @@ export async function saveBusinessDetails(_: FormState, form: FormData): Promise
     },
   });
   await audit({ action: "business.updated", targetType: "customer", targetId: customer.id, details: parsed.data });
+  revalidatePath("/customer", "layout");
+  return { saved: true };
+}
+
+/** השלמת ח.פ. לעסק ותיק שנרשם לפני שזה היה חובה. אחרי שנשמר, שינוי רק דרך צוות הפלטפורמה */
+export async function saveCompanyNumber(_: FormState, form: FormData): Promise<FormState & { saved?: boolean }> {
+  const session = await requireRole("CUSTOMER");
+  const customer = await customerForUser(session.userId);
+  if (!(await isManager(session.userId))) return { error: "רק מנהל יכול לשנות את פרטי העסק" };
+  if (customer.companyNumber) return { error: "הח.פ. כבר שמור. לשינוי פנו לצוות הפלטפורמה" };
+  const value = String(form.get("companyNumber") ?? "").replace(/[\s-]/g, "");
+  if (!/^\d{9}$/.test(value)) return { error: "ח.פ. או מספר עוסק צריך להיות 9 ספרות" };
+  if (!isValidIsraeliNumber(value)) return { error: "ח.פ. או מספר עוסק לא תקין. בדקו שהקלדתם נכון" };
+  const identity = await checkCustomerIdentity({ companyNumber: value });
+  if (identity.block) {
+    await audit({
+      action: "register.blocked_supplier",
+      details: { companyNumber: value, customer: customer.businessName },
+    });
+    return { error: identity.block };
+  }
+  await db.customer.updateMany({ where: { id: customer.id, companyNumber: null }, data: { companyNumber: value } });
+  await audit({
+    action: "business.number_added",
+    targetType: "customer",
+    targetId: customer.id,
+    details: { companyNumber: value },
+  });
   revalidatePath("/customer", "layout");
   return { saved: true };
 }
