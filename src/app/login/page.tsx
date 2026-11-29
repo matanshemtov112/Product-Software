@@ -1,9 +1,26 @@
 import Link from "next/link";
 import { Card } from "@/components/form";
+import { getSession } from "@/lib/auth/current";
+import { HOME_BY_ROLE, type Role } from "@/lib/auth/session";
 import { LoginForm } from "./login-form";
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ kind?: string; out?: string }> }) {
-  const { kind, out } = await searchParams;
+const SIDE: Record<Role, string> = { CUSTOMER: "עסק", SUPPLIER: "ספק", ADMIN: "מנהל מערכת" };
+const AREA_ROLE: [string, Role][] = [
+  ["/customer", "CUSTOMER"],
+  ["/supplier", "SUPPLIER"],
+  ["/admin", "ADMIN"],
+];
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ kind?: string; out?: string; next?: string }>;
+}) {
+  const { kind, out, next } = await searchParams;
+  // מחוברים כבר, אבל ניסו לפתוח אזור של סוג חשבון אחר: מסבירים במקום להיראות כמו ניתוק
+  const session = await getSession();
+  const wanted = next ? AREA_ROLE.find(([prefix]) => next.startsWith(prefix))?.[1] : undefined;
+  const otherSide = session && wanted && wanted !== session.role ? wanted : null;
   return (
     <div className="mx-auto flex max-w-sm flex-col gap-4">
       <h1 className="text-2xl font-bold">כניסה</h1>
@@ -12,8 +29,20 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           יצאתם מהחשבון בכל המכשירים.
         </p>
       )}
+      {session && (
+        <div role="status" className="flex flex-col gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm">
+          <p>
+            אתם כבר מחוברים כ-{session.name} ({SIDE[session.role]}).
+            {otherSide &&
+              ` הדף שפתחתם שייך לחשבון ${SIDE[otherSide]}. כדי להיכנס אליו, התחברו כאן עם חשבון ה${SIDE[otherSide]}.`}
+          </p>
+          <Link href={HOME_BY_ROLE[session.role]} className="font-medium text-accent">
+            חזרה לחשבון שלי
+          </Link>
+        </div>
+      )}
       <Card>
-        <LoginForm initialKind={kind === "supplier" ? "supplier" : "customer"} />
+        <LoginForm initialKind={kind === "supplier" || otherSide === "SUPPLIER" ? "supplier" : "customer"} />
       </Card>
       <p className="text-sm text-muted">
         אין לכם חשבון?{" "}

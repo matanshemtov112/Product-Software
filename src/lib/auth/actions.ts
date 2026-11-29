@@ -6,11 +6,12 @@ import { z } from "zod";
 import { VOLUME_RANGES } from "@/lib/customer/volume";
 import { audit, clientIp } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { isUniqueViolation } from "@/lib/db-errors";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
-import { getSession, tokenHash } from "./current";
+import { getSession, revocationKey } from "./current";
 import { dummyHash, hashPassword, verifyPassword } from "./password";
 import { beginMfa, startSession } from "./start-session";
-import { HOME_BY_ROLE, SESSION_COOKIE, SESSION_MAX_AGE, verifySession } from "./session";
+import { HOME_BY_ROLE, revokeUntil, SESSION_COOKIE, verifySession } from "./session";
 
 export interface FormState {
   error?: string;
@@ -71,9 +72,10 @@ export async function logout() {
   if (token && session) {
     const now = new Date();
     await db.revokedSession.deleteMany({ where: { expiresAt: { lt: now } } });
+    const key = revocationKey(session, token);
     await db.revokedSession.upsert({
-      where: { tokenHash: tokenHash(token) },
-      create: { tokenHash: tokenHash(token), expiresAt: new Date(now.getTime() + SESSION_MAX_AGE * 1000) },
+      where: { tokenHash: key },
+      create: { tokenHash: key, expiresAt: revokeUntil(session) },
       update: {},
     });
     await audit({ action: "logout", userId: session.userId, actor: session.name });
@@ -120,13 +122,26 @@ function totalVolumeFields(key: string | undefined) {
   };
 }
 
+/** יצירת חשבון: אם אותו אימייל או ח.פ. נרשם באותו רגע במקום אחר, מחזירים הודעה במקום שגיאת שרת */
+async function createAccount<T>(create: () => Promise<T>): Promise<T | { error: string }> {
+  try {
+    return await create();
+  } catch (e) {
+    if (isUniqueViolation(e, "email")) return { error: "כבר קיים חשבון עם האימייל הזה" };
+    if (isUniqueViolation(e, "companyNumber")) return { error: "ספק עם ח.פ. הזה כבר רשום" };
+    throw e;
+  }
+}
+
 const registerSchema = z.discriminatedUnion("kind", [customerSchema, supplierSchema]);
 
 export async function register(_: FormState, form: FormData): Promise<FormState> {
   const parsed = registerSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "פרטים חסרים" };
   const data = parsed.data;
-  if (!(await rateLimit.hit(`register:${await clientIp()}`, LIMITS.register))) {
+  // נספרות רק הרשמות שהצליחו, כך שטעות הקלדה או אימייל קיים לא חוסמים משתמש אמיתי לשעה
+  const registerKey = `register:${await clientIp()}`;
+  if (await rateLimit.blocked(registerKey, LIMITS.register)) {
     return { error: "יותר מדי הרשמות מהכתובת הזו. נסו שוב מאוחר יותר." };
   }
 
@@ -137,25 +152,29 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
   const account = { name: data.name, email: data.email, phone: data.phone || null, passwordHash };
 
   if (data.kind === "customer") {
-    const user = await db.user.create({
-      data: {
-        ...account,
-        role: "CUSTOMER",
-        isManager: true,
-        teamRole: "MANAGER",
-        customer: {
-          create: {
-            businessName: data.businessName,
-            businessType: data.businessType,
-            city: data.city,
-            address: data.address || null,
-            ...totalVolumeFields(data.totalVolume),
-            regionId: data.regionId,
-            preference: data.preference,
+    const user = await createAccount(() =>
+      db.user.create({
+        data: {
+          ...account,
+          role: "CUSTOMER",
+          isManager: true,
+          teamRole: "MANAGER",
+          customer: {
+            create: {
+              businessName: data.businessName,
+              businessType: data.businessType,
+              city: data.city,
+              address: data.address || null,
+              ...totalVolumeFields(data.totalVolume),
+              regionId: data.regionId,
+              preference: data.preference,
+            },
           },
         },
-      },
-    });
+      }),
+    );
+    if ("error" in user) return user;
+    await rateLimit.hit(registerKey, LIMITS.register);
     await startSession(user);
     await audit({
       action: "register",
@@ -170,22 +189,26 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
   if (await db.supplier.findUnique({ where: { companyNumber: data.companyNumber } })) {
     return { error: "ספק עם ח.פ. הזה כבר רשום" };
   }
-  const user = await db.user.create({
-    data: {
-      ...account,
-      role: "SUPPLIER",
-      isManager: true,
-      teamRole: "MANAGER",
-      supplier: {
-        create: {
-          companyName: data.companyName,
-          companyNumber: data.companyNumber,
-          contactEmail: data.email,
-          contactPhone: data.phone || null,
+  const user = await createAccount(() =>
+    db.user.create({
+      data: {
+        ...account,
+        role: "SUPPLIER",
+        isManager: true,
+        teamRole: "MANAGER",
+        supplier: {
+          create: {
+            companyName: data.companyName,
+            companyNumber: data.companyNumber,
+            contactEmail: data.email,
+            contactPhone: data.phone || null,
+          },
         },
       },
-    },
-  });
+    }),
+  );
+  if ("error" in user) return user;
+  await rateLimit.hit(registerKey, LIMITS.register);
   await startSession(user);
   await audit({
     action: "register",

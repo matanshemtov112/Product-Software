@@ -43,7 +43,8 @@ export default async function CustomerAgreement({ params }: { params: Promise<{ 
             {g.breaches.map((b) => (
               <li key={b.id}>
                 {b.line.productName}: הובטח {shekels(b.guaranteedAgorot, 2)}, בחשבונית
-                {b.invoiceDate ? ` מ-${isoDayText(b.invoiceDate)}` : ""} {shekels(b.chargedAgorot, 2)} ל{b.line.unitLabel}
+                {b.invoiceDate ? ` מ-${isoDayText(b.invoiceDate)}` : ""} {shekels(b.chargedAgorot, 2)} ל
+                {b.line.unitLabel}
               </li>
             ))}
           </ul>

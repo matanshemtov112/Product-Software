@@ -8,10 +8,41 @@ export interface Session {
   name: string;
   /** גרסת ההתחברות של המשתמש כשהעוגייה נוצרה; עוגייה עם גרסה ישנה נדחית (יציאה מכל המכשירים, שינוי סיסמה) */
   v: number;
+  /** מזהה ההתחברות: נשאר זהה כשהעוגייה מתחדשת, כך שיציאה מבטלת גם את העוגיות שחודשו */
+  sid?: string;
+  /** מתי המשתמש הזין סיסמה (שניות). אחרי SESSION_ABSOLUTE צריך להיכנס שוב, גם אם השתמש כל הזמן */
+  start?: number;
 }
 
 export const SESSION_COOKIE = "session";
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 14; // שבועיים
+/** משתמש שלא נכנס 30 יום מתנתק. כל שימוש באתר מחדש את הספירה */
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
+/** גם משתמש פעיל מתבקש להזין סיסמה שוב אחרי חצי שנה */
+export const SESSION_ABSOLUTE = 60 * 60 * 24 * 180;
+/** העוגייה מתחדשת לכל היותר פעם ביום */
+export const SESSION_RENEW_AFTER = 60 * 60 * 24;
+
+export const sessionCookieOptions = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  secure: process.env.NODE_ENV === "production",
+  maxAge: SESSION_MAX_AGE,
+  path: "/",
+};
+
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+/** התחברות חדשה אחרי סיסמה: מזהה חדש ושעת התחלה */
+export function newSession(user: { id: string; role: Role; name: string; sessionVersion: number }): Session {
+  return {
+    userId: user.id,
+    role: user.role,
+    name: user.name,
+    v: user.sessionVersion,
+    sid: crypto.randomUUID(),
+    start: nowSeconds(),
+  };
+}
 
 function secret(): Uint8Array {
   const value = process.env.SESSION_SECRET;
@@ -24,24 +55,45 @@ function secret(): Uint8Array {
 }
 
 export async function signSession(session: Session): Promise<string> {
-  return new SignJWT({ ...session })
+  const { userId, role, name, v, sid, start } = session;
+  return new SignJWT({ userId, role, name, v, sid, start })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${SESSION_MAX_AGE}s`)
     .sign(secret());
 }
 
-export async function verifySession(token: string | undefined): Promise<Session | null> {
+export async function verifySession(token: string | undefined): Promise<(Session & { iat: number }) | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
-    const { userId, role, name, v } = payload as Partial<Session>;
+    const { userId, role, name, v, sid, start } = payload as Partial<Session>;
     if (typeof userId !== "string" || typeof name !== "string") return null;
     if (role !== "CUSTOMER" && role !== "SUPPLIER" && role !== "ADMIN") return null;
-    return { userId, role, name, v: typeof v === "number" ? v : 0 };
+    const iat = typeof payload.iat === "number" ? payload.iat : 0;
+    const began = typeof start === "number" ? start : iat;
+    if (nowSeconds() - began > SESSION_ABSOLUTE) return null;
+    return {
+      userId,
+      role,
+      name,
+      v: typeof v === "number" ? v : 0,
+      sid: typeof sid === "string" ? sid : undefined,
+      start: began,
+      iat,
+    };
   } catch {
     return null;
   }
+}
+
+/** עוגייה שנוצרה לפני יותר מיום מתחדשת (אותו מזהה, אותה שעת התחלה) */
+export const needsRenewal = (session: { iat: number }) => nowSeconds() - session.iat > SESSION_RENEW_AFTER;
+
+/** עד מתי לשמור ביטול של התחברות: עד שהיא הייתה פגה ממילא */
+export function revokeUntil(session: { start?: number }): Date {
+  const start = session.start ?? nowSeconds();
+  return new Date((start + SESSION_ABSOLUTE + SESSION_MAX_AGE) * 1000);
 }
 
 /** האזור במערכת שכל תפקיד נכנס אליו */

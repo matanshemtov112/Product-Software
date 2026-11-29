@@ -1,5 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { type Role, SESSION_COOKIE, verifySession } from "@/lib/auth/session";
+import {
+  needsRenewal,
+  type Role,
+  SESSION_COOKIE,
+  sessionCookieOptions,
+  signSession,
+  verifySession,
+} from "@/lib/auth/session";
 import { floodCheckRequest } from "@/lib/flood";
 
 const AREAS: { prefix: string; role: Role }[] = [
@@ -27,9 +34,17 @@ export async function middleware(request: NextRequest) {
   }
 
   const area = AREAS.find((a) => request.nextUrl.pathname.startsWith(a.prefix));
-  if (!area) return NextResponse.next();
-  const session = await verifySession(request.cookies.get(SESSION_COOKIE)?.value);
-  if (session?.role === area.role) return NextResponse.next();
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  const session = token ? await verifySession(token) : null;
+  if (!area || session?.role === area.role) {
+    const response = NextResponse.next();
+    // נשארים מחוברים: מי שמשתמש באתר מקבל פעם ביום עוגייה חדשה ל-30 יום, עם אותו מזהה התחברות.
+    // ביטול (יציאה, שינוי סיסמה, יציאה מכל המכשירים) עדיין נבדק מול המסד בכל דף ופעולה
+    if (session && needsRenewal(session)) {
+      response.cookies.set(SESSION_COOKIE, await signSession(session), sessionCookieOptions);
+    }
+    return response;
+  }
   const login = new URL("/login", request.url);
   login.searchParams.set("next", request.nextUrl.pathname);
   return NextResponse.redirect(login);

@@ -16,17 +16,19 @@ const currentUser = cache(async (userId: string) =>
  */
 export const tokenHash = (token: string) => createHash("sha256").update(token).digest("hex");
 
-/** האם העוגייה בוטלה ביציאה רגילה (פעם אחת לכל בקשה) */
-const isRevoked = cache(
-  async (token: string) => !!(await db.revokedSession.findUnique({ where: { tokenHash: tokenHash(token) } })),
-);
+/** המפתח שלפיו נשמר ביטול: מזהה ההתחברות (כולל העוגיות שחודשו), ובעוגייה ישנה בלי מזהה, העוגייה עצמה */
+export const revocationKey = (session: Pick<Session, "sid">, token: string) =>
+  session.sid ? `sid:${session.sid}` : tokenHash(token);
+
+/** האם ההתחברות בוטלה ביציאה רגילה (פעם אחת לכל בקשה) */
+const isRevoked = cache(async (key: string) => !!(await db.revokedSession.findUnique({ where: { tokenHash: key } })));
 
 export async function getSession(): Promise<Session | null> {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   const session = await verifySession(token);
   if (!session || !token) return null;
-  const [user, revoked] = await Promise.all([currentUser(session.userId), isRevoked(token)]);
+  const [user, revoked] = await Promise.all([currentUser(session.userId), isRevoked(revocationKey(session, token))]);
   if (!user || revoked || user.sessionVersion !== session.v) return null;
   return session;
 }

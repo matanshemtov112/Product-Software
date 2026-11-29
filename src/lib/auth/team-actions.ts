@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { isUniqueViolation } from "@/lib/db-errors";
 import { audit } from "@/lib/audit";
 import { hashPassword } from "./password";
 import { currentMember } from "./team";
@@ -39,18 +40,23 @@ export async function addMember(_: TeamFormState, form: FormData): Promise<TeamF
   if (!roleFits(me.role, d.teamRole)) return { error: "נא לבחור תפקיד" };
   const teamRole = d.teamRole;
   if (await db.user.findUnique({ where: { email: d.email } })) return { error: "כבר קיים חשבון עם האימייל הזה" };
-  await db.user.create({
-    data: {
-      name: d.name,
-      email: d.email,
-      phone: d.phone || null,
-      passwordHash: await hashPassword(d.password),
-      role: me.role,
-      teamRole,
-      isManager: teamRole === "MANAGER",
-      ...me.org,
-    },
-  });
+  try {
+    await db.user.create({
+      data: {
+        name: d.name,
+        email: d.email,
+        phone: d.phone || null,
+        passwordHash: await hashPassword(d.password),
+        role: me.role,
+        teamRole,
+        isManager: teamRole === "MANAGER",
+        ...me.org,
+      },
+    });
+  } catch (e) {
+    if (isUniqueViolation(e, "email")) return { error: "כבר קיים חשבון עם האימייל הזה" };
+    throw e;
+  }
   await audit({
     action: "team.added",
     targetType: "user",
