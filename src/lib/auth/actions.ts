@@ -8,7 +8,10 @@ import { audit, clientIp } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { isValidIsraeliNumber } from "@/lib/business-number";
-import { checkCustomerIdentity } from "@/lib/customer/identity";
+import { checkCustomerIdentity, phoneVerifiedOn, VERIFIED_PHONE_MESSAGE } from "@/lib/customer/identity";
+import { displayMobile, israeliMobile } from "@/lib/phone/format";
+import { phoneVerificationEnabled } from "@/lib/phone/sms";
+import { sendPhoneCode } from "@/lib/phone/verify";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { getSession, revocationKey } from "./current";
 import { dummyHash, hashPassword, verifyPassword } from "./password";
@@ -90,7 +93,12 @@ const accountFields = {
   name: z.string().trim().min(2, "שם קצר מדי"),
   email: z.string().trim().toLowerCase().email("אימייל לא תקין"),
   password: z.string().min(8, "סיסמה של 8 תווים לפחות"),
-  phone: z.string().trim().optional(),
+  // נייד ישראלי, נשמר בפורמט 052-1234567; מאומת בקוד SMS אחרי ההרשמה
+  phone: z
+    .string()
+    .trim()
+    .refine((v) => israeliMobile(v) !== null, "נא להזין מספר נייד ישראלי, למשל 052-1234567")
+    .transform((v) => displayMobile(israeliMobile(v)!)),
 };
 
 /** ח.פ. או עוסק מורשה: 9 ספרות עם ספרת ביקורת תקינה */
@@ -144,6 +152,13 @@ async function createAccount<T>(create: () => Promise<T>): Promise<T | { error: 
     if (isUniqueViolation(e, "companyNumber")) return { error: "ספק עם ח.פ. הזה כבר רשום" };
     throw e;
   }
+}
+
+/** קוד אימות ראשון נשלח מיד בהרשמה; אם השליחה נכשלה, אפשר לבקש שוב במסך האימות */
+async function sendFirstPhoneCode(userId: string, phone: string) {
+  if (!phoneVerificationEnabled()) return;
+  const mobile = israeliMobile(phone);
+  if (mobile) await sendPhoneCode(userId, mobile).catch((e) => console.error("phone code failed", e));
 }
 
 const registerSchema = z.discriminatedUnion("kind", [customerSchema, supplierSchema]);
@@ -206,6 +221,7 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
     if ("error" in user) return user;
     await rateLimit.hit(registerKey, LIMITS.register);
     await startSession(user);
+    await sendFirstPhoneCode(user.id, data.phone);
     await audit({
       action: "register",
       userId: user.id,
@@ -225,6 +241,7 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
     redirect(HOME_BY_ROLE.CUSTOMER);
   }
 
+  if (await phoneVerifiedOn("customer", data.phone)) return { error: VERIFIED_PHONE_MESSAGE };
   if (await db.supplier.findUnique({ where: { companyNumber: data.companyNumber } })) {
     return { error: "ספק עם ח.פ. הזה כבר רשום" };
   }
@@ -268,6 +285,7 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
     });
   }
   await startSession(user);
+  await sendFirstPhoneCode(user.id, data.phone);
   await audit({
     action: "register",
     userId: user.id,

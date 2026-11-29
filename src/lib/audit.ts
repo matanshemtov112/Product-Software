@@ -52,6 +52,9 @@ export const AUDIT_LABEL: Record<string, string> = {
   "side.switched": "מעבר בין צד הספק לצד הקנייה",
   "buying.opened": "פתיחת חשבון קנייה לספק",
   register: "הרשמה",
+  "phone.verified": "טלפון אומת",
+  "phone.changed": "טלפון הוחלף ואומת",
+  "phone.conflict": "טלפון של חשבון מסוג אחר נחסם",
   "register.suspect": "עסק סומן לבדיקה (ייתכן ספק)",
   "register.blocked_supplier": "הרשמת עסק נחסמה (ח.פ. של ספק)",
   "customer.suspect_cleared": "סימון חשד הוסר",
@@ -125,6 +128,7 @@ const SECURITY_ACTIONS = new Set([
   "2fa.disable_failed",
   "register.suspect",
   "register.blocked_supplier",
+  "phone.conflict",
 ]);
 
 export async function audit(entry: AuditEntry) {

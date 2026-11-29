@@ -139,6 +139,9 @@ model User {
   email                   String                   @unique
   name                    String
   phone                   String?
+  /// מתי הטלפון אומת בקוד SMS; null = לא אומת. שינוי טלפון מאפס את האימות
+  phoneVerifiedAt         DateTime?
+  phoneCodes              PhoneCode[]
   passwordHash            String
   role                    Role
   /// מנהל העסק או הספק: עורך את פרטי העסק, המדרגות והצוות
@@ -1242,4 +1245,22 @@ model GuaranteeBreach {
   createdAt        DateTime       @default(now())
 
   @@unique([invoiceId, lineId])
+}
+
+/// קוד אימות טלפון שנשלח ב-SMS: נשמר רק גיבוב, תקף 10 דקות, עד 5 ניסיונות
+model PhoneCode {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// הטלפון שאליו נשלח הקוד, בפורמט בינלאומי (+9725...)
+  phone     String
+  codeHash  String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  /// רק במצב הדגמה (SMS_PROVIDER=demo): הקוד עצמו, כדי להציג אותו במסך במקום לשלוח הודעה
+  demoCode  String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }

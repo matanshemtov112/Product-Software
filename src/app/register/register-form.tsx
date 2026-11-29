@@ -31,7 +31,7 @@ export function RegisterForm({
         <Input name="email" type="email" autoComplete="email" dir="ltr" required />
       </Field>
       <Field label="טלפון">
-        <Input name="phone" type="tel" autoComplete="tel" dir="ltr" />
+        <Input name="phone" type="tel" autoComplete="tel" dir="ltr" placeholder="052-1234567" required />
       </Field>
       <Field label="סיסמה (8 תווים לפחות)">
         <Input name="password" type="password" autoComplete="new-password" dir="ltr" minLength={8} required />

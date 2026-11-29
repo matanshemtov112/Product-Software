@@ -35,6 +35,12 @@ export const LIMITS = {
   passwordReset: { max: 5, windowMs: 60 * 60_000 },
   /** העלאות מחירון מקובץ, לכל ספק */
   priceImports: { max: 30, windowMs: 60 * 60_000 },
+  /** קודי אימות SMS לכל משתמש (כל הודעה עולה כסף) */
+  phoneCodes: { max: 5, windowMs: 60 * 60_000 },
+  /** קודי אימות לאותו מספר טלפון, מכל החשבונות */
+  phoneCodesPerPhone: { max: 5, windowMs: 24 * 60 * 60_000 },
+  /** קודי אימות מאותה כתובת */
+  phoneCodesPerIp: { max: 20, windowMs: 60 * 60_000 },
 } satisfies Record<string, Limit>;
 
 /** איפה נשמרים הניסיונות: במסד, או בזיכרון (בבדיקות) */

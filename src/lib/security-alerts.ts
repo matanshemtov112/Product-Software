@@ -64,6 +64,14 @@ export async function suspicious(e: SecurityEvent): Promise<Alert | null> {
         body: `העסק ${d.business ?? e.actor ?? ""} סומן לבדיקה: ${d.reason ?? ""}. אפשר לבדוק בעמוד המשתמשים בניהול.`,
       };
     }
+    case "phone.conflict": {
+      const d = (e.details ?? {}) as { phone?: string; otherAccount?: string };
+      return {
+        key: `phone-conflict:${e.userId}`,
+        title: "טלפון של ספק בחשבון עסק (או להפך)",
+        body: `${e.actor ?? "משתמש"} ניסה לאמת את הטלפון ${d.phone ?? ""}, שכבר מאומת בחשבון ${d.otherAccount ?? ""} מהצד השני. האימות נחסם.`,
+      };
+    }
     case "register.blocked_supplier":
       return {
         key: `register-blocked:${e.actor}`,

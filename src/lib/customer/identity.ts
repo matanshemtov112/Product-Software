@@ -41,6 +41,24 @@ export const businessDomain = (email: string | null | undefined) => {
   return domain && !PUBLIC_DOMAINS.has(domain) ? domain : null;
 };
 
+export const VERIFIED_PHONE_MESSAGE =
+  "המספר הזה כבר מאומת בחשבון מסוג אחר במערכת. אם לדעתכם זו טעות, פנו לצוות הפלטפורמה.";
+
+/** האם הטלפון כבר מאומת אצל משתמש של ספק (side="supplier") או של עסק (side="customer") */
+export async function phoneVerifiedOn(side: "supplier" | "customer", phone: string | null | undefined) {
+  const local = normalPhone(phone);
+  if (!local) return false;
+  const users = await db.user.findMany({
+    where: {
+      phoneVerifiedAt: { not: null },
+      phone: { not: null },
+      ...(side === "supplier" ? { supplierId: { not: null } } : { customerId: { not: null }, supplierId: null }),
+    },
+    select: { phone: true },
+  });
+  return users.some((u) => normalPhone(u.phone) === local);
+}
+
 export interface IdentityCheck {
   /** ההרשמה נחסמת עם ההודעה הזו */
   block?: string;
@@ -61,6 +79,7 @@ export async function checkCustomerIdentity(input: {
     });
     if (supplier) return { block: SUPPLIER_NUMBER_MESSAGE };
   }
+  if (await phoneVerifiedOn("supplier", input.phone)) return { block: VERIFIED_PHONE_MESSAGE };
   const phone = normalPhone(input.phone);
   const domain = businessDomain(input.email);
   if (!phone && !domain) return {};

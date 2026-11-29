@@ -138,6 +138,7 @@ export default async function AdminUsers({
                   </p>
                   <p className="truncate text-xs text-muted" dir="ltr">
                     {u.email}
+                    {u.phone && ` · ${u.phone}${u.phoneVerifiedAt ? " ✓" : ""}`}
                   </p>
                 </div>
                 <p className="shrink-0 text-sm text-muted">

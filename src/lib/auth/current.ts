@@ -3,11 +3,15 @@ import { cache } from "react";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
+import { phoneVerificationEnabled } from "@/lib/phone/sms";
 import { type Role, SESSION_COOKIE, type Session, verifySession } from "./session";
 
 /** המשתמש כפי שהוא במסד עכשיו (פעם אחת לכל בקשה) */
 const currentUser = cache(async (userId: string) =>
-  db.user.findUnique({ where: { id: userId }, select: { role: true, sessionVersion: true, totpEnabledAt: true } }),
+  db.user.findUnique({
+    where: { id: userId },
+    select: { role: true, sessionVersion: true, totpEnabledAt: true, phoneVerifiedAt: true },
+  }),
 );
 
 /**
@@ -50,6 +54,10 @@ export async function requireRole(role: Role): Promise<Session> {
       // בדף (ולא בפעולה) אי אפשר למחוק עוגייה; ההפניה מספיקה
     }
     redirect("/login");
+  }
+  // עסק או ספק שעוד לא אימת טלפון: קודם אימות (גם בפעולות, לא רק בדפים)
+  if (role !== "ADMIN" && phoneVerificationEnabled() && !(await currentUser(session.userId))?.phoneVerifiedAt) {
+    redirect("/verify-phone");
   }
   // מנהל מערכת בלי אימות דו-שלבי לא עובר, לא בדפים ולא בפעולות (פעולה שנקראת ישירות בודקת כאן)
   if (role === "ADMIN" && !(await currentUser(session.userId))?.totpEnabledAt) redirect("/account/security?required=1");
