@@ -41,6 +41,8 @@ export const LIMITS = {
   phoneCodesPerPhone: { max: 5, windowMs: 24 * 60 * 60_000 },
   /** קודי אימות מאותה כתובת */
   phoneCodesPerIp: { max: 20, windowMs: 60 * 60_000 },
+  /** חיפוש כתובות על המפה (דרך השרת שלנו, כדי לא להעמיס על שירות המפות החינמי) */
+  geocode: { max: 60, windowMs: 60 * 60_000 },
 } satisfies Record<string, Limit>;
 
 /** איפה נשמרים הניסיונות: במסד, או בזיכרון (בבדיקות) */

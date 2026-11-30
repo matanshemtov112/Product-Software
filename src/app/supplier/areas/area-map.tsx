@@ -1,70 +1,71 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import type { Circle as LeafletCircle, Map as LeafletMap } from "leaflet";
+import type { Layer, Map as LeafletMap } from "leaflet";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { FormError, Input, SubmitButton } from "@/components/form";
-import { DEFAULT_RADIUS_KM, ISRAEL_CENTER, MAX_RADIUS_KM, MIN_RADIUS_KM, type Circle } from "@/lib/geo";
+import { PlaceSearch, type PlaceHit } from "@/components/map/place-search";
+import { pinIcon } from "@/components/map/pin-icon";
+import {
+  DEFAULT_RADIUS_KM,
+  ISRAEL_CENTER,
+  MAX_POLYGON_POINTS,
+  MAX_RADIUS_KM,
+  MIN_POLYGON_POINTS,
+  MIN_RADIUS_KM,
+  polygonBounds,
+  type Circle,
+  type Point,
+} from "@/lib/geo";
 import { areaTermsText, WEEK_DAYS } from "@/lib/terms";
 import { saveDeliveryAreas } from "./actions";
 
 export interface Area extends Circle {
   label: string;
+  shape?: "CIRCLE" | "POLYGON";
+  /** קודקודי אזור משורטט: [[lat, lng], ...] */
+  polygon?: [number, number][] | null;
   deliveryDays?: string | null;
   orderCutoff?: string | null;
   deliveryNote?: string | null;
 }
 
-interface SearchHit {
-  label: string;
-  full: string;
-  lat: number;
-  lng: number;
-}
+const AREA = "#3f6212";
+const SELECTED = "#c2410c";
 
-const ACCENT = "#0f766e";
-const SELECTED = "#b42318";
-
-/** חיפוש עיר או כתובת בישראל (OpenStreetMap), לדיוק האזור */
-async function searchPlaces(q: string): Promise<SearchHit[]> {
-  const url = new URL("https://nominatim.openstreetmap.org/search");
-  url.search = new URLSearchParams({
-    q,
-    format: "json",
-    countrycodes: "il",
-    limit: "6",
-    "accept-language": "he",
-  }).toString();
-  const res = await fetch(url);
-  if (!res.ok) return [];
-  const hits = (await res.json()) as { display_name: string; lat: string; lon: string }[];
-  return hits.map((h) => ({
-    label: h.display_name.split(",")[0].trim(),
-    full: h.display_name,
-    lat: Number(h.lat),
-    lng: Number(h.lon),
-  }));
-}
+type Mode = "circle" | "draw";
 
 /**
- * מפת אזורי החלוקה של הספק: כל אזור הוא עיגול סביב נקודה.
- * לחיצה על המפה מוסיפה עיגול; חיפוש עיר מעל המפה מוסיף עיגול סביב העיר. הרדיוס נקבע לכל עיגול בנפרד.
+ * מפת אזורי החלוקה של הספק. הספק בוחר איך לסמן כל אזור:
+ * עיגול: לחיצה על המפה (או חיפוש עיר) מוסיפה עיגול, והרדיוס נקבע לכל עיגול בנפרד.
+ * שרטוט בקווים: כל לחיצה מוסיפה נקודה, ו"סיום השרטוט" סוגר את האזור.
  */
-export function AreaMap({ initial, canEdit }: { initial: Area[]; canEdit: boolean }) {
+export function AreaMap({
+  initial,
+  canEdit,
+  home,
+}: {
+  initial: Area[];
+  canEdit: boolean;
+  /** מיקום הספק עצמו, מוצג כסיכה לעזרה בסימון */
+  home?: Point | null;
+}) {
   const [areas, setAreas] = useState<Area[]>(initial);
   const [selected, setSelected] = useState<number | null>(initial.length ? 0 : null);
-  const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<SearchHit[] | null>(null);
-  const [searching, setSearching] = useState(false);
+  const [mode, setMode] = useState<Mode>("circle");
+  const [draft, setDraft] = useState<[number, number][]>([]);
   const [state, action, pending] = useActionState(saveDeliveryAreas, {});
   const [dirty, setDirty] = useState(false);
 
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const leaflet = useRef<typeof import("leaflet") | null>(null);
-  const shapes = useRef<LeafletCircle[]>([]);
+  const shapes = useRef<Layer[]>([]);
+  const draftLayers = useRef<Layer[]>([]);
   // ה-handler של לחיצה על המפה נוצר פעם אחת, ולכן קורא את הערכים העדכניים דרך ref
   const canEditRef = useRef(canEdit);
+  const modeRef = useRef<Mode>("circle");
+  modeRef.current = mode;
 
   const update = (next: Area[], select: number | null = selected) => {
     setAreas(next);
@@ -93,8 +94,17 @@ export function AreaMap({ initial, canEdit }: { initial: Area[]; canEdit: boolea
       }).addTo(m);
       m.on("click", (e) => {
         if (!canEditRef.current) return;
+        if (modeRef.current === "draw") {
+          setDraft((d) => (d.length >= MAX_POLYGON_POINTS ? d : [...d, [e.latlng.lat, e.latlng.lng]]));
+          return;
+        }
         add({ label: "אזור על המפה", lat: e.latlng.lat, lng: e.latlng.lng, radiusKm: DEFAULT_RADIUS_KM });
       });
+      if (home) {
+        L.marker([home.lat, home.lng], { icon: pinIcon(L, "#2b2118"), interactive: true, keyboard: false })
+          .addTo(m)
+          .bindTooltip("המיקום שלכם");
+      }
       map.current = m;
       setAreas((a) => [...a]); // ציור ראשון של העיגולים הקיימים
     });
@@ -103,6 +113,7 @@ export function AreaMap({ initial, canEdit }: { initial: Area[]; canEdit: boolea
       map.current?.remove();
       map.current = null;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // ציור העיגולים מחדש בכל שינוי
@@ -112,11 +123,18 @@ export function AreaMap({ initial, canEdit }: { initial: Area[]; canEdit: boolea
     if (!L || !m) return;
     for (const s of shapes.current) s.remove();
     shapes.current = areas.map((a, i) => {
-      const color = i === selected ? SELECTED : ACCENT;
-      const c = L.circle([a.lat, a.lng], { radius: a.radiusKm * 1000, color, weight: 2, fillOpacity: 0.15 })
+      const color = i === selected ? SELECTED : AREA;
+      const style = { color, weight: 2, fillOpacity: 0.15 };
+      const c = (
+        a.shape === "POLYGON" && a.polygon
+          ? L.polygon(a.polygon, style)
+          : L.circle([a.lat, a.lng], { ...style, radius: a.radiusKm * 1000 })
+      )
         .addTo(m)
-        .bindTooltip(`${a.label} · ${a.radiusKm} ק״מ`);
+        .bindTooltip(areaLabel(a));
       c.on("click", (e) => {
+        // בזמן שרטוט, לחיצה בתוך אזור קיים מוסיפה נקודה ולא בוחרת אותו
+        if (modeRef.current === "draw") return;
         L.DomEvent.stopPropagation(e);
         setSelected(i);
       });
@@ -133,23 +151,46 @@ export function AreaMap({ initial, canEdit }: { initial: Area[]; canEdit: boolea
     map.current.fitBounds(L.featureGroup(shapes.current).getBounds(), { padding: [20, 20] });
   }, [areas]);
 
-  const search = async () => {
-    if (query.trim().length < 2) return;
-    setSearching(true);
-    try {
-      setHits(await searchPlaces(query.trim()));
-    } catch {
-      setHits([]);
-    } finally {
-      setSearching(false);
-    }
+  // השרטוט שבתהליך: קווים בין הנקודות ונקודה בכל קודקוד
+  useEffect(() => {
+    const L = leaflet.current;
+    const m = map.current;
+    if (!L || !m) return;
+    for (const l of draftLayers.current) l.remove();
+    draftLayers.current = [];
+    if (draft.length === 0) return;
+    const line = L.polyline(draft, { color: SELECTED, weight: 2, dashArray: "6 6" }).addTo(m);
+    const dots = draft.map((p, i) =>
+      L.circleMarker(p, { radius: i === 0 ? 7 : 5, color: SELECTED, weight: 2, fillColor: "#fff", fillOpacity: 1 })
+        .addTo(m)
+        .on("click", (e) => {
+          // לחיצה על הנקודה הראשונה סוגרת את האזור
+          L.DomEvent.stopPropagation(e);
+          if (i === 0) finishDraw();
+        }),
+    );
+    draftLayers.current = [line, ...dots];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft]);
+
+  const finishDraw = () => {
+    if (draft.length < MIN_POLYGON_POINTS) return;
+    const bounds = polygonBounds(draft.map(([lat, lng]) => ({ lat, lng })));
+    add({ label: "אזור משורטט", shape: "POLYGON", polygon: draft, ...bounds });
+    setDraft([]);
+    setMode("circle");
   };
 
-  const choose = (hit: SearchHit) => {
-    setHits(null);
-    setQuery("");
-    map.current?.setView([hit.lat, hit.lng], 11);
-    if (canEdit) add({ label: hit.label, lat: hit.lat, lng: hit.lng, radiusKm: DEFAULT_RADIUS_KM });
+  const switchMode = (next: Mode) => {
+    setDraft([]);
+    setMode(next);
+  };
+
+  const choose = (hit: PlaceHit) => {
+    map.current?.setView([hit.lat, hit.lng], mode === "draw" ? 12 : 11);
+    // בשרטוט, החיפוש רק מקרב את המפה; בעיגול הוא גם מוסיף אזור סביב המקום
+    if (canEdit && mode === "circle")
+      add({ label: hit.label, lat: hit.lat, lng: hit.lng, radiusKm: DEFAULT_RADIUS_KM });
   };
 
   const current = selected !== null ? areas[selected] : null;
@@ -158,55 +199,75 @@ export function AreaMap({ initial, canEdit }: { initial: Area[]; canEdit: boolea
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="relative flex flex-col gap-2">
-        <div className="flex gap-2">
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                search();
-              }
-            }}
-            placeholder="חיפוש עיר או יישוב, למשל: רמת גן"
-            aria-label="חיפוש עיר"
-          />
-          <button
-            type="button"
-            onClick={search}
-            disabled={searching}
-            className="shrink-0 rounded-md border border-border px-4 text-sm hover:bg-accent-soft"
-          >
-            {searching ? "מחפש..." : "חיפוש"}
-          </button>
+      {canEdit && (
+        <div className="flex flex-col gap-2">
+          <div role="radiogroup" aria-label="איך לסמן אזור" className="flex flex-wrap gap-2 text-sm">
+            {(
+              [
+                ["circle", "◯ עיגול לפי רדיוס"],
+                ["draw", "✎ שרטוט בקווים"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="radio"
+                aria-checked={mode === key}
+                onClick={() => switchMode(key)}
+                className={`rounded-full border px-4 py-1.5 ${mode === key ? "border-ink bg-ink text-ink-foreground" : "border-border hover:bg-sand"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {mode === "draw" && (
+            <div className="flex flex-wrap items-center gap-2 rounded-md bg-accent-soft px-3 py-2 text-sm">
+              <span>
+                לחצו על המפה נקודה אחרי נקודה מסביב לאזור ({draft.length} נקודות).{" "}
+                {draft.length < MIN_POLYGON_POINTS
+                  ? `צריך לפחות ${MIN_POLYGON_POINTS}.`
+                  : "לסיום לחצו על הנקודה הראשונה או על הכפתור."}
+              </span>
+              <span className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={finishDraw}
+                  disabled={draft.length < MIN_POLYGON_POINTS}
+                  className="rounded-full bg-accent px-3 py-1 font-medium text-white disabled:opacity-50"
+                >
+                  סיום השרטוט
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDraft((d) => d.slice(0, -1))}
+                  disabled={draft.length === 0}
+                  className="rounded-full border border-border bg-surface px-3 py-1 disabled:opacity-50"
+                >
+                  ביטול נקודה אחרונה
+                </button>
+                <button
+                  type="button"
+                  onClick={() => switchMode("circle")}
+                  className="rounded-full border border-border bg-surface px-3 py-1"
+                >
+                  ביטול
+                </button>
+              </span>
+            </div>
+          )}
         </div>
-        {hits && (
-          <ul className="absolute top-full z-[1000] mt-1 w-full rounded-md border border-border bg-surface text-sm shadow-lg">
-            {hits.length === 0 ? (
-              <li className="px-3 py-2 text-muted">לא נמצא. נסו שם אחר.</li>
-            ) : (
-              hits.map((h) => (
-                <li key={`${h.lat},${h.lng}`}>
-                  <button
-                    type="button"
-                    onClick={() => choose(h)}
-                    className="block w-full px-3 py-2 text-start hover:bg-accent-soft"
-                  >
-                    <span className="font-medium">{h.label}</span>
-                    <span className="block truncate text-xs text-muted">{h.full}</span>
-                  </button>
-                </li>
-              ))
-            )}
-          </ul>
-        )}
-      </div>
+      )}
+      <PlaceSearch
+        onChoose={choose}
+        placeholder={mode === "draw" ? "חיפוש מקום כדי לקרב את המפה" : "חיפוש עיר או יישוב, למשל: רמת גן"}
+      />
 
       <div ref={box} className="h-[28rem] w-full overflow-hidden rounded-lg border border-border" dir="ltr" />
       <p className="-mt-2 text-xs text-muted">
         {canEdit
-          ? "לחיצה על המפה מוסיפה אזור במקום שלחצתם. חיפוש עיר מוסיף אזור סביב העיר. לחיצה על עיגול בוחרת אותו לעריכה."
+          ? mode === "draw"
+            ? "כל לחיצה על המפה מוסיפה נקודה לאזור. אפשר לקרב ולהזיז את המפה בזמן השרטוט."
+            : "לחיצה על המפה מוסיפה עיגול במקום שלחצתם. חיפוש עיר מוסיף עיגול סביב העיר. לחיצה על אזור בוחרת אותו לעריכה."
           : "רק מנהל יכול לשנות את אזורי החלוקה."}
       </p>
 
@@ -238,22 +299,28 @@ export function AreaMap({ initial, canEdit }: { initial: Area[]; canEdit: boolea
               </button>
             )}
           </div>
-          <label className="flex flex-col gap-1 text-sm">
-            <span className="text-muted">רדיוס: {current.radiusKm} ק״מ סביב הנקודה</span>
-            <input
-              type="range"
-              min={MIN_RADIUS_KM}
-              max={MAX_RADIUS_KM}
-              step={1}
-              value={current.radiusKm}
-              disabled={!canEdit}
-              onChange={(e) =>
-                update(areas.map((a, i) => (i === selected ? { ...a, radiusKm: Number(e.target.value) } : a)))
-              }
-              className="accent-accent"
-              dir="ltr"
-            />
-          </label>
+          {current.shape === "POLYGON" ? (
+            <p className="text-sm text-muted">
+              אזור משורטט ({current.polygon?.length ?? 0} נקודות). כדי לשנות את הצורה, מחקו אותו ושרטטו מחדש.
+            </p>
+          ) : (
+            <label className="flex flex-col gap-1 text-sm">
+              <span className="text-muted">רדיוס: {current.radiusKm} ק״מ סביב הנקודה</span>
+              <input
+                type="range"
+                min={MIN_RADIUS_KM}
+                max={MAX_RADIUS_KM}
+                step={1}
+                value={current.radiusKm}
+                disabled={!canEdit}
+                onChange={(e) =>
+                  update(areas.map((a, i) => (i === selected ? { ...a, radiusKm: Number(e.target.value) } : a)))
+                }
+                className="accent-accent"
+                dir="ltr"
+              />
+            </label>
+          )}
           <fieldset className="flex flex-col gap-2 border-t border-border pt-3 text-sm">
             <legend className="font-semibold">תנאי אספקה באזור הזה (לא חובה)</legend>
             <div className="flex flex-wrap items-center gap-3">
@@ -322,11 +389,13 @@ export function AreaMap({ initial, canEdit }: { initial: Area[]; canEdit: boolea
                   type="button"
                   onClick={() => {
                     setSelected(i);
-                    map.current?.setView([a.lat, a.lng], 10);
+                    const L = leaflet.current;
+                    if (L && a.shape === "POLYGON" && a.polygon) map.current?.fitBounds(L.latLngBounds(a.polygon));
+                    else map.current?.setView([a.lat, a.lng], 10);
                   }}
                   className={`rounded-md border px-3 py-1 ${i === selected ? "border-danger text-danger" : "border-border"}`}
                 >
-                  {a.label} · {a.radiusKm} ק״מ
+                  {areaLabel(a)}
                 </button>
               </li>
             ))}
@@ -347,4 +416,8 @@ export function AreaMap({ initial, canEdit }: { initial: Area[]; canEdit: boolea
       <FormError message={state.error} />
     </div>
   );
+}
+
+function areaLabel(a: Area) {
+  return a.shape === "POLYGON" ? `${a.label} · משורטט` : `${a.label} · ${a.radiusKm} ק״מ`;
 }

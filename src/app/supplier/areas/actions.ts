@@ -2,13 +2,22 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/current";
 import { isManager } from "@/lib/auth/team";
 import { db } from "@/lib/db";
-import { isNearIsrael, MAX_RADIUS_KM, MIN_RADIUS_KM } from "@/lib/geo";
+import {
+  isNearIsrael,
+  MAX_POLYGON_POINTS,
+  MAX_RADIUS_KM,
+  MIN_POLYGON_POINTS,
+  MIN_RADIUS_KM,
+  polygonBounds,
+} from "@/lib/geo";
 import { supplierForUser } from "@/lib/supplier/catalog";
 import { normalizeCutoff, normalizeDays } from "@/lib/terms";
+import { parseLocation } from "@/lib/location";
 
 /** מספר העיגולים המרבי לספק: מספיק לכיסוי מדויק של כל הארץ */
 const MAX_AREAS = 30;
@@ -17,9 +26,15 @@ const areasSchema = z
   .array(
     z.object({
       label: z.string().trim().min(1, "לכל אזור צריך שם").max(60, "שם האזור ארוך מדי"),
+      shape: z.enum(["CIRCLE", "POLYGON"]).default("CIRCLE"),
       lat: z.number().finite(),
       lng: z.number().finite(),
-      radiusKm: z.number().min(MIN_RADIUS_KM).max(MAX_RADIUS_KM),
+      radiusKm: z.number().min(0).max(MAX_RADIUS_KM),
+      polygon: z
+        .array(z.tuple([z.number().finite(), z.number().finite()]))
+        .min(MIN_POLYGON_POINTS, `אזור משורטט צריך לפחות ${MIN_POLYGON_POINTS} נקודות`)
+        .max(MAX_POLYGON_POINTS, `אזור משורטט יכול להכיל עד ${MAX_POLYGON_POINTS} נקודות`)
+        .nullish(),
       deliveryDays: z
         .string()
         .nullish()
@@ -36,7 +51,22 @@ const areasSchema = z
         .transform((v) => v || null),
     }),
   )
-  .max(MAX_AREAS, `אפשר לסמן עד ${MAX_AREAS} אזורים`);
+  .max(MAX_AREAS, `אפשר לסמן עד ${MAX_AREAS} אזורים`)
+  .transform((areas, ctx) =>
+    areas.map((a) => {
+      if (a.shape === "POLYGON") {
+        if (!a.polygon) {
+          ctx.addIssue({ code: "custom", message: "חסרות הנקודות של האזור המשורטט" });
+          return { ...a, polygon: null };
+        }
+        // המרכז והמרחק לקודקוד הרחוק מחושבים בשרת, לא נלקחים מהדפדפן
+        const bounds = polygonBounds(a.polygon.map(([lat, lng]) => ({ lat, lng })));
+        return { ...a, ...bounds, radiusKm: Math.max(bounds.radiusKm, MIN_RADIUS_KM) };
+      }
+      if (a.radiusKm < MIN_RADIUS_KM) ctx.addIssue({ code: "custom", message: `רדיוס מינימלי ${MIN_RADIUS_KM} ק״מ` });
+      return { ...a, polygon: null };
+    }),
+  );
 
 export interface AreasState {
   error?: string;
@@ -57,18 +87,42 @@ export async function saveDeliveryAreas(_: AreasState, form: FormData): Promise<
   }
   const parsed = areasSchema.safeParse(raw);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "האזורים לא תקינים" };
-  if (parsed.data.some((a) => !isNearIsrael(a))) return { error: "אחד האזורים מחוץ לישראל" };
+  if (parsed.data.some((a) => !isNearIsrael(a) || (a.polygon ?? []).some(([lat, lng]) => !isNearIsrael({ lat, lng }))))
+    return { error: "אחד האזורים מחוץ לישראל" };
 
   await db.$transaction([
     db.deliveryArea.deleteMany({ where: { supplierId: supplier.id } }),
-    db.deliveryArea.createMany({ data: parsed.data.map((a) => ({ ...a, supplierId: supplier.id })) }),
+    db.deliveryArea.createMany({
+      data: parsed.data.map((a) => ({ ...a, polygon: a.polygon ?? Prisma.DbNull, supplierId: supplier.id })),
+    }),
   ]);
   await audit({
     action: "supplier.areas",
     targetType: "supplier",
     targetId: supplier.id,
-    details: { count: parsed.data.length, areas: parsed.data.map((a) => `${a.label} (${a.radiusKm} ק״מ)`) },
+    details: {
+      count: parsed.data.length,
+      areas: parsed.data.map((a) =>
+        a.shape === "POLYGON" ? `${a.label} (משורטט, ${a.polygon?.length} נקודות)` : `${a.label} (${a.radiusKm} ק״מ)`,
+      ),
+    },
   });
+  revalidatePath("/supplier", "layout");
+  return { saved: true };
+}
+
+/** מיקום הספק (מחסן או מרכז הפצה) על המפה */
+export async function saveSupplierLocation(_: AreasState, form: FormData): Promise<AreasState> {
+  const session = await requireRole("SUPPLIER");
+  const supplier = await supplierForUser(session.userId);
+  if (!(await isManager(session.userId))) return { error: "רק מנהל יכול לשנות את מיקום הספק" };
+  const location = parseLocation(form);
+  if ("error" in location) return { error: location.error };
+  await db.supplier.update({
+    where: { id: supplier.id },
+    data: { ...location.point, locationAddress: location.address },
+  });
+  await audit({ action: "supplier.location", targetType: "supplier", targetId: supplier.id });
   revalidatePath("/supplier", "layout");
   return { saved: true };
 }

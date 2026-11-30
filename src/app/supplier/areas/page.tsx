@@ -15,6 +15,8 @@ export default async function DeliveryAreasPage() {
       orderBy: { createdAt: "asc" },
       select: {
         label: true,
+        shape: true,
+        polygon: true,
         lat: true,
         lng: true,
         radiusKm: true,
@@ -34,9 +36,9 @@ export default async function DeliveryAreasPage() {
         </Link>
         <h1 className="text-2xl font-bold">אזורי החלוקה שלכם</h1>
         <p className="text-sm text-muted">
-          סמנו על המפה את כל האזורים שאתם מגיעים אליהם: כל אזור הוא עיגול, ובוחרים לו את הרדיוס. לקוחות יראו אתכם
-          בהשוואות רק אם העסק שלהם נמצא בתוך אחד האזורים. המשלוח תמיד חינם, ויש רק מינימום הזמנה. לכל אזור אפשר גם לקבוע
-          ימי אספקה ושעת סגירת הזמנות.
+          סמנו על המפה את כל האזורים שאתם מגיעים אליהם. לכל אזור בוחרים איך לסמן: עיגול עם רדיוס, או שרטוט בקווים מסביב
+          לאזור המדויק. לקוחות יראו אתכם בהשוואות רק אם העסק שלהם נמצא בתוך אחד האזורים. המשלוח תמיד חינם, ויש רק
+          מינימום הזמנה. לכל אזור אפשר גם לקבוע ימי אספקה ושעת סגירת הזמנות.
         </p>
       </div>
       {supplier.deliverySchedule === "PER_WEEK" && supplier.deliveriesPerWeek && (
@@ -49,7 +51,11 @@ export default async function DeliveryAreasPage() {
         </p>
       )}
       <div className="rounded-lg border border-border bg-surface p-5">
-        <AreaMap initial={areas} canEdit={manager} />
+        <AreaMap
+          initial={areas.map((a) => ({ ...a, polygon: (a.polygon as [number, number][] | null) ?? null }))}
+          canEdit={manager}
+          home={supplier.lat != null && supplier.lng != null ? { lat: supplier.lat, lng: supplier.lng } : null}
+        />
       </div>
     </div>
   );

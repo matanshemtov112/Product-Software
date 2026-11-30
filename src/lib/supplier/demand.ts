@@ -2,7 +2,7 @@ import type { DemandKind } from "@prisma/client";
 import { categoryTree, expandCategoryIds } from "@/lib/categories";
 import { customerPoint } from "@/lib/coverage";
 import { db } from "@/lib/db";
-import { servesCustomer, type Circle, type Point } from "@/lib/geo";
+import { servesCustomer, type DeliveryShape, type Point } from "@/lib/geo";
 
 /**
  * ביקוש באזור: אילו מוצרים עסקים באזור של הספק בדקו לאחרונה.
@@ -66,7 +66,7 @@ export interface CustomerPlace {
 
 export interface SupplierReach {
   id: string;
-  areas: Circle[];
+  areas: DeliveryShape[];
   regionIds: string[];
   /** המוצרים שהספק מוכר כרגע */
   productIds: Set<string>;
@@ -150,14 +150,14 @@ export function computeDemand(input: {
 
 const reachSelect = {
   id: true,
-  deliveryAreas: { select: { lat: true, lng: true, radiusKm: true } },
+  deliveryAreas: { select: { lat: true, lng: true, radiusKm: true, shape: true, polygon: true } },
   deliveryZones: { select: { regionId: true } },
   offers: { where: { archivedAt: null, available: true }, select: { productId: true } },
 } as const;
 
 type ReachRecord = {
   id: string;
-  deliveryAreas: Circle[];
+  deliveryAreas: DeliveryShape[];
   deliveryZones: { regionId: string }[];
   offers: { productId: string }[];
 };

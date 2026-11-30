@@ -12,7 +12,8 @@ export function smsProvider(env: Record<string, string | undefined> = process.en
   if (setting === "off") return null;
   if (setting === "demo") return "demo";
   if (setting === "twilio") return "twilio";
-  return env.NODE_ENV === "production" ? null : "demo";
+  // בלי הגדרה: אימות הטלפון כבוי (גם במחשב מקומי). מפעילים עם SMS_PROVIDER=demo או twilio
+  return null;
 }
 
 export const phoneVerificationEnabled = () => smsProvider() !== null;

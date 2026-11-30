@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { distanceKm, servesCustomer, type Point } from "@/lib/geo";
+import { insideArea, servesCustomer, type Point } from "@/lib/geo";
 import { cache } from "react";
 import { areaTermsText, deliveryFrequency, type DeliveryFrequency } from "@/lib/terms";
 import { geocodeCity } from "@/lib/geocode";
@@ -41,7 +41,7 @@ export async function servingSupplierIds(customer: CoverageCustomer): Promise<st
       },
       select: {
         id: true,
-        deliveryAreas: { select: { lat: true, lng: true, radiusKm: true } },
+        deliveryAreas: { select: { lat: true, lng: true, radiusKm: true, shape: true, polygon: true } },
         deliveryZones: { select: { regionId: true } },
       },
     }),
@@ -69,7 +69,7 @@ export async function deliveryTermsFor(
   if (point) {
     const areas = await db.deliveryArea.findMany({ where: { supplierId } });
     const inside = areas
-      .filter((a) => distanceKm(a, point) <= a.radiusKm)
+      .filter((a) => insideArea(a, point))
       .sort((a, b) => a.radiusKm - b.radiusKm)
       .map((a) => areaTermsText(a))
       .find((t) => t !== null);
@@ -90,7 +90,9 @@ export const deliveryFrequencyFor = cache(
       select: {
         deliverySchedule: true,
         deliveriesPerWeek: true,
-        deliveryAreas: { select: { lat: true, lng: true, radiusKm: true, deliveryDays: true } },
+        deliveryAreas: {
+          select: { lat: true, lng: true, radiusKm: true, shape: true, polygon: true, deliveryDays: true },
+        },
         deliveryZones: { where: { regionId: customer.regionId }, select: { deliveryDays: true } },
       },
     });
@@ -102,7 +104,7 @@ export const deliveryFrequencyFor = cache(
       if (point) {
         areaDays =
           s.deliveryAreas
-            .filter((a) => a.deliveryDays && distanceKm(a, point) <= a.radiusKm)
+            .filter((a) => a.deliveryDays && insideArea(a, point))
             .sort((a, b) => a.radiusKm - b.radiusKm)[0]?.deliveryDays ?? null;
       }
     } else {

@@ -13,6 +13,8 @@ import { TiersForm } from "./tiers-form";
 import { DeliveryScheduleForm } from "./delivery-schedule-form";
 import { KosherDefaultForm } from "./kosher-form";
 import { WhatsappForm } from "./whatsapp-form";
+import { LocationPicker } from "@/components/map/location-picker";
+import { saveSupplierLocation } from "../areas/actions";
 import { deliveryFrequency, deliveryFrequencyText } from "@/lib/terms";
 
 const STATUS_LABEL = { PENDING: "ממתין לאישור", APPROVED: "מאושר", REJECTED: "נדחה", SUSPENDED: "מושעה" } as const;
@@ -107,13 +109,25 @@ export default async function SupplierProfile() {
           }
         />
       </Card>
+      <Card title="המיקום שלכם על המפה" id="location">
+        <p className="mb-3 text-sm text-muted">
+          המחסן או מרכז ההפצה שממנו יוצאות ההזמנות. מופיע כסיכה במפת אזורי החלוקה, כדי שיהיה קל לסמן את האזורים סביבו.
+        </p>
+        <LocationPicker
+          initial={supplier.lat != null && supplier.lng != null ? { lat: supplier.lat, lng: supplier.lng } : null}
+          initialAddress={supplier.locationAddress}
+          action={saveSupplierLocation}
+          canEdit={manager}
+          hint={manager ? undefined : "רק מנהל יכול לשנות את המיקום."}
+        />
+      </Card>
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="אזורי חלוקה">
           {supplier.deliveryAreas.length > 0 ? (
             <ul className="text-sm">
               {supplier.deliveryAreas.map((a) => (
                 <li key={a.id}>
-                  {a.label}: {a.radiusKm} ק״מ סביב הנקודה
+                  {a.label}: {a.shape === "POLYGON" ? "אזור משורטט על המפה" : `${a.radiusKm} ק״מ סביב הנקודה`}
                 </li>
               ))}
             </ul>

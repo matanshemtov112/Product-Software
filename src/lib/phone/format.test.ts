@@ -22,7 +22,8 @@ describe("israeli mobile numbers", () => {
 
 describe("sms provider", () => {
   it("is demo in development, off in production until configured", () => {
-    expect(smsProvider({ NODE_ENV: "development" })).toBe("demo");
+    expect(smsProvider({ NODE_ENV: "development" })).toBeNull();
+    expect(smsProvider({ NODE_ENV: "development", SMS_PROVIDER: "demo" })).toBe("demo");
     expect(smsProvider({ NODE_ENV: "production" })).toBeNull();
     expect(smsProvider({ NODE_ENV: "production", SMS_PROVIDER: "twilio" })).toBe("twilio");
     expect(smsProvider({ NODE_ENV: "development", SMS_PROVIDER: "off" })).toBeNull();

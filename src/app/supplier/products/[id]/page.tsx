@@ -142,7 +142,7 @@ export default async function ProductDetails({
         </p>
       )}
 
-      <div className="grid gap-4 md:grid-cols-[14rem_1fr_1fr]">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1fr)]">
         <Card title="תמונה">
           <OfferImage offerId={offer.id} src={imageSrc} name={offer.product.name} variant="card" />
           {imageSrc && offer.image?.credit && <p className="mt-1 text-xs text-muted">קרדיט: {offer.image.credit}</p>}

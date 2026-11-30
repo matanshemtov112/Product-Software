@@ -208,9 +208,11 @@ model Customer {
   address              String?
   regionId             String
   region               Region                 @relation(fields: [regionId], references: [id])
-  /// מיקום העסק על המפה (לפי העיר), לבדיקה אילו ספקים מגיעים אליו; null עד שאותר
+  /// מיקום העסק על המפה, לבדיקה אילו ספקים מגיעים אליו: לפי העיר, או נקודה מדויקת שהעסק סימן; null עד שאותר
   lat                  Float?
   lng                  Float?
+  /// העסק סימן בעצמו את המיקום המדויק על המפה (ולא רק לפי העיר)
+  locationPinned       Boolean                @default(false)
   /// היקף הרכש החודשי הכולל מכל הספקים, כפי שהוצהר בהרשמה (מידע לספקים; המדרגה אצל כל ספק נקבעת לפי הסל)
   totalVolumeMinAgorot Int?
   totalVolumeMaxAgorot Int?
@@ -245,6 +247,10 @@ model Customer {
 model Supplier {
   id                       String                 @id @default(cuid())
   companyName              String
+  /// מיקום הספק (מחסן או מרכז הפצה) על המפה, שהספק סימן בעצמו; לתצוגה במפת האזורים ולמרחק מהעסק
+  lat                      Float?
+  lng                      Float?
+  locationAddress          String?
   companyNumber            String                 @unique // ח.פ.
   status                   SupplierStatus         @default(PENDING)
   minOrderAgorot           Int                    @default(0)
@@ -347,9 +353,15 @@ model DeliveryArea {
   supplier     Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   /// שם לתצוגה, למשל העיר שבמרכז העיגול
   label        String
+  /// עיגול סביב נקודה, או אזור שהספק שרטט בקווים (polygon)
+  shape        AreaShape @default(CIRCLE)
+  /// בעיגול: המרכז. באזור משורטט: מרכז הקודקודים (לתצוגה)
   lat          Float
   lng          Float
+  /// בעיגול: הרדיוס. באזור משורטט: המרחק מהמרכז לקודקוד הרחוק (לבחירת האזור הקטן ביותר)
   radiusKm     Float
+  /// קודקודי האזור המשורטט: [[lat, lng], ...], לפחות 3. null בעיגול
+  polygon      Json?
   /// תנאי האספקה באזור הזה: ימי אספקה ("א,ג,ה"), שעת סגירת הזמנות ("14:00") והערה
   deliveryDays String?
   orderCutoff  String?
@@ -357,6 +369,11 @@ model DeliveryArea {
   createdAt    DateTime @default(now())
 
   @@index([supplierId])
+}
+
+enum AreaShape {
+  CIRCLE
+  POLYGON
 }
 
 model Category {

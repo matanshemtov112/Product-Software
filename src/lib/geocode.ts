@@ -43,3 +43,39 @@ async function lookup(q: string): Promise<Point | null> {
     return null;
   }
 }
+
+export interface PlaceHit extends Point {
+  label: string;
+  full: string;
+}
+
+/** חיפוש עיר או כתובת בישראל, לבחירה במפה. רק דרך השרת: הדפדפן לא פונה ישירות לשירות המפות */
+export async function searchPlaces(q: string, limit = 6): Promise<PlaceHit[]> {
+  const url = new URL("https://nominatim.openstreetmap.org/search");
+  url.search = new URLSearchParams({
+    q,
+    format: "json",
+    countrycodes: "il",
+    limit: String(limit),
+    "accept-language": "he",
+  }).toString();
+  try {
+    const res = await fetch(url, {
+      headers: { "User-Agent": "supplier-comparison-app/0.1" },
+      signal: AbortSignal.timeout(6000),
+      next: { revalidate: 60 * 60 * 24 * 7 },
+    });
+    if (!res.ok) return [];
+    const hits = (await res.json()) as { display_name: string; lat: string; lon: string }[];
+    return hits
+      .map((h) => ({
+        label: h.display_name.split(",")[0].trim(),
+        full: h.display_name,
+        lat: Number(h.lat),
+        lng: Number(h.lon),
+      }))
+      .filter((h) => Number.isFinite(h.lat) && Number.isFinite(h.lng) && isNearIsrael(h));
+  } catch {
+    return [];
+  }
+}

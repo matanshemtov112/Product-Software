@@ -28,9 +28,64 @@ export function distanceKm(a: Point, b: Point) {
   return 2 * EARTH_RADIUS_KM * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** הנקודה בתוך לפחות אחד מהעיגולים */
-export function insideAny(circles: Circle[], point: Point) {
-  return circles.some((c) => distanceKm(c, point) <= c.radiusKm);
+/** אזור חלוקה: עיגול סביב נקודה, או אזור שהספק שרטט בקווים (polygon של [lat, lng]) */
+export interface DeliveryShape extends Circle {
+  shape?: "CIRCLE" | "POLYGON";
+  polygon?: unknown;
+}
+
+/** השדות שצריך לטעון מהמסד כדי לבדוק אם נקודה בתוך אזור */
+export const SHAPE_SELECT = { lat: true, lng: true, radiusKm: true, shape: true, polygon: true } as const;
+
+export const MIN_POLYGON_POINTS = 3;
+export const MAX_POLYGON_POINTS = 100;
+
+/** קודקודי אזור משורטט, או null אם אין מספיק נקודות תקינות */
+export function polygonPoints(value: unknown): Point[] | null {
+  if (!Array.isArray(value)) return null;
+  const points: Point[] = [];
+  for (const v of value) {
+    if (!Array.isArray(v) || v.length !== 2) return null;
+    const [lat, lng] = v.map(Number);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    points.push({ lat, lng });
+  }
+  return points.length >= MIN_POLYGON_POINTS ? points : null;
+}
+
+/** האם נקודה בתוך מצולע (ray casting). מספיק מדויק לאזורים בגודל של עיר או מחוז */
+export function insidePolygon(points: Point[], p: Point) {
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const a = points[i];
+    const b = points[j];
+    if (a.lat > p.lat !== b.lat > p.lat && p.lng < ((b.lng - a.lng) * (p.lat - a.lat)) / (b.lat - a.lat) + a.lng) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/** מרכז הקודקודים והמרחק לקודקוד הרחוק ביותר: לתצוגה ולבחירת האזור הקטן ביותר */
+export function polygonBounds(points: Point[]): Circle {
+  const lat = points.reduce((s, p) => s + p.lat, 0) / points.length;
+  const lng = points.reduce((s, p) => s + p.lng, 0) / points.length;
+  const radiusKm = Math.max(...points.map((p) => distanceKm({ lat, lng }, p)));
+  return { lat, lng, radiusKm: Math.round(radiusKm * 10) / 10 };
+}
+
+/** האם הנקודה בתוך אזור החלוקה (עיגול או אזור משורטט) */
+export function insideArea(area: DeliveryShape, point: Point) {
+  if (area.shape === "POLYGON") {
+    const points = polygonPoints(area.polygon);
+    return points ? insidePolygon(points, point) : false;
+  }
+  return distanceKm(area, point) <= area.radiusKm;
+}
+
+/** הנקודה בתוך לפחות אחד מהאזורים */
+export function insideAny(areas: DeliveryShape[], point: Point) {
+  return areas.some((a) => insideArea(a, point));
 }
 
 /** נקודה תקינה בתוך תחום ישראל והסביבה (מונע שמירה של נקודות שגויות) */
@@ -44,7 +99,7 @@ export function isNearIsrael(p: Point) {
  * ללקוח שעוד לא אותר על המפה בודקים לפי האזור הכללי בלבד.
  */
 export function servesCustomer(
-  supplier: { areas: Circle[]; regionIds: string[] },
+  supplier: { areas: DeliveryShape[]; regionIds: string[] },
   customer: { regionId: string; point: Point | null },
 ) {
   if (supplier.areas.length > 0 && customer.point) return insideAny(supplier.areas, customer.point);

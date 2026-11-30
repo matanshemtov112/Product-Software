@@ -16,10 +16,15 @@ export interface SupplierFacts {
 const km = (n: number) => n.toLocaleString("he-IL", { maximumFractionDigits: 0 });
 
 /** אזור העבודה של ספק במילים: העיגולים שסימן על המפה, ואם לא סימן, האזורים הכלליים */
-export function areaText(areas: { label: string; radiusKm: number }[], regions: string[]): string {
+export function areaText(
+  areas: { label: string; radiusKm: number; shape?: "CIRCLE" | "POLYGON" }[],
+  regions: string[],
+): string {
   if (areas.length > 0) {
     const sorted = [...areas].sort((a, b) => b.radiusKm - a.radiusKm);
-    const shown = sorted.slice(0, 3).map((a) => `עד ${km(a.radiusKm)} ק״מ מ${a.label}`);
+    const shown = sorted
+      .slice(0, 3)
+      .map((a) => (a.shape === "POLYGON" ? `אזור ${a.label}` : `עד ${km(a.radiusKm)} ק״מ מ${a.label}`));
     const more = sorted.length > 3 ? ` ועוד ${sorted.length - 3} אזורים` : "";
     return shown.join(", ") + more;
   }
@@ -36,7 +41,7 @@ export const supplierFacts = cache(async (supplierId: string): Promise<SupplierF
       kosherDefault: true,
       kosherAuthority: true,
       _count: { select: { offers: { where: { archivedAt: null, kosher: { not: null } } } } },
-      deliveryAreas: { select: { label: true, radiusKm: true } },
+      deliveryAreas: { select: { label: true, radiusKm: true, shape: true } },
       deliveryZones: { select: { region: { select: { name: true } } } },
     },
   });

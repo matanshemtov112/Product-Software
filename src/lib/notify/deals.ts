@@ -20,7 +20,7 @@ export async function notifyNewDeal(
     select: {
       companyName: true,
       status: true,
-      deliveryAreas: { select: { lat: true, lng: true, radiusKm: true } },
+      deliveryAreas: { select: { lat: true, lng: true, radiusKm: true, shape: true, polygon: true } },
       deliveryZones: { select: { regionId: true } },
     },
   });

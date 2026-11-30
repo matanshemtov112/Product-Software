@@ -314,7 +314,7 @@ export async function notifyPriceChange(change: PriceChange) {
       select: {
         minOrderAgorot: true,
         deliveryZones: { select: { regionId: true, feeAgorot: true, freeAboveAgorot: true } },
-        deliveryAreas: { select: { lat: true, lng: true, radiusKm: true } },
+        deliveryAreas: { select: { lat: true, lng: true, radiusKm: true, shape: true, polygon: true } },
         priceTiers: { orderBy: { minMonthlyAgorot: "asc" }, take: 1, select: { id: true } },
         offers: {
           where: { available: true },

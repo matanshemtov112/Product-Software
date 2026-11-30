@@ -11,7 +11,7 @@ export async function customersWithProducts(supplierId: string, productIds: stri
     db.supplier.findUnique({
       where: { id: supplierId },
       select: {
-        deliveryAreas: { select: { lat: true, lng: true, radiusKm: true } },
+        deliveryAreas: { select: { lat: true, lng: true, radiusKm: true, shape: true, polygon: true } },
         deliveryZones: { select: { regionId: true } },
       },
     }),

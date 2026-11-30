@@ -119,3 +119,23 @@ a.bg-accent:hover,
 button.bg-accent:hover:not(:disabled) {
   background-color: var(--accent-strong);
 }
+
+/*
+ * שדות מספרים (כמות, מחיר, גודל אריזה): הספרות צמודות לחיצים של העלאה והורדה, והחיצים בצד הימני.
+ * השדה צר, כי מספר לא צריך את כל רוחב הטופס
+ */
+input[type="number"] {
+  direction: ltr;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  max-width: 10rem;
+}
+
+/* בטלפון: שדות בגודל 16px לפחות, אחרת אייפון מגדיל את כל המסך כשנוגעים בשדה ("קופץ") */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}

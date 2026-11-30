@@ -21,6 +21,7 @@ import { checkCustomerIdentity } from "@/lib/customer/identity";
 import { notify } from "@/lib/notifications";
 import { shekels } from "@/lib/format";
 import { db } from "@/lib/db";
+import { parseLocation } from "@/lib/location";
 import { audit } from "@/lib/audit";
 import { BLOCKED_MESSAGE, blockOf } from "@/lib/supplier-blocks";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
@@ -74,13 +75,29 @@ export async function saveBusinessDetails(_: FormState, form: FormData): Promise
     data: {
       city: parsed.data.city,
       // עיר חדשה: המיקום על המפה יאותר מחדש בפעם הבאה שבודקים אילו ספקים מגיעים לעסק
-      ...(parsed.data.city !== customer.city ? { lat: null, lng: null } : {}),
+      ...(parsed.data.city !== customer.city ? { lat: null, lng: null, locationPinned: false } : {}),
       address: parsed.data.address || null,
       totalVolumeMinAgorot: range ? range.min * 100 : null,
       totalVolumeMaxAgorot: range?.max ? range.max * 100 : null,
     },
   });
   await audit({ action: "business.updated", targetType: "customer", targetId: customer.id, details: parsed.data });
+  revalidatePath("/customer", "layout");
+  return { saved: true };
+}
+
+/** מיקום מדויק של העסק על המפה: ספקים מוצגים לפי האזורים שהם סימנו סביב הנקודה הזו */
+export async function saveBusinessLocation(_: FormState, form: FormData): Promise<FormState & { saved?: boolean }> {
+  const session = await requireRole("CUSTOMER");
+  const customer = await customerForUser(session.userId);
+  if (!(await isManager(session.userId))) return { error: "רק מנהל יכול לשנות את מיקום העסק" };
+  const location = parseLocation(form);
+  if ("error" in location) return { error: location.error };
+  await db.customer.update({
+    where: { id: customer.id },
+    data: { ...location.point, locationPinned: true },
+  });
+  await audit({ action: "business.location", targetType: "customer", targetId: customer.id });
   revalidatePath("/customer", "layout");
   return { saved: true };
 }

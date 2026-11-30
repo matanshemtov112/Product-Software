@@ -8,6 +8,8 @@ import { CuisinePicker } from "../cuisine-picker";
 import { BusinessForm } from "./business-form";
 import { KosherForm } from "./kosher-form";
 import { CompanyNumberForm } from "./company-number-form";
+import { LocationPicker } from "@/components/map/location-picker";
+import { saveBusinessLocation } from "../actions";
 
 export default async function CustomerProfile() {
   const session = await requireRole("CUSTOMER");
@@ -37,6 +39,20 @@ export default async function CustomerProfile() {
           city={customer.city}
           address={customer.address ?? ""}
           totalVolume={volumeRangeFor(customer.totalVolumeMinAgorot)?.key ?? ""}
+        />
+      </Card>
+      <Card title="מיקום העסק על המפה" id="location">
+        <p className="mb-3 text-sm text-muted">
+          {customer.locationPinned
+            ? "המיקום המדויק של העסק. נציג לכם רק ספקים שאזור החלוקה שלהם כולל את הנקודה הזו."
+            : `כרגע המיקום מחושב לפי העיר (${customer.city}) בלבד. סמנו את המקום המדויק כדי שנציג בדיוק את הספקים שמגיעים אליכם.`}
+        </p>
+        <LocationPicker
+          initial={customer.lat != null && customer.lng != null ? { lat: customer.lat, lng: customer.lng } : null}
+          initialAddress={customer.address}
+          action={saveBusinessLocation}
+          canEdit={manager}
+          hint={manager ? undefined : "רק מנהל העסק יכול לשנות את המיקום."}
         />
       </Card>
       <Card title="כשרות" id="kosher">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distanceKm, insideAny, isNearIsrael, servesCustomer } from "./geo";
+import { distanceKm, insideAny, insideArea, isNearIsrael, polygonBounds, polygonPoints, servesCustomer } from "./geo";
 
 const telAviv = { lat: 32.0853, lng: 34.7818 };
 const jerusalem = { lat: 31.7683, lng: 35.2137 };
@@ -52,5 +52,42 @@ describe("servesCustomer", () => {
   it("a customer not yet on the map is matched by general region", () => {
     const supplier = { areas: [{ ...haifa, radiusKm: 30 }], regionIds: ["center"] };
     expect(servesCustomer(supplier, { regionId: "center", point: null })).toBe(true);
+  });
+});
+
+describe("drawn delivery areas", () => {
+  // משולש סביב תל אביב
+  const triangle: [number, number][] = [
+    [32.15, 34.75],
+    [32.0, 34.95],
+    [31.95, 34.7],
+  ];
+  const telAviv = { lat: 32.07, lng: 34.79 };
+  const haifa = { lat: 32.79, lng: 34.99 };
+
+  it("finds points inside and outside a polygon", () => {
+    const area = { shape: "POLYGON" as const, polygon: triangle, lat: 0, lng: 0, radiusKm: 0 };
+    expect(insideArea(area, telAviv)).toBe(true);
+    expect(insideArea(area, haifa)).toBe(false);
+  });
+
+  it("ignores broken polygons instead of matching everything", () => {
+    expect(insideArea({ shape: "POLYGON", polygon: [[32, 34]], lat: 32, lng: 34, radiusKm: 50 }, telAviv)).toBe(false);
+    expect(polygonPoints("nope")).toBeNull();
+  });
+
+  it("serves a customer inside a drawn area alongside circles", () => {
+    const areas = [
+      { lat: haifa.lat, lng: haifa.lng, radiusKm: 1 },
+      { shape: "POLYGON" as const, polygon: triangle, lat: 0, lng: 0, radiusKm: 0 },
+    ];
+    expect(servesCustomer({ areas, regionIds: [] }, { regionId: "x", point: telAviv })).toBe(true);
+  });
+
+  it("computes a center and bounding radius for a polygon", () => {
+    const b = polygonBounds(triangle.map(([lat, lng]) => ({ lat, lng })));
+    expect(b.lat).toBeCloseTo(32.033, 2);
+    expect(b.radiusKm).toBeGreaterThan(10);
+    expect(b.radiusKm).toBeLessThan(20);
   });
 });

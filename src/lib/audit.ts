@@ -58,6 +58,8 @@ export const AUDIT_LABEL: Record<string, string> = {
   "register.suspect": "עסק סומן לבדיקה (ייתכן ספק)",
   "bot.blocked": "טופס נחסם כחשוד כבוט",
   "app.error": "תקלה באתר",
+  "business.location": "מיקום העסק עודכן במפה",
+  "supplier.location": "מיקום הספק עודכן במפה",
   "app.alert": "התראה על תקלה באתר",
   "register.blocked_supplier": "הרשמת עסק נחסמה (ח.פ. של ספק)",
   "customer.suspect_cleared": "סימון חשד הוסר",
