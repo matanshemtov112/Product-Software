@@ -31,6 +31,8 @@ export interface Area extends Circle {
 }
 
 const AREA = "#3f6212";
+/** כמו בשרת (actions.ts) */
+const MAX_AREAS = 30;
 const SELECTED = "#c2410c";
 
 type Mode = "circle" | "draw";
@@ -54,8 +56,15 @@ export function AreaMap({
   const [selected, setSelected] = useState<number | null>(initial.length ? 0 : null);
   const [mode, setMode] = useState<Mode>("circle");
   const [draft, setDraft] = useState<[number, number][]>([]);
+  // מחיקה עם אישור בתוך הדף; השינוי נשמר רק בלחיצה על "שמירת האזורים"
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => setConfirmDelete(false), [selected]);
   const [state, action, pending] = useActionState(saveDeliveryAreas, {});
   const [dirty, setDirty] = useState(false);
+  // "יש שינויים שלא נשמרו" נעלם רק אחרי שמירה שהצליחה
+  useEffect(() => {
+    if (state.saved) setDirty(false);
+  }, [state]);
 
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
@@ -75,6 +84,7 @@ export function AreaMap({
 
   const add = (area: Area) => {
     setAreas((current) => {
+      if (current.length >= MAX_AREAS) return current;
       setSelected(current.length);
       return [...current, area];
     });
@@ -87,7 +97,9 @@ export function AreaMap({
     import("leaflet").then((L) => {
       if (cancelled || !box.current || map.current) return;
       leaflet.current = L;
-      const m = L.map(box.current, { center: [ISRAEL_CENTER.lat, ISRAEL_CENTER.lng], zoom: 7 });
+      // בלי אזורים: המפה נפתחת סביב המיקום של הספק, ואם אין, על כל הארץ
+      const start = home ?? ISRAEL_CENTER;
+      const m = L.map(box.current, { center: [start.lat, start.lng], zoom: home ? 10 : 7 });
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 18,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
@@ -101,11 +113,13 @@ export function AreaMap({
         add({ label: "אזור על המפה", lat: e.latlng.lat, lng: e.latlng.lng, radiusKm: DEFAULT_RADIUS_KM });
       });
       if (home) {
-        L.marker([home.lat, home.lng], { icon: pinIcon(L, "#2b2118"), interactive: true, keyboard: false })
+        L.marker([home.lat, home.lng], { icon: pinIcon(L, "#2b2118"), interactive: false, keyboard: false })
           .addTo(m)
           .bindTooltip("המיקום שלכם");
       }
       map.current = m;
+      // סיבוב טלפון או שינוי גודל חלון: המפה מתאימה את עצמה, בלי אזורים אפורים
+      new ResizeObserver(() => m.invalidateSize()).observe(box.current);
       setAreas((a) => [...a]); // ציור ראשון של העיגולים הקיימים
     });
     return () => {
@@ -143,7 +157,8 @@ export function AreaMap({
   }, [areas, selected]);
 
   // כשהעיגולים נטענים בפעם הראשונה, המפה מתמקדת בהם
-  const fitted = useRef(false);
+  // מתמקדים רק באזורים שנטענו מהשרת; אזור חדש שנוסף לא מזיז את המפה
+  const fitted = useRef(initial.length === 0);
   useEffect(() => {
     const L = leaflet.current;
     if (fitted.current || !L || !map.current || shapes.current.length === 0) return;
@@ -223,10 +238,9 @@ export function AreaMap({
           {mode === "draw" && (
             <div className="flex flex-wrap items-center gap-2 rounded-md bg-accent-soft px-3 py-2 text-sm">
               <span>
-                לחצו על המפה נקודה אחרי נקודה מסביב לאזור ({draft.length} נקודות).{" "}
-                {draft.length < MIN_POLYGON_POINTS
-                  ? `צריך לפחות ${MIN_POLYGON_POINTS}.`
-                  : "לסיום לחצו על הנקודה הראשונה או על הכפתור."}
+                {/* טקסט באורך קבוע, כדי שהמפה לא תזוז באמצע השרטוט */}
+                לחצו על המפה נקודה אחרי נקודה מסביב לאזור ({draft.length} נקודות, לפחות {MIN_POLYGON_POINTS}). לסיום:
+                הנקודה הראשונה או הכפתור.
               </span>
               <span className="flex gap-2">
                 <button
@@ -283,21 +297,40 @@ export function AreaMap({
                 onChange={(e) => update(areas.map((a, i) => (i === selected ? { ...a, label: e.target.value } : a)))}
               />
             </label>
-            {canEdit && (
-              <button
-                type="button"
-                onClick={() => {
-                  if (window.confirm("למחוק את האזור? השינוי יישמר כשתלחצו על שמירה."))
-                    update(
-                      areas.filter((_, i) => i !== selected),
-                      null,
-                    );
-                }}
-                className="rounded-md px-3 py-2 text-sm text-danger hover:bg-accent-soft"
-              >
-                מחיקת האזור
-              </button>
-            )}
+            {canEdit &&
+              (confirmDelete ? (
+                <span className="flex items-center gap-2 text-sm">
+                  <span>למחוק את האזור?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDelete(false);
+                      update(
+                        areas.filter((_, i) => i !== selected),
+                        null,
+                      );
+                    }}
+                    className="rounded-full bg-danger px-3 py-1 font-medium text-white"
+                  >
+                    כן, למחוק
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    className="rounded-full border border-border px-3 py-1"
+                  >
+                    ביטול
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="rounded-md px-3 py-2 text-sm text-danger hover:bg-accent-soft"
+                >
+                  מחיקת האזור
+                </button>
+              ))}
           </div>
           {current.shape === "POLYGON" ? (
             <p className="text-sm text-muted">
@@ -378,7 +411,9 @@ export function AreaMap({
       )}
 
       <div className="flex flex-col gap-1 text-sm">
-        <span className="font-semibold">האזורים שלכם ({areas.length})</span>
+        <span className="font-semibold">
+          האזורים שלכם ({areas.length}){areas.length >= MAX_AREAS && ` · הגעתם למקסימום של ${MAX_AREAS} אזורים`}
+        </span>
         {areas.length === 0 ? (
           <p className="text-muted">עוד לא סימנתם אזורים. עד שתסמנו, ההשוואות משתמשות באזורים הכלליים של החשבון.</p>
         ) : (
@@ -404,7 +439,7 @@ export function AreaMap({
       </div>
 
       {canEdit && (
-        <form action={action} onSubmit={() => setDirty(false)} className="flex items-center gap-4">
+        <form action={action} className="flex items-center gap-4">
           <input type="hidden" name="areas" value={JSON.stringify(areas)} />
           <SubmitButton pending={pending}>שמירת האזורים</SubmitButton>
           {state.saved && !dirty && (

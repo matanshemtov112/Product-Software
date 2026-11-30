@@ -44,11 +44,15 @@ export function SplitAdviceCard({
                 .
               </p>
             )}
-            <p className="mt-2">
-              <span className="font-medium text-danger">
-                {c.missing.length === 1 ? "המוצר שחסר אצלו:" : `${c.missing.length} מוצרים חסרים אצלו:`}
-              </span>
-            </p>
+            {c.missing.length === 0 ? (
+              <p className="mt-2 text-good">מוכר את כל המוצרים בסל.</p>
+            ) : (
+              <p className="mt-2">
+                <span className="font-medium text-danger">
+                  {c.missing.length === 1 ? "המוצר שחסר אצלו:" : `${c.missing.length} מוצרים חסרים אצלו:`}
+                </span>
+              </p>
+            )}
             <ul className="mt-1 flex flex-col gap-1">
               {c.missing.map((m) => (
                 <li key={m.productId}>

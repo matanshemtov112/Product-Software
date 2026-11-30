@@ -262,7 +262,7 @@ export function BasketBuilder({
                         disabled={!r.included && !checklist}
                         required={r.included && visible.has(r.productId)}
                         aria-label={`כמות חודשית של ${p.name}`}
-                        inputClassName="w-16 rounded-md border border-border bg-surface px-2 py-1.5 outline-none focus:border-accent sm:w-20"
+                        inputClassName="w-24 rounded-md border border-border bg-surface px-2 py-1.5 outline-none focus:border-accent sm:w-28"
                       />
                       <span className="w-10 text-muted sm:w-12">{unit}</span>
                     </label>

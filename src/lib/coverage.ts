@@ -98,6 +98,8 @@ export const deliveryFrequencyFor = cache(
     });
     if (!s) return null;
     if (s.deliverySchedule === "PER_WEEK") return deliveryFrequency("PER_WEEK", s.deliveriesPerWeek, null);
+    // הימים של האזור הקטן ביותר על המפה שהעסק בתוכו ויש לו ימים; אם אין כזה (או שהעסק לא אותר),
+    // ימי החלוקה של האזור הכללי של העסק
     let areaDays: string | null = null;
     if (s.deliveryAreas.length > 0) {
       const point = await customerPoint(customer);
@@ -107,9 +109,8 @@ export const deliveryFrequencyFor = cache(
             .filter((a) => a.deliveryDays && insideArea(a, point))
             .sort((a, b) => a.radiusKm - b.radiusKm)[0]?.deliveryDays ?? null;
       }
-    } else {
-      areaDays = s.deliveryZones[0]?.deliveryDays ?? null;
     }
+    areaDays ??= s.deliveryZones[0]?.deliveryDays ?? null;
     return deliveryFrequency(s.deliverySchedule, s.deliveriesPerWeek, areaDays);
   },
 );

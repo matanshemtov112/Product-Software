@@ -17,7 +17,7 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
 }
 
 export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...props} className={control} />;
+  return <select {...props} className={`${control} ${props.className ?? ""}`} />;
 }
 
 export function SubmitButton({ children, pending }: { children: ReactNode; pending?: boolean }) {

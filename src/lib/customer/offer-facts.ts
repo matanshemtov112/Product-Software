@@ -13,7 +13,10 @@ export interface SupplierFacts {
   kosherMixed: boolean;
 }
 
-const km = (n: number) => n.toLocaleString("he-IL", { maximumFractionDigits: 0 });
+const km = (n: number) => n.toLocaleString("he-IL", { maximumFractionDigits: 1 });
+
+/** שמות ברירת המחדל שהמפה נותנת לאזור חדש: לא מוסיפים אותם לטקסט ("עד 15 ק״מ מאזור על המפה") */
+const DEFAULT_AREA_LABELS = new Set(["אזור על המפה", "אזור משורטט"]);
 
 /** אזור העבודה של ספק במילים: העיגולים שסימן על המפה, ואם לא סימן, האזורים הכלליים */
 export function areaText(
@@ -22,9 +25,12 @@ export function areaText(
 ): string {
   if (areas.length > 0) {
     const sorted = [...areas].sort((a, b) => b.radiusKm - a.radiusKm);
-    const shown = sorted
-      .slice(0, 3)
-      .map((a) => (a.shape === "POLYGON" ? `אזור ${a.label}` : `עד ${km(a.radiusKm)} ק״מ מ${a.label}`));
+    const shown = sorted.slice(0, 3).map((a) => {
+      const named = !DEFAULT_AREA_LABELS.has(a.label.trim());
+      if (a.shape === "POLYGON")
+        return named ? (a.label.startsWith("אזור") ? a.label : `אזור ${a.label}`) : "אזור משורטט על המפה";
+      return named ? `עד ${km(a.radiusKm)} ק״מ מ${a.label}` : `עד ${km(a.radiusKm)} ק״מ מנקודה על המפה`;
+    });
     const more = sorted.length > 3 ? ` ועוד ${sorted.length - 3} אזורים` : "";
     return shown.join(", ") + more;
   }

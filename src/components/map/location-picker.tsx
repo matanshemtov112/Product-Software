@@ -41,10 +41,14 @@ export function LocationPicker({
   const marker = useRef<Marker | null>(null);
   const leaflet = useRef<typeof import("leaflet") | null>(null);
   const canEditRef = useRef(canEdit);
+  useEffect(() => {
+    if (state.saved) setDirty(false);
+  }, [state]);
 
   const place = (p: Point, label?: string) => {
     setPoint(p);
-    if (label !== undefined) setAddress(label);
+    // סיכה שהוזזה ידנית: הכתובת מהחיפוש כבר לא נכונה
+    setAddress(label ?? "");
     setDirty(true);
   };
 
@@ -63,6 +67,7 @@ export function LocationPicker({
         if (canEditRef.current) place({ lat: e.latlng.lat, lng: e.latlng.lng });
       });
       map.current = m;
+      new ResizeObserver(() => m.invalidateSize()).observe(box.current);
       setPoint((p) => (p ? { ...p } : p)); // ציור ראשון של הסיכה
     });
     return () => {
@@ -135,7 +140,7 @@ export function LocationPicker({
         {hint ?? "אפשר לחפש כתובת, ללחוץ על המפה במקום המדויק, או לגרור את הסיכה."}
       </p>
       {canEdit && (
-        <form action={action} onSubmit={() => setDirty(false)} className="flex flex-wrap items-center gap-3">
+        <form action={action} className="flex flex-wrap items-center gap-3">
           <input type="hidden" name="lat" value={point?.lat ?? ""} />
           <input type="hidden" name="lng" value={point?.lng ?? ""} />
           <input type="hidden" name="address" value={address} />

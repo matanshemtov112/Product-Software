@@ -29,7 +29,8 @@ const areasSchema = z
       shape: z.enum(["CIRCLE", "POLYGON"]).default("CIRCLE"),
       lat: z.number().finite(),
       lng: z.number().finite(),
-      radiusKm: z.number().min(0).max(MAX_RADIUS_KM),
+      // הרדיוס נבדק רק בעיגול; באזור משורטט הוא מחושב מחדש בשרת
+      radiusKm: z.number().min(0),
       polygon: z
         .array(z.tuple([z.number().finite(), z.number().finite()]))
         .min(MIN_POLYGON_POINTS, `אזור משורטט צריך לפחות ${MIN_POLYGON_POINTS} נקודות`)
@@ -63,7 +64,8 @@ const areasSchema = z
         const bounds = polygonBounds(a.polygon.map(([lat, lng]) => ({ lat, lng })));
         return { ...a, ...bounds, radiusKm: Math.max(bounds.radiusKm, MIN_RADIUS_KM) };
       }
-      if (a.radiusKm < MIN_RADIUS_KM) ctx.addIssue({ code: "custom", message: `רדיוס מינימלי ${MIN_RADIUS_KM} ק״מ` });
+      if (a.radiusKm < MIN_RADIUS_KM || a.radiusKm > MAX_RADIUS_KM)
+        ctx.addIssue({ code: "custom", message: `הרדיוס צריך להיות בין ${MIN_RADIUS_KM} ל-${MAX_RADIUS_KM} ק״מ` });
       return { ...a, polygon: null };
     }),
   );
@@ -86,7 +88,11 @@ export async function saveDeliveryAreas(_: AreasState, form: FormData): Promise<
     return { error: "לא הצלחנו לקרוא את האזורים. נסו שוב." };
   }
   const parsed = areasSchema.safeParse(raw);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "האזורים לא תקינים" };
+  if (!parsed.success) {
+    // הודעות שכתבנו בעברית מוצגות כמו שהן; שגיאה טכנית (נתונים משובשים) מקבלת הודעה כללית
+    const message = parsed.error.issues.map((i) => i.message).find((m) => /[\u0590-\u05FF]/.test(m));
+    return { error: message ?? "האזורים לא תקינים. רעננו את הדף ונסו שוב." };
+  }
   if (parsed.data.some((a) => !isNearIsrael(a) || (a.polygon ?? []).some(([lat, lng]) => !isNearIsrael({ lat, lng }))))
     return { error: "אחד האזורים מחוץ לישראל" };
 

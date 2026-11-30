@@ -114,6 +114,7 @@ export default async function SupplierProfile() {
           המחסן או מרכז ההפצה שממנו יוצאות ההזמנות. מופיע כסיכה במפת אזורי החלוקה, כדי שיהיה קל לסמן את האזורים סביבו.
         </p>
         <LocationPicker
+          key={`${supplier.lat},${supplier.lng}`}
           initial={supplier.lat != null && supplier.lng != null ? { lat: supplier.lat, lng: supplier.lng } : null}
           initialAddress={supplier.locationAddress}
           action={saveSupplierLocation}

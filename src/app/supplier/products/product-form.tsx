@@ -264,7 +264,12 @@ export function ProductForm({
             <Input name="barcode" defaultValue={initial.barcode ?? ""} dir="ltr" inputMode="numeric" maxLength={32} />
           </Field>
           <Field label="כשרות">
-            <Select name="kosher" value={kosher} onChange={(e) => setKosher(e.target.value as typeof kosher)}>
+            <Select
+              name="kosher"
+              value={kosher}
+              onChange={(e) => setKosher(e.target.value as typeof kosher)}
+              className="w-full min-w-0"
+            >
               <option value="">
                 {kosherDefault ? `כמו הכשרות הכללית שלכם (${kosherDefault})` : "כמו הכשרות הכללית (לא סומנה)"}
               </option>

@@ -48,6 +48,7 @@ export default async function CustomerProfile() {
             : `כרגע המיקום מחושב לפי העיר (${customer.city}) בלבד. סמנו את המקום המדויק כדי שנציג בדיוק את הספקים שמגיעים אליכם.`}
         </p>
         <LocationPicker
+          key={`${customer.lat},${customer.lng}`}
           initial={customer.lat != null && customer.lng != null ? { lat: customer.lat, lng: customer.lng } : null}
           initialAddress={customer.address}
           action={saveBusinessLocation}
