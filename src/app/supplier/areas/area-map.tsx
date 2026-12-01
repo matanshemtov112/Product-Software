@@ -1,6 +1,7 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
+import { gentleMap } from "@/components/map/gentle-map";
 import type { Layer, Map as LeafletMap } from "leaflet";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { FormError, Input, SubmitButton } from "@/components/form";
@@ -104,6 +105,7 @@ export function AreaMap({
         maxZoom: 18,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       }).addTo(m);
+      gentleMap(m, box.current);
       m.on("click", (e) => {
         if (!canEditRef.current) return;
         if (modeRef.current === "draw") {

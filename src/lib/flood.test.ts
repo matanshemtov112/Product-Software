@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientIpFrom, FLOOD_LIMITS, floodCheck, floodCheckRequest, SHARED_FACTOR } from "./flood";
+import { clientIpFrom, FLOOD_LIMITS, floodCheck, floodCheckRequest, isPrefetch, SHARED_FACTOR } from "./flood";
 
 describe("floodCheck", () => {
   it("blocks writes over the per-minute limit and resets after a minute", () => {
@@ -26,5 +26,20 @@ describe("floodCheckRequest", () => {
       if (floodCheckRequest(h, true, now)) blocked++;
     }
     expect(blocked).toBe(50);
+  });
+});
+
+describe("prefetch", () => {
+  it("counts link prefetches separately, so they never block opening a page", () => {
+    const ip = "test-prefetch";
+    for (let i = 0; i < FLOOD_LIMITS.prefetch + 10; i++) floodCheck(ip, "prefetch", 5_000_000);
+    expect(floodCheck(ip, "prefetch", 5_000_000)).toBeGreaterThan(0);
+    expect(floodCheck(ip, "read", 5_000_000)).toBe(0);
+  });
+
+  it("recognizes Next.js prefetch headers", () => {
+    expect(isPrefetch(new Headers({ "next-router-prefetch": "1" }))).toBe(true);
+    expect(isPrefetch(new Headers({ "sec-purpose": "prefetch" }))).toBe(true);
+    expect(isPrefetch(new Headers({ accept: "text/html" }))).toBe(false);
   });
 });

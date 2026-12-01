@@ -1,6 +1,7 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
+import { gentleMap } from "@/components/map/gentle-map";
 import type { Map as LeafletMap, Marker } from "leaflet";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { FormError, SubmitButton } from "@/components/form";
@@ -63,6 +64,7 @@ export function LocationPicker({
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
       }).addTo(m);
+      gentleMap(m, box.current);
       m.on("click", (e) => {
         if (canEditRef.current) place({ lat: e.latlng.lat, lng: e.latlng.lng });
       });
