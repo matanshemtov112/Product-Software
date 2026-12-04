@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getSession } from "@/lib/auth/current";
 import { logout } from "@/lib/auth/actions";
 import { HOME_BY_ROLE } from "@/lib/auth/session";
+import { CookieBanner } from "@/components/cookies/cookie-banner";
+import { SiteFooter } from "@/components/site-footer";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -82,6 +84,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           </nav>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+        <SiteFooter />
+        <CookieBanner />
       </body>
     </html>
   );

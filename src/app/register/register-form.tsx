@@ -111,7 +111,11 @@ export function RegisterForm({
         <Link href="/privacy" target="_blank" className="text-accent underline">
           איך אנחנו משתמשים במידע
         </Link>
-        , כולל סטטיסטיקה מצטברת וחסויה לספקים על מוצרים מבוקשים.
+        , כולל סטטיסטיקה מצטברת וחסויה לספקים על מוצרים מבוקשים, ואת{" "}
+        <Link href="/cookies" target="_blank" className="text-accent underline">
+          מדיניות העוגיות
+        </Link>
+        .
       </p>
       <FormError message={state.error} />
       <SubmitButton pending={pending}>הרשמה</SubmitButton>

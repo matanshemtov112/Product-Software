@@ -37,6 +37,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   "password.reset_requested": "בקשה לאיפוס סיסמה",
   "password.reset": "איפוס סיסמה",
   logout: "יציאה",
+  "cookies.consent": "בחירת הגדרות עוגיות",
   "logout.everywhere": "יציאה מכל המכשירים",
   "supplier.delivery_schedule": "עדכון ימי חלוקה",
   "supplier.kosher": "עדכון כשרות",
