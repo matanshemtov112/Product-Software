@@ -1,5 +1,6 @@
 "use client";
 
+import { EmailInput } from "@/components/email-input";
 import { ActionForm } from "@/components/action-form";
 import { useActionState, useState } from "react";
 import Link from "next/link";
@@ -34,7 +35,7 @@ export function RegisterForm({
         <Input name="name" autoComplete="name" required />
       </Field>
       <Field label="אימייל">
-        <Input name="email" type="email" autoComplete="email" dir="ltr" required />
+        <EmailInput name="email" autoComplete="email" required />
       </Field>
       <Field label="טלפון">
         <Input name="phone" type="tel" autoComplete="tel" dir="ltr" placeholder="052-1234567" required />

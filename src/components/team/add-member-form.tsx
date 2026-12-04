@@ -1,5 +1,6 @@
 "use client";
 
+import { EmailInput } from "@/components/email-input";
 import { useActionState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Field, FormError, Input, SubmitButton } from "@/components/form";
@@ -20,7 +21,7 @@ export function AddMemberForm({ options }: { options: RoleOption[] }) {
           <Input name="name" required />
         </Field>
         <Field label="אימייל (משמש להתחברות)">
-          <Input name="email" type="email" dir="ltr" required />
+          <EmailInput name="email" required />
         </Field>
         <Field label="טלפון">
           <Input name="phone" type="tel" dir="ltr" />

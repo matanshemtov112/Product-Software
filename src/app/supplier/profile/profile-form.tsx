@@ -1,5 +1,6 @@
 "use client";
 
+import { EmailInput } from "@/components/email-input";
 import { ActionForm } from "@/components/action-form";
 import { useActionState, useState } from "react";
 import { Field, FormError, Input, SubmitButton } from "@/components/form";
@@ -62,7 +63,7 @@ export function ProfileForm({
           <Input name="contactPhone" type="tel" defaultValue={initial.contactPhone} dir="ltr" />
         </Field>
         <Field label="אימייל ליצירת קשר">
-          <Input name="contactEmail" type="email" defaultValue={initial.contactEmail} dir="ltr" />
+          <EmailInput name="contactEmail" defaultValue={initial.contactEmail} />
         </Field>
         <Field label="שעות פעילות">
           <Input

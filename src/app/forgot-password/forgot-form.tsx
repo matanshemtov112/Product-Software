@@ -1,8 +1,9 @@
 "use client";
 
+import { EmailInput } from "@/components/email-input";
 import { useActionState } from "react";
 import { ActionForm } from "@/components/action-form";
-import { Field, FormError, Input, SubmitButton } from "@/components/form";
+import { Field, FormError, SubmitButton } from "@/components/form";
 import { requestPasswordReset } from "@/lib/auth/password-actions";
 import { BotFields } from "@/components/bot-fields";
 
@@ -19,7 +20,7 @@ export function ForgotForm({ stamp, siteKey }: { stamp: string; siteKey: string 
     <ActionForm action={action} className="flex flex-col gap-4">
       <BotFields stamp={stamp} siteKey={siteKey} />
       <Field label="האימייל שאיתו נרשמתם">
-        <Input name="email" type="email" autoComplete="email" dir="ltr" required />
+        <EmailInput name="email" autoComplete="email" required />
       </Field>
       <FormError message={state.error} />
       <SubmitButton pending={pending}>שליחת קישור לאיפוס</SubmitButton>

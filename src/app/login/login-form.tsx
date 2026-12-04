@@ -1,5 +1,6 @@
 "use client";
 
+import { EmailInput } from "@/components/email-input";
 import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
 import { useActionState, useState } from "react";
@@ -14,7 +15,7 @@ export function LoginForm({ initialKind }: { initialKind: AccountKind }) {
     <ActionForm action={action} className="flex flex-col gap-4">
       <KindToggle value={kind} onChange={setKind} prefix="כניסה כ" />
       <Field label="אימייל">
-        <Input name="email" type="email" autoComplete="email" dir="ltr" required />
+        <EmailInput name="email" autoComplete="email" required />
       </Field>
       <Field label="סיסמה">
         <Input name="password" type="password" autoComplete="current-password" dir="ltr" required />
