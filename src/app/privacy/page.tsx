@@ -41,6 +41,18 @@ export default function PrivacyPage() {
           ״הגדרות התראות״.
         </p>
       </Card>
+      <Card>
+        <h2 className="mb-2 font-semibold">עוגיות</h2>
+        <p className="text-sm">
+          האתר משתמש כרגע רק בעוגיות הכרחיות: להתחברות, לאבטחת הכניסה ולשמירת הבחירה שלכם לגבי עוגיות. אין עוגיות
+          סטטיסטיקה, שיווק או פרסום, ואין מעקב באתרים אחרים. עוגיות כאלה, אם יתווספו, יופעלו רק אחרי הסכמה. הפירוט המלא
+          והאפשרות לשנות את הבחירה בכל עת:{" "}
+          <Link href="/cookies" className="text-accent underline">
+            מדיניות עוגיות
+          </Link>
+          .
+        </p>
+      </Card>
       <Link href="/" className="text-sm text-accent hover:underline">
         חזרה לדף הבית
       </Link>
