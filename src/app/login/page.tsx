@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card } from "@/components/form";
 import { getSession } from "@/lib/auth/current";
 import { HOME_BY_ROLE, type Role } from "@/lib/auth/session";
+import { EXTERNAL_ERRORS, supabaseAuthConfig } from "@/lib/auth/supabase";
 import { LoginForm } from "./login-form";
 
 const SIDE: Record<Role, string> = { CUSTOMER: "עסק", SUPPLIER: "ספק", ADMIN: "מנהל מערכת" };
@@ -14,9 +15,11 @@ const AREA_ROLE: [string, Role][] = [
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ kind?: string; out?: string; next?: string }>;
+  searchParams: Promise<{ kind?: string; out?: string; next?: string; ext?: string }>;
 }) {
-  const { kind, out, next } = await searchParams;
+  const { kind, out, next, ext } = await searchParams;
+  const external = supabaseAuthConfig();
+  const extError = ext ? EXTERNAL_ERRORS[ext] : undefined;
   // מחוברים כבר, אבל ניסו לפתוח אזור של סוג חשבון אחר: מסבירים במקום להיראות כמו ניתוק
   const session = await getSession();
   const wanted = next ? AREA_ROLE.find(([prefix]) => next.startsWith(prefix))?.[1] : undefined;
@@ -39,6 +42,33 @@ export default async function LoginPage({
           <Link href={HOME_BY_ROLE[session.role]} className="font-medium text-accent">
             חזרה לחשבון שלי
           </Link>
+        </div>
+      )}
+      {extError && (
+        <p role="alert" className="rounded-md border border-border bg-surface px-3 py-2 text-sm">
+          {extError}
+        </p>
+      )}
+      {external && (
+        <div className="flex flex-col gap-2">
+          {external.google && (
+            // קישור רגיל (לא טופס): המעבר ל-Google נעשה בהפניה מהשרת
+            <a
+              href="/auth/google"
+              className="rounded-full border border-border bg-surface px-4 py-2 text-center font-medium hover:bg-sand"
+            >
+              כניסה עם Google
+            </a>
+          )}
+          {external.phone && (
+            <Link
+              href="/login/phone"
+              className="rounded-full border border-border bg-surface px-4 py-2 text-center font-medium hover:bg-sand"
+            >
+              כניסה עם קוד SMS לנייד
+            </Link>
+          )}
+          <p className="text-center text-xs text-muted">או עם אימייל וסיסמה</p>
         </div>
       )}
       <Card>

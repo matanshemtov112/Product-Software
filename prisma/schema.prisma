@@ -137,6 +137,8 @@ enum ReviewStatus {
 model User {
   id                      String                   @id @default(cuid())
   email                   String                   @unique
+  /// מזהה המשתמש ב-Supabase Auth (כניסה עם Google או קוד SMS). מקושר בכניסה הראשונה כזו
+  authUserId              String?                  @unique
   name                    String
   phone                   String?
   /// מתי הטלפון אומת בקוד SMS; null = לא אומת. שינוי טלפון מאפס את האימות
@@ -348,9 +350,9 @@ model DeliveryZone {
 
 /// אזור חלוקה שהספק סימן על המפה: עיגול סביב נקודה, ברדיוס בק״מ
 model DeliveryArea {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   supplierId   String
-  supplier     Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  supplier     Supplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   /// שם לתצוגה, למשל העיר שבמרכז העיגול
   label        String
   /// עיגול סביב נקודה, או אזור שהספק שרטט בקווים (polygon)
@@ -366,7 +368,7 @@ model DeliveryArea {
   deliveryDays String?
   orderCutoff  String?
   deliveryNote String?
-  createdAt    DateTime @default(now())
+  createdAt    DateTime  @default(now())
 
   @@index([supplierId])
 }
@@ -1266,18 +1268,18 @@ model GuaranteeBreach {
 
 /// קוד אימות טלפון שנשלח ב-SMS: נשמר רק גיבוב, תקף 10 דקות, עד 5 ניסיונות
 model PhoneCode {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// הטלפון שאליו נשלח הקוד, בפורמט בינלאומי (+9725...)
   phone     String
   codeHash  String
-  attempts  Int      @default(0)
+  attempts  Int       @default(0)
   expiresAt DateTime
   usedAt    DateTime?
   /// רק במצב הדגמה (SMS_PROVIDER=demo): הקוד עצמו, כדי להציג אותו במסך במקום לשלוח הודעה
   demoCode  String?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   @@index([userId, createdAt])
 }
