@@ -1,5 +1,6 @@
 import { CONSENT_COOKIE, CONSENT_MAX_AGE_DAYS, type OptionalCategory } from "./consent";
 import { SESSION_COOKIE } from "@/lib/auth/session";
+import { PKCE_COOKIE, PKCE_MINUTES } from "@/lib/auth/supabase";
 import { MFA_COOKIE, MFA_MINUTES } from "@/lib/auth/two-factor";
 
 /**
@@ -55,6 +56,13 @@ export const COOKIES: CookieEntry[] = [
     provider: "האתר",
   },
   {
+    name: PKCE_COOKIE,
+    category: "essential",
+    purpose: "שלב ביניים בכניסה עם Google: קוד חד-פעמי שמוודא שהכניסה חוזרת לאותו דפדפן שהתחיל אותה.",
+    duration: `${PKCE_MINUTES} דקות`,
+    provider: "האתר",
+  },
+  {
     name: CONSENT_COOKIE,
     category: "essential",
     purpose: "זוכרת את הבחירה שלכם לגבי עוגיות, כדי לא לשאול בכל דף.",
@@ -69,6 +77,11 @@ export const THIRD_PARTIES: { name: string; where: string; what: string }[] = [
     name: "Cloudflare Turnstile",
     where: "טופסי הרשמה וכניסה, כשההגנה מופעלת",
     what: "בדיקה שהטופס נשלח על ידי אדם ולא על ידי בוט. חלק מאבטחת האתר, ולכן פועל בלי הסכמה.",
+  },
+  {
+    name: "Supabase ו-Google",
+    where: "כניסה עם Google או עם קוד SMS, כשהיא מופעלת",
+    what: "Supabase מאמת את הזהות (חשבון Google או קוד שנשלח לנייד) ומחזיר אתכם לאתר. האתר לא שומר עוגיות של Supabase.",
   },
   {
     name: "OpenStreetMap",
