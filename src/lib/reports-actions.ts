@@ -18,17 +18,13 @@ export interface ReportFormState {
  * דיווח על ספק (מלקוח) או על לקוח (מספק). ספק יכול לדווח רק על לקוח שפנה אליו.
  * הדיווח מגיע לצוות הפלטפורמה; הצד המדווח לא רואה אותו.
  */
-export async function createReport(
-  _: ReportFormState,
-  form: FormData,
-): Promise<ReportFormState> {
+export async function createReport(_: ReportFormState, form: FormData): Promise<ReportFormState> {
   const session = await getSession();
   if (!session || session.role === "ADMIN") return { error: "אין הרשאה" };
   const denied = await deniedMessage("report", session.userId);
   if (denied) return { error: denied };
   const reason = String(form.get("reason") ?? "") as ReportReason;
-  if (!Object.hasOwn(REPORT_REASON_LABEL, reason))
-    return { error: "נא לבחור סיבה" };
+  if (!Object.hasOwn(REPORT_REASON_LABEL, reason)) return { error: "נא לבחור סיבה" };
   const text =
     String(form.get("text") ?? "")
       .trim()
@@ -57,8 +53,7 @@ export async function createReport(
     if (contacted) target = { type: "CUSTOMER", name: contacted.businessName };
   }
   if (!target) return { error: "לא נמצא מה לדווח עליו" };
-  if (!REPORT_REASONS_FOR[target.type].some(([r]) => r === reason))
-    return { error: "נא לבחור סיבה" };
+  if (!REPORT_REASONS_FOR[target.type].some(([r]) => r === reason)) return { error: "נא לבחור סיבה" };
   if (!(await rateLimit.hit(`report:${user.id}`, LIMITS.reports)))
     return { error: "שלחתם הרבה דיווחים היום. נסו שוב מחר." };
 

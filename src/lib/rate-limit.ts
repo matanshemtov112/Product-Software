@@ -74,10 +74,7 @@ export const dbStore: RateStore = {
   async add(key, at) {
     await db.rateLimitHit.create({ data: { key, at: new Date(at) } });
     // ניקוי מדי פעם של ניסיונות ישנים מהחלון הארוך ביותר (יום)
-    if (Math.random() < 0.01)
-      await db.rateLimitHit.deleteMany({
-        where: { at: { lt: new Date(at - DAY) } },
-      });
+    if (Math.random() < 0.01) await db.rateLimitHit.deleteMany({ where: { at: { lt: new Date(at - DAY) } } });
   },
   async since(key, since) {
     const rows = await db.rateLimitHit.findMany({
@@ -127,6 +124,4 @@ export class RateLimiter {
   }
 }
 
-export const rateLimit = new RateLimiter(
-  process.env.VITEST ? new MemoryStore() : dbStore,
-);
+export const rateLimit = new RateLimiter(process.env.VITEST ? new MemoryStore() : dbStore);

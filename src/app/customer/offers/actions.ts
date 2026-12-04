@@ -11,18 +11,8 @@ import { offeredPrice } from "@/lib/matches";
 import { guaranteeMatch } from "@/lib/guarantees";
 import { notify } from "@/lib/notifications";
 import { acceptInquiry, deliveriesFor } from "@/lib/customer/accept-inquiry";
-import {
-  checkoutUrl,
-  holdAmountAgorot,
-  paymentsProvider,
-} from "@/lib/payments/holds";
-import {
-  canCancel,
-  canDecide,
-  inquiryStage,
-  matchStage,
-  parseOutcomeNote,
-} from "@/lib/offer-status";
+import { checkoutUrl, holdAmountAgorot, paymentsProvider } from "@/lib/payments/holds";
+import { canCancel, canDecide, inquiryStage, matchStage, parseOutcomeNote } from "@/lib/offer-status";
 
 async function currentCustomer() {
   const session = await requireRole("CUSTOMER");
@@ -34,13 +24,9 @@ async function currentCustomer() {
 export async function decideInquiry(form: FormData) {
   const customer = await currentCustomer();
   const id = String(form.get("id") ?? "");
-  const decision =
-    form.get("decision") === "ACCEPTED" ? "ACCEPTED" : "REJECTED";
-  const inquiry = await db.negotiationRequest.findFirst({
-    where: { id, customerId: customer.id },
-  });
-  if (!inquiry || !canDecide(inquiryStage(inquiry)))
-    redirect(`/customer/inquiries/${id}`);
+  const decision = form.get("decision") === "ACCEPTED" ? "ACCEPTED" : "REJECTED";
+  const inquiry = await db.negotiationRequest.findFirst({ where: { id, customerId: customer.id } });
+  if (!inquiry || !canDecide(inquiryStage(inquiry))) redirect(`/customer/inquiries/${id}`);
   if (decision === "ACCEPTED") {
     // קבלת הצעה מתחילה בתפיסת מסגרת באשראי (סימן רצינות לספק), כשחברת סליקה מוגדרת
     const provider = paymentsProvider();
@@ -49,10 +35,7 @@ export async function decideInquiry(form: FormData) {
       revalidatePath("/customer", "layout");
       redirect(`/customer/inquiries/${id}`);
     }
-    const deliveries = await deliveriesFor(
-      inquiry.basketId,
-      inquiry.customerProfile,
-    );
+    const deliveries = await deliveriesFor(inquiry.basketId, inquiry.customerProfile);
     const hold = await db.cardHold.create({
       data: {
         customerId: customer.id,
@@ -68,12 +51,7 @@ export async function decideInquiry(form: FormData) {
   // רק אם הפנייה עוד לא הוכרעה (למשל התקבלה בינתיים בלשונית אחרת)
   const { count } = await db.negotiationRequest.updateMany({
     where: { id, outcome: null },
-    data: {
-      outcome: decision,
-      outcomeAt: new Date(),
-      outcomeNote: note,
-      status: "CLOSED",
-    },
+    data: { outcome: decision, outcomeAt: new Date(), outcomeNote: note, status: "CLOSED" },
   });
   if (count === 0) redirect(`/customer/inquiries/${id}`);
   await notify([
@@ -86,11 +64,7 @@ export async function decideInquiry(form: FormData) {
       dedupeKey: `offer-decided:inquiry:${id}`,
     },
   ]);
-  await audit({
-    action: "offer.rejected",
-    targetType: "inquiry",
-    targetId: id,
-  });
+  await audit({ action: "offer.rejected", targetType: "inquiry", targetId: id });
   revalidatePath("/customer", "layout");
   redirect(`/customer/inquiries/${id}`);
 }
@@ -99,21 +73,12 @@ export async function decideInquiry(form: FormData) {
 export async function cancelInquiry(form: FormData) {
   const customer = await currentCustomer();
   const id = String(form.get("id") ?? "");
-  const inquiry = await db.negotiationRequest.findFirst({
-    where: { id, customerId: customer.id },
-  });
-  if (!inquiry || !canCancel(inquiryStage(inquiry), "CUSTOMER"))
-    redirect(`/customer/inquiries/${id}`);
+  const inquiry = await db.negotiationRequest.findFirst({ where: { id, customerId: customer.id } });
+  if (!inquiry || !canCancel(inquiryStage(inquiry), "CUSTOMER")) redirect(`/customer/inquiries/${id}`);
   const note = parseOutcomeNote(form.get("note"));
   await db.negotiationRequest.update({
     where: { id },
-    data: {
-      outcome: "CANCELLED",
-      cancelledBy: "CUSTOMER",
-      outcomeAt: new Date(),
-      outcomeNote: note,
-      status: "CLOSED",
-    },
+    data: { outcome: "CANCELLED", cancelledBy: "CUSTOMER", outcomeAt: new Date(), outcomeNote: note, status: "CLOSED" },
   });
   await notify([
     {
@@ -125,11 +90,7 @@ export async function cancelInquiry(form: FormData) {
       dedupeKey: `offer-cancelled:inquiry:${id}`,
     },
   ]);
-  await audit({
-    action: "offer.cancelled",
-    targetType: "inquiry",
-    targetId: id,
-  });
+  await audit({ action: "offer.cancelled", targetType: "inquiry", targetId: id });
   revalidatePath("/customer", "layout");
   redirect(`/customer/inquiries/${id}`);
 }
@@ -138,12 +99,8 @@ export async function cancelInquiry(form: FormData) {
 export async function rejectMatch(form: FormData) {
   const customer = await currentCustomer();
   const id = String(form.get("id") ?? "");
-  const request = await db.matchRequest.findFirst({
-    where: { id, customerId: customer.id },
-    include: { lines: true },
-  });
-  if (!request || !canDecide(matchStage(request)))
-    redirect(`/customer/matches/${id}`);
+  const request = await db.matchRequest.findFirst({ where: { id, customerId: customer.id }, include: { lines: true } });
+  if (!request || !canDecide(matchStage(request))) redirect(`/customer/matches/${id}`);
   const note = parseOutcomeNote(form.get("note"));
   const accepted = request.lines.some((l) => l.decision === "ACCEPTED");
   const now = new Date();
@@ -154,12 +111,7 @@ export async function rejectMatch(form: FormData) {
     }),
     db.matchRequest.update({
       where: { id },
-      data: {
-        outcome: accepted ? "ACCEPTED" : "REJECTED",
-        outcomeAt: now,
-        outcomeNote: note,
-        status: "CLOSED",
-      },
+      data: { outcome: accepted ? "ACCEPTED" : "REJECTED", outcomeAt: now, outcomeNote: note, status: "CLOSED" },
     }),
   ]);
   if (accepted) await guaranteeMatch(id);
@@ -184,29 +136,15 @@ export async function rejectMatch(form: FormData) {
 export async function cancelMatch(form: FormData) {
   const customer = await currentCustomer();
   const id = String(form.get("id") ?? "");
-  const request = await db.matchRequest.findFirst({
-    where: { id, customerId: customer.id },
-    include: { lines: true },
-  });
-  if (!request || !canCancel(matchStage(request), "CUSTOMER"))
-    redirect(`/customer/matches/${id}`);
+  const request = await db.matchRequest.findFirst({ where: { id, customerId: customer.id }, include: { lines: true } });
+  if (!request || !canCancel(matchStage(request), "CUSTOMER")) redirect(`/customer/matches/${id}`);
   // בקשה שהלקוח כבר אישר בה מחירים לא מבטלים; דוחים את השאר
-  if (
-    request.lines.some(
-      (l) => l.decision === "ACCEPTED" && offeredPrice(l) !== null,
-    )
-  )
+  if (request.lines.some((l) => l.decision === "ACCEPTED" && offeredPrice(l) !== null))
     redirect(`/customer/matches/${id}`);
   const note = parseOutcomeNote(form.get("note"));
   await db.matchRequest.update({
     where: { id },
-    data: {
-      outcome: "CANCELLED",
-      cancelledBy: "CUSTOMER",
-      outcomeAt: new Date(),
-      outcomeNote: note,
-      status: "CLOSED",
-    },
+    data: { outcome: "CANCELLED", cancelledBy: "CUSTOMER", outcomeAt: new Date(), outcomeNote: note, status: "CLOSED" },
   });
   await notify([
     {

@@ -18,12 +18,7 @@ export async function acceptInquiry(
   // עדכון מותנה: רק פנייה שעוד לא הוכרעה. שתי לחיצות במקביל (או שני חלונות תשלום) לא מקבלות פעמיים
   const { count } = await db.negotiationRequest.updateMany({
     where: { id: inquiry.id, outcome: null },
-    data: {
-      outcome: "ACCEPTED",
-      outcomeAt: new Date(),
-      outcomeNote: null,
-      status: "CLOSED",
-    },
+    data: { outcome: "ACCEPTED", outcomeAt: new Date(), outcomeNote: null, status: "CLOSED" },
   });
   if (count === 0) return false;
   // המחירים בהצעה מחייבים את הספק מול הלקוח הזה מעכשיו, בכל ההזמנות בתקופת ההבטחה
@@ -40,27 +35,15 @@ export async function acceptInquiry(
       dedupeKey: `offer-decided:inquiry:${inquiry.id}`,
     },
   ]);
-  await audit({
-    action: "offer.accepted",
-    targetType: "inquiry",
-    targetId: inquiry.id,
-  });
+  await audit({ action: "offer.accepted", targetType: "inquiry", targetId: inquiry.id });
   return true;
 }
 
 /** מספר האספקות בחודש של הלקוח, לחישוב ההזמנה הראשונה */
-export async function deliveriesFor(
-  basketId: string | null,
-  customerProfile: unknown,
-): Promise<number> {
+export async function deliveriesFor(basketId: string | null, customerProfile: unknown): Promise<number> {
   if (basketId) {
-    const basket = await db.basket.findUnique({
-      where: { id: basketId },
-      select: { deliveriesPerMonth: true },
-    });
+    const basket = await db.basket.findUnique({ where: { id: basketId }, select: { deliveriesPerMonth: true } });
     if (basket) return basket.deliveriesPerMonth;
   }
-  return isCustomerProfile(customerProfile)
-    ? customerProfile.deliveriesPerMonth
-    : 4;
+  return isCustomerProfile(customerProfile) ? customerProfile.deliveriesPerMonth : 4;
 }

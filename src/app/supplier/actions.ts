@@ -13,37 +13,16 @@ import { UNIT_LABEL } from "@/lib/format";
 import { dealInput, dealLabel } from "@/lib/deal-label";
 import { db } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import {
-  checkImage,
-  imageFromBytes,
-  MAX_IMAGE_BYTES,
-} from "@/lib/supplier/images";
+import { checkImage, imageFromBytes, MAX_IMAGE_BYTES } from "@/lib/supplier/images";
 import { downloadSuggestion, readSuggestionChoice } from "@/lib/images/suggest";
 import { domainCategoryIds, supplierForUser } from "@/lib/supplier/catalog";
 import { nominalPackSize, packLabel } from "@/lib/pack";
-import {
-  brandChangeNeedsDecision,
-  diffOffer,
-} from "@/lib/supplier/offer-changes";
-import {
-  closeOpenPrices,
-  lockOffer,
-  priceVersion,
-} from "@/lib/supplier/prices";
-import {
-  parseShekels,
-  parseValidUntil,
-  priceChangeStatus,
-  type PriceType,
-} from "@/lib/supplier/pricing-rules";
+import { brandChangeNeedsDecision, diffOffer } from "@/lib/supplier/offer-changes";
+import { closeOpenPrices, lockOffer, priceVersion } from "@/lib/supplier/prices";
+import { parseShekels, parseValidUntil, priceChangeStatus, type PriceType } from "@/lib/supplier/pricing-rules";
 import { NO_VALIDITY, offeredPrice, VALID_DAYS } from "@/lib/matches";
 import { listUrl } from "@/lib/supplier/list-return";
-import {
-  canCancel,
-  inquiryStage,
-  matchStage,
-  parseOutcomeNote,
-} from "@/lib/offer-status";
+import { canCancel, inquiryStage, matchStage, parseOutcomeNote } from "@/lib/offer-status";
 import { MAX_DELIVERIES_PER_WEEK, parsePaymentTerms } from "@/lib/terms";
 import { isKosherLevel, KOSHER_LABELS, kosherText } from "@/lib/kosher";
 import { internationalPhone, validWhatsappPhone } from "@/lib/whatsapp";
@@ -72,30 +51,11 @@ const offerSchema = z.object({
     .optional(),
   brandChange: z.enum(["", "replacement", "same"]).default(""),
   kosher: z.enum(["", "NONE", "KOSHER", "MEHADRIN"]).default(""),
-  kosherAuthority: z
-    .string()
-    .trim()
-    .max(80, "שם גוף הכשרות ארוך מדי")
-    .optional(),
+  kosherAuthority: z.string().trim().max(80, "שם גוף הכשרות ארוך מדי").optional(),
   supplierProductName: z.string().trim().max(80).optional(),
-  packType: z
-    .enum([
-      "",
-      "UNIT",
-      "CARTON",
-      "CRATE",
-      "SACK",
-      "TIN",
-      "BOTTLE",
-      "PACK",
-      "TRAY",
-      "BUCKET",
-    ])
-    .default(""),
+  packType: z.enum(["", "UNIT", "CARTON", "CRATE", "SACK", "TIN", "BOTTLE", "PACK", "TRAY", "BUCKET"]).default(""),
   packSize: z.coerce.number().positive("גודל אריזה חייב להיות חיובי"),
-  packSizeMax: z
-    .union([z.literal(""), z.coerce.number().positive()])
-    .optional(),
+  packSizeMax: z.union([z.literal(""), z.coerce.number().positive()]).optional(),
   minAmount: z.union([z.literal(""), z.coerce.number().min(0)]).optional(),
   minIn: z.enum(["packs", "units"]).default("units"),
   pricePer: z.enum(["unit", "pack"]).default("unit"),
@@ -119,69 +79,44 @@ async function managedSupplier() {
   return { supplier, manager: await isManager(session.userId) };
 }
 
-export async function saveOffer(
-  _: FormState,
-  form: FormData,
-): Promise<FormState> {
+export async function saveOffer(_: FormState, form: FormData): Promise<FormState> {
   const supplier = await currentSupplier("prices");
   const parsed = offerSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success)
-    return { error: parsed.error.issues[0]?.message ?? "פרטים חסרים" };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "פרטים חסרים" };
   const data = parsed.data;
   const uploaded = await checkImage(form.get("image"));
   if (uploaded && !uploaded.ok) return { error: uploaded.error };
   // בלי קובץ שהועלה: תמונה שהספק בחר ממאגר פתוח (לא ליצרנים)
-  const image =
-    uploaded ??
-    (supplier.isManufacturer
-      ? null
-      : await suggestedImage(form.get("imageSuggestion")));
+  const image = uploaded ?? (supplier.isManufacturer ? null : await suggestedImage(form.get("imageSuggestion")));
   if (image && !image.ok) return { error: image.error };
 
   // ספק בלי מדרגות מקבל מדרגה בסיסית אחת
   const tiers = supplier.priceTiers.length
     ? supplier.priceTiers
-    : [
-        await db.priceTier.create({
-          data: { supplierId: supplier.id, name: "רגיל", minMonthlyAgorot: 0 },
-        }),
-      ];
+    : [await db.priceTier.create({ data: { supplierId: supplier.id, name: "רגיל", minMonthlyAgorot: 0 } })];
   // מחיר לאריזה נשמר כמחיר ליחידת בסיס, כדי שההשוואה תהיה תמיד לפי ק״ג/ליטר/יחידה
   // במשקל משתנה אין מחיר קבוע לאריזה, ולכן המחיר תמיד ליחידת המידה
-  const variableWeight =
-    typeof data.packSizeMax === "number" && data.packSizeMax > data.packSize;
-  const perPack =
-    data.pricePer === "pack" && data.packSize > 0 && !variableWeight;
+  const variableWeight = typeof data.packSizeMax === "number" && data.packSizeMax > data.packSize;
+  const perPack = data.pricePer === "pack" && data.packSize > 0 && !variableWeight;
   const packDivisor = perPack
     ? nominalPackSize({
         packSize: data.packSize,
-        packSizeMax:
-          typeof data.packSizeMax === "number" ? data.packSizeMax : null,
+        packSizeMax: typeof data.packSizeMax === "number" ? data.packSizeMax : null,
       })
     : 1;
   // לספק בלי מדרגות הטופס שולח את המחיר בשדה price_new
   const prices = tiers.map((t) => {
-    const entered = parseShekels(
-      form.get(`price_${t.id}`) ?? form.get("price_new"),
-    );
-    return {
-      tier: t,
-      agorot: entered === null ? null : Math.round(entered / packDivisor),
-    };
+    const entered = parseShekels(form.get(`price_${t.id}`) ?? form.get("price_new"));
+    return { tier: t, agorot: entered === null ? null : Math.round(entered / packDivisor) };
   });
   const priceType: PriceType = data.priceType;
   const promotion = priceType === "PROMOTION";
-  if (!promotion && prices[0].agorot === null)
-    return { error: `נא למלא מחיר למדרגה "${tiers[0].name}"` };
-  if (promotion && prices.every((p) => p.agorot === null))
-    return { error: "נא למלא מחיר מבצע לפחות למדרגה אחת" };
+  if (!promotion && prices[0].agorot === null) return { error: `נא למלא מחיר למדרגה "${tiers[0].name}"` };
+  if (promotion && prices.every((p) => p.agorot === null)) return { error: "נא למלא מחיר מבצע לפחות למדרגה אחת" };
   const now = new Date();
-  const validTo =
-    priceType === "FIXED" ? null : parseValidUntil(form.get("validUntil"), now);
+  const validTo = priceType === "FIXED" ? null : parseValidUntil(form.get("validUntil"), now);
   if (priceType !== "FIXED" && !validTo) {
-    return {
-      error: `נא לבחור עד מתי ${promotion ? "המבצע" : "המחיר"} בתוקף: מהיום ועד שנה קדימה`,
-    };
+    return { error: `נא לבחור עד מתי ${promotion ? "המבצע" : "המחיר"} בתוקף: מהיום ועד שנה קדימה` };
   }
 
   // המחירים שבתוקף עכשיו (רגיל ומבצע), מהחדש לישן
@@ -191,62 +126,39 @@ export async function saveOffer(
         include: {
           product: { select: { unit: true } },
           prices: {
-            where: {
-              status: "LIVE",
-              validFrom: { lte: now },
-              OR: [{ validTo: null }, { validTo: { gt: now } }],
-            },
+            where: { status: "LIVE", validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] },
             orderBy: { validFrom: "desc" },
           },
         },
       })
     : null;
   if (data.offerId && !existing) return { error: "המוצר לא נמצא" };
-  if (existing?.archivedAt)
-    return { error: "המוצר בארכיון. אפשר להחזיר אותו מהארכיון ואז לערוך." };
+  if (existing?.archivedAt) return { error: "המוצר בארכיון. אפשר להחזיר אותו מהארכיון ואז לערוך." };
   // מותג אחר: לא מאחדים אוטומטית. הספק בוחר אם זה מוצר חלופי או אותו מוצר (שממתין לאישור מנהל)
-  const brandDecision =
-    existing && brandChangeNeedsDecision(existing.brand, data.brand ?? null);
+  const brandDecision = existing && brandChangeNeedsDecision(existing.brand, data.brand ?? null);
   if (brandDecision && !data.brandChange) {
     return {
       error: `שיניתם את המותג מ-${existing.brand} ל-${data.brand || "בלי מותג"}. נא לבחור אם זה מוצר חלופי או אותו מוצר.`,
     };
   }
-  const replacing =
-    brandDecision && data.brandChange === "replacement" ? existing : null;
+  const replacing = brandDecision && data.brandChange === "replacement" ? existing : null;
   const brandPending = brandDecision && data.brandChange === "same";
   if (brandPending && !data.brand) {
-    return {
-      error:
-        "אי אפשר למחוק את המותג מאותו מוצר. אם המוצר הוחלף במוצר בלי מותג, בחרו ״מוצר חלופי״.",
-    };
+    return { error: "אי אפשר למחוק את המותג מאותו מוצר. אם המוצר הוחלף במוצר בלי מותג, בחרו ״מוצר חלופי״." };
   }
   if (replacing && promotion) {
-    return {
-      error:
-        "מוצר חלופי נכנס עם מחיר קבוע או מחיר עם תוקף. אפשר להגדיר לו מבצע אחרי השמירה.",
-    };
+    return { error: "מוצר חלופי נכנס עם מחיר קבוע או מחיר עם תוקף. אפשר להגדיר לו מבצע אחרי השמירה." };
   }
   // המוצר שמתעדכן: במוצר חלופי נוצר פריט חדש עם היסטוריה משלו, והישן עובר לארכיון
   const target = replacing ? null : existing;
   if (promotion) {
-    if (!existing)
-      return {
-        error: "מבצע מגדירים למוצר קיים, אחרי שיש לו מחיר קבוע או מחיר עם תוקף",
-      };
+    if (!existing) return { error: "מבצע מגדירים למוצר קיים, אחרי שיש לו מחיר קבוע או מחיר עם תוקף" };
     for (const { tier, agorot } of prices) {
       if (agorot === null) continue;
-      const regular = existing.prices.find(
-        (p) => p.tierId === tier.id && p.kind === "REGULAR",
-      );
-      if (!regular)
-        return {
-          error: `אין מחיר רגיל למדרגה "${tier.name}", אז אי אפשר להגדיר לה מבצע`,
-        };
+      const regular = existing.prices.find((p) => p.tierId === tier.id && p.kind === "REGULAR");
+      if (!regular) return { error: `אין מחיר רגיל למדרגה "${tier.name}", אז אי אפשר להגדיר לה מבצע` };
       if (agorot >= regular.unitPriceAgorot) {
-        return {
-          error: `מחיר המבצע במדרגה "${tier.name}" צריך להיות נמוך מהמחיר הרגיל`,
-        };
+        return { error: `מחיר המבצע במדרגה "${tier.name}" צריך להיות נמוך מהמחיר הרגיל` };
       }
     }
   }
@@ -265,32 +177,23 @@ export async function saveOffer(
     const inPacks = form.get("dealMinIn") === "packs" && data.packSize > 0;
     const packSize = nominalPackSize({
       packSize: data.packSize,
-      packSizeMax:
-        typeof data.packSizeMax === "number" ? data.packSizeMax : null,
+      packSizeMax: typeof data.packSizeMax === "number" ? data.packSizeMax : null,
     });
     const value = Number(form.get("dealValue"));
     const pct = form.get("dealType") !== "price";
-    if (pct && !(value > 0 && value <= 90))
-      return { error: "אחוז ההנחה במבצע הכמות צריך להיות בין 1 ל-90" };
+    if (pct && !(value > 0 && value <= 90)) return { error: "אחוז ההנחה במבצע הכמות צריך להיות בין 1 ל-90" };
     const dealAgorot = pct ? null : parseShekels(form.get("dealValue"));
-    if (!pct && dealAgorot === null)
-      return { error: "נא למלא את המחיר במבצע הכמות" };
-    const dealUnit =
-      dealAgorot === null ? null : Math.round(dealAgorot / packDivisor);
+    if (!pct && dealAgorot === null) return { error: "נא למלא את המחיר במבצע הכמות" };
+    const dealUnit = dealAgorot === null ? null : Math.round(dealAgorot / packDivisor);
     const regularBase = promotion
-      ? (existing?.prices.find(
-          (p) => p.tierId === tiers[0].id && p.kind === "REGULAR",
-        )?.unitPriceAgorot ?? null)
+      ? (existing?.prices.find((p) => p.tierId === tiers[0].id && p.kind === "REGULAR")?.unitPriceAgorot ?? null)
       : prices[0].agorot;
     if (dealUnit !== null && regularBase !== null && dealUnit >= regularBase) {
       return { error: "המחיר במבצע הכמות צריך להיות נמוך מהמחיר הרגיל" };
     }
     const until = form.get("dealUntil");
     const dealValidTo = until ? parseValidUntil(until, now) : null;
-    if (until && !dealValidTo)
-      return {
-        error: "תאריך הסיום של מבצע הכמות צריך להיות מהיום ועד שנה קדימה",
-      };
+    if (until && !dealValidTo) return { error: "תאריך הסיום של מבצע הכמות צריך להיות מהיום ועד שנה קדימה" };
     deal = {
       minPerOrder: inPacks ? Math.round(min * packSize * 1000) / 1000 : min,
       minPacks: inPacks ? Math.ceil(min) : null,
@@ -302,35 +205,19 @@ export async function saveOffer(
 
   let productId = existing?.productId;
   if (!existing) {
-    const catalogProduct = await db.product.findUnique({
-      where: { name: data.productName },
-    });
+    const catalogProduct = await db.product.findUnique({ where: { name: data.productName } });
     const domains = await domainCategoryIds(supplier);
-    if (
-      domains &&
-      !domains.includes(catalogProduct?.categoryId ?? data.categoryId)
-    ) {
-      return {
-        error:
-          "סוג המוצר הזה לא נמצא בתחומים שלך. אפשר להוסיף תחומים בפרטי הפרופיל.",
-      };
+    if (domains && !domains.includes(catalogProduct?.categoryId ?? data.categoryId)) {
+      return { error: "סוג המוצר הזה לא נמצא בתחומים שלך. אפשר להוסיף תחומים בפרטי הפרופיל." };
     }
     // מוצר חדש משויך לתת-תחום, לא לתחום ראשי שיש לו תתי-תחומים
-    if (
-      !catalogProduct &&
-      (await db.category.count({ where: { parentId: data.categoryId } })) > 0
-    ) {
+    if (!catalogProduct && (await db.category.count({ where: { parentId: data.categoryId } })) > 0) {
       return { error: "נא לבחור סוג מוצר מדויק יותר" };
     }
     const product =
       catalogProduct ??
       (await db.product.create({
-        data: {
-          name: data.productName,
-          categoryId: data.categoryId,
-          unit: data.unit,
-          pendingReview: true,
-        },
+        data: { name: data.productName, categoryId: data.categoryId, unit: data.unit, pendingReview: true },
       }));
     productId = product.id;
   }
@@ -347,8 +234,7 @@ export async function saveOffer(
   });
   if (samePack) {
     return {
-      error:
-        "האריזה הזו כבר נמצאת ברשימה שלך. אפשר לערוך אותה, או להוסיף את המוצר באריזה בגודל אחר.",
+      error: "האריזה הזו כבר נמצאת ברשימה שלך. אפשר לערוך אותה, או להוסיף את המוצר באריזה בגודל אחר.",
     };
   }
 
@@ -360,50 +246,34 @@ export async function saveOffer(
     barcode: data.barcode || null,
     // כשרות ריקה = כמו הכשרות הכללית של הספק
     kosher: data.kosher || null,
-    kosherAuthority:
-      data.kosher === "KOSHER" || data.kosher === "MEHADRIN"
-        ? data.kosherAuthority || null
-        : null,
+    kosherAuthority: data.kosher === "KOSHER" || data.kosher === "MEHADRIN" ? data.kosherAuthority || null : null,
     supplierSku: data.supplierSku || null,
     supplierProductName: data.supplierProductName || null,
     packType: data.packType || null,
     packSize: data.packSize,
     // משקל משתנה: רק כשהטווח באמת גדל מהמשקל הנמוך
-    packSizeMax:
-      typeof data.packSizeMax === "number" && data.packSizeMax > data.packSize
-        ? data.packSizeMax
-        : null,
-    minPacks:
-      data.minIn === "packs" && minAmount > 0 ? Math.ceil(minAmount) : null,
+    packSizeMax: typeof data.packSizeMax === "number" && data.packSizeMax > data.packSize ? data.packSizeMax : null,
+    minPacks: data.minIn === "packs" && minAmount > 0 ? Math.ceil(minAmount) : null,
     minQuantity: data.minIn === "units" ? minAmount : 0,
     available: data.available === "on",
     pricePerPack: perPack,
   };
   // יומן שינויים: כל שינוי בפרטים המזהים נשמר; שינוי אריזה מסומן גם ללקוחות
   const unit = existing?.product.unit ?? data.unit;
-  const packOf = (o: {
-    packType: typeof offerData.packType;
-    packSize: number;
-    packSizeMax: number | null;
-  }) => packLabel({ ...o, unit });
+  const packOf = (o: { packType: typeof offerData.packType; packSize: number; packSizeMax: number | null }) =>
+    packLabel({ ...o, unit });
   const changes = target
     ? diffOffer(
         {
           ...target,
           pack: packOf(target),
-          kosher: kosherText({
-            level: target.kosher,
-            authority: target.kosherAuthority,
-          }),
+          kosher: kosherText({ level: target.kosher, authority: target.kosherAuthority }),
         },
         {
           ...offerData,
           brand: data.brand || null,
           pack: packOf(offerData),
-          kosher: kosherText({
-            level: offerData.kosher,
-            authority: offerData.kosherAuthority,
-          }),
+          kosher: kosherText({ level: offerData.kosher, authority: offerData.kosherAuthority }),
         },
       )
     : [];
@@ -413,21 +283,14 @@ export async function saveOffer(
   const audits: Parameters<typeof audit>[0][] = [];
   const alerts: Parameters<typeof notifyPriceChange>[0][] = [];
   let held = 0;
-  const formVersion =
-    typeof form.get("priceVersion") === "string"
-      ? String(form.get("priceVersion"))
-      : null;
+  const formVersion = typeof form.get("priceVersion") === "string" ? String(form.get("priceVersion")) : null;
   let offer: { id: string; productId: string; brand: string | null };
   try {
     offer = await db.$transaction(
       async (tx) => {
         if (existing) await lockOffer(tx, existing.id);
         // טופס שנפתח לפני שמירה אחרת (לשונית נוספת, איש צוות אחר) לא דורס את המחירים החדשים
-        if (
-          existing &&
-          formVersion !== null &&
-          (await priceVersion(tx, existing.id)) !== formVersion
-        ) {
+        if (existing && formVersion !== null && (await priceVersion(tx, existing.id)) !== formVersion) {
           throw new StaleFormError();
         }
         const at = new Date();
@@ -449,35 +312,18 @@ export async function saveOffer(
               where: { id: target.id },
               data: {
                 ...offerData,
-                ...(packChange
-                  ? {
-                      packChangedAt: at,
-                      previousPackLabel: packChange.oldValue,
-                    }
-                  : {}),
+                ...(packChange ? { packChangedAt: at, previousPackLabel: packChange.oldValue } : {}),
                 changes: {
                   create: [
                     ...changes,
                     ...(brandPending
-                      ? [
-                          {
-                            kind: "BRAND_REQUESTED" as const,
-                            oldValue: target.brand,
-                            newValue: data.brand!,
-                          },
-                        ]
+                      ? [{ kind: "BRAND_REQUESTED" as const, oldValue: target.brand, newValue: data.brand! }]
                       : []),
                   ],
                 },
               },
             })
-          : await tx.supplierOffer.create({
-              data: {
-                ...offerData,
-                supplierId: supplier.id,
-                productId: productId!,
-              },
-            });
+          : await tx.supplierOffer.create({ data: { ...offerData, supplierId: supplier.id, productId: productId! } });
         if (replacing) {
           await tx.supplierOffer.update({
             where: { id: replacing.id },
@@ -485,22 +331,11 @@ export async function saveOffer(
               archivedAt: at,
               available: false,
               replacedById: saved.id,
-              changes: {
-                create: {
-                  kind: "REPLACED",
-                  oldValue: replacing.brand,
-                  newValue: saved.brand,
-                },
-              },
+              changes: { create: { kind: "REPLACED", oldValue: replacing.brand, newValue: saved.brand } },
             },
           });
           await tx.offerChange.create({
-            data: {
-              offerId: saved.id,
-              kind: "REPLACED",
-              oldValue: replacing.brand,
-              newValue: saved.brand,
-            },
+            data: { offerId: saved.id, kind: "REPLACED", oldValue: replacing.brand, newValue: saved.brand },
           });
           audits.push({
             action: "offer.replaced",
@@ -515,9 +350,7 @@ export async function saveOffer(
           });
         }
 
-        const previousDeal = await tx.quantityDeal.findUnique({
-          where: { offerId: saved.id },
-        });
+        const previousDeal = await tx.quantityDeal.findUnique({ where: { offerId: saved.id } });
         if (deal) {
           await tx.quantityDeal.upsert({
             where: { offerId: saved.id },
@@ -543,9 +376,7 @@ export async function saveOffer(
               details: {
                 supplier: supplier.companyName,
                 product: data.productName,
-                ...(deal
-                  ? { ...deal, validTo: deal.validTo?.toISOString() ?? null }
-                  : {}),
+                ...(deal ? { ...deal, validTo: deal.validTo?.toISOString() ?? null } : {}),
               },
             });
           }
@@ -559,39 +390,20 @@ export async function saveOffer(
           const regular = tierPrices.find((p) => p.kind === "REGULAR") ?? null;
           const promo = tierPrices.find((p) => p.kind === "PROMOTION") ?? null;
           const same = promotion ? promo : regular;
-          if (
-            !replacing &&
-            same &&
-            same.unitPriceAgorot === agorot &&
-            same.validTo?.getTime() === validTo?.getTime()
-          ) {
+          if (!replacing && same && same.unitPriceAgorot === agorot && same.validTo?.getTime() === validTo?.getTime()) {
             continue;
           }
           // שינוי של יותר מ-30% ממתין לאישור; מבצע נבדק מול המחיר הרגיל
           const current = regular?.unitPriceAgorot ?? null;
-          const status = priceChangeStatus(
-            promotion ? current : (same?.unitPriceAgorot ?? null),
-            agorot,
-          );
+          const status = priceChangeStatus(promotion ? current : (same?.unitPriceAgorot ?? null), agorot);
           if (status === "PENDING_APPROVAL") held++;
           // מחיר חדש מחליף בקשה קודמת שעוד ממתינה לאישור, כדי שמנהל לא יאשר מחיר שהספק כבר שינה
           await tx.offerPrice.updateMany({
-            where: {
-              offerId: saved.id,
-              tierId: tier.id,
-              kind,
-              status: "PENDING_APPROVAL",
-            },
+            where: { offerId: saved.id, tierId: tier.id, kind, status: "PENDING_APPROVAL" },
             data: { status: "REJECTED" },
           });
           // מחיר שנכנס לתוקף סוגר קודם את המחיר הפתוח מאותו סוג, כדי שלא יהיו שניים פתוחים
-          if (status === "LIVE")
-            await closeOpenPrices(tx, {
-              offerId: saved.id,
-              tierId: tier.id,
-              kind,
-              at,
-            });
+          if (status === "LIVE") await closeOpenPrices(tx, { offerId: saved.id, tierId: tier.id, kind, at });
           await tx.offerPrice.create({
             data: {
               offerId: saved.id,
@@ -618,19 +430,9 @@ export async function saveOffer(
             },
           });
           // התראות ללקוחות לפי המחיר הבסיסי, כשהמחיר נכנס לתוקף מיד (נשלחות אחרי שהשמירה הושלמה)
-          const before =
-            promo && regular
-              ? Math.min(promo.unitPriceAgorot, regular.unitPriceAgorot)
-              : current;
-          const after =
-            !promotion && promo
-              ? Math.min(promo.unitPriceAgorot, agorot)
-              : agorot;
-          if (
-            status === "LIVE" &&
-            tier.minMonthlyAgorot === 0 &&
-            before !== after
-          ) {
+          const before = promo && regular ? Math.min(promo.unitPriceAgorot, regular.unitPriceAgorot) : current;
+          const after = !promotion && promo ? Math.min(promo.unitPriceAgorot, agorot) : agorot;
+          if (status === "LIVE" && tier.minMonthlyAgorot === 0 && before !== after) {
             alerts.push({
               supplierId: supplier.id,
               supplierName: supplier.companyName,
@@ -660,39 +462,23 @@ export async function saveOffer(
   for (const entry of audits) await audit(entry);
   for (const alert of alerts) await notifyPriceChange(alert);
   if (audits.some((a) => a.action === "deal.saved")) {
-    const deal = await db.quantityDeal.findUnique({
-      where: { offerId: offer.id },
-    });
-    const unit = await db.product.findUnique({
-      where: { id: offer.productId },
-      select: { unit: true },
-    });
+    const deal = await db.quantityDeal.findUnique({ where: { offerId: offer.id } });
+    const unit = await db.product.findUnique({ where: { id: offer.productId }, select: { unit: true } });
     await notifyNewDeal(
       supplier.id,
       offer.productId,
       data.productName,
       new Date(),
-      deal && unit
-        ? dealLabel(dealInput(deal), UNIT_LABEL[unit.unit])
-        : undefined,
+      deal && unit ? dealLabel(dealInput(deal), UNIT_LABEL[unit.unit]) : undefined,
     );
   }
 
   revalidatePath("/supplier");
   // חזרה לאותו מקום ברשימה (אותו חיפוש ותצוגה), עם גלילה למוצר שנשמר
-  redirect(
-    held
-      ? `/supplier/products/${offer.id}?held=${held}`
-      : listUrl(form.get("back"), offer.id),
-  );
+  redirect(held ? `/supplier/products/${offer.id}?held=${held}` : listUrl(form.get("back"), offer.id));
 }
 
-type StoredImage = {
-  data: Buffer;
-  contentType: string;
-  credit?: string;
-  sourceUrl?: string;
-};
+type StoredImage = { data: Buffer; contentType: string; credit?: string; sourceUrl?: string };
 
 /** מוריד את התמונה שנבחרה ממאגר פתוח ובודק שהיא באמת תמונה */
 async function suggestedImage(raw: FormDataEntryValue | null) {
@@ -700,18 +486,10 @@ async function suggestedImage(raw: FormDataEntryValue | null) {
   if (!choice) return null;
   const bytes = await downloadSuggestion(choice.url, MAX_IMAGE_BYTES);
   if (!bytes)
-    return {
-      ok: false as const,
-      error:
-        "לא הצלחנו להוריד את התמונה שבחרתם. נסו תמונה אחרת או העלו תמונה משלכם.",
-    };
+    return { ok: false as const, error: "לא הצלחנו להוריד את התמונה שבחרתם. נסו תמונה אחרת או העלו תמונה משלכם." };
   const checked = imageFromBytes(bytes);
   if (!checked.ok) return checked;
-  return {
-    ...checked,
-    credit: choice.credit,
-    sourceUrl: choice.pageUrl || choice.url,
-  };
+  return { ...checked, credit: choice.credit, sourceUrl: choice.pageUrl || choice.url };
 }
 
 async function storeImage(offerId: string, image: StoredImage) {
@@ -723,11 +501,7 @@ async function storeImage(offerId: string, image: StoredImage) {
     credit: image.credit ?? null,
     sourceUrl: image.sourceUrl ?? null,
   };
-  await db.offerImage.upsert({
-    where: { offerId },
-    create: { offerId, ...fields },
-    update: fields,
-  });
+  await db.offerImage.upsert({ where: { offerId }, create: { offerId, ...fields }, update: fields });
 }
 
 /** סיום מבצע לפני הזמן: המחיר הרגיל חוזר מיד */
@@ -765,9 +539,7 @@ export async function endPromotion(form: FormData) {
 export async function uploadOfferImage(form: FormData): Promise<FormState> {
   const supplier = await currentSupplier("prices");
   const offerId = String(form.get("offerId") ?? "");
-  const offer = await db.supplierOffer.findFirst({
-    where: { id: offerId, supplierId: supplier.id },
-  });
+  const offer = await db.supplierOffer.findFirst({ where: { id: offerId, supplierId: supplier.id } });
   if (!offer) return { error: "המוצר לא נמצא" };
   const image = await checkImage(form.get("image"));
   if (!image) return { error: "לא נבחרה תמונה" };
@@ -780,9 +552,7 @@ export async function uploadOfferImage(form: FormData): Promise<FormState> {
 export async function removeOfferImage(form: FormData) {
   const supplier = await currentSupplier("prices");
   const offerId = String(form.get("offerId") ?? "");
-  await db.offerImage.deleteMany({
-    where: { offerId, offer: { supplierId: supplier.id } },
-  });
+  await db.offerImage.deleteMany({ where: { offerId, offer: { supplierId: supplier.id } } });
   revalidatePath("/supplier", "layout");
 }
 
@@ -790,25 +560,14 @@ export async function removeOfferImage(form: FormData) {
 export async function deleteOffer(form: FormData) {
   const supplier = await currentSupplier("prices");
   const offerId = String(form.get("offerId") ?? "");
-  const offer = await db.supplierOffer.findFirst({
-    where: { id: offerId, supplierId: supplier.id, archivedAt: null },
-  });
+  const offer = await db.supplierOffer.findFirst({ where: { id: offerId, supplierId: supplier.id, archivedAt: null } });
   if (offer) {
     await db.supplierOffer.update({
       where: { id: offer.id },
-      data: {
-        archivedAt: new Date(),
-        available: false,
-        changes: { create: { kind: "ARCHIVED" } },
-      },
+      data: { archivedAt: new Date(), available: false, changes: { create: { kind: "ARCHIVED" } } },
     });
   }
-  if (offer)
-    await audit({
-      action: "offer.archived",
-      targetType: "offer",
-      targetId: offer.id,
-    });
+  if (offer) await audit({ action: "offer.archived", targetType: "offer", targetId: offer.id });
   revalidatePath("/supplier", "layout");
   if (!form.get("stay")) redirect("/supplier");
 }
@@ -835,11 +594,7 @@ export async function restoreOffer(form: FormData) {
     where: { id: offer.id },
     data: { archivedAt: null, changes: { create: { kind: "RESTORED" } } },
   });
-  await audit({
-    action: "offer.restored",
-    targetType: "offer",
-    targetId: offer.id,
-  });
+  await audit({ action: "offer.restored", targetType: "offer", targetId: offer.id });
   revalidatePath("/supplier", "layout");
   redirect(`/supplier/products/${offer.id}`);
 }
@@ -847,45 +602,24 @@ export async function restoreOffer(form: FormData) {
 const profileSchema = z.object({
   companyName: z.string().trim().min(2, "נא למלא שם חברה"),
   contactPhone: z.string().trim().optional(),
-  contactEmail: z
-    .union([z.literal(""), z.string().trim().email("אימייל לא תקין")])
-    .optional(),
+  contactEmail: z.union([z.literal(""), z.string().trim().email("אימייל לא תקין")]).optional(),
   minOrder: z.coerce.number().min(0, "מינימום הזמנה לא יכול להיות שלילי"),
   paymentTermsDays: z.coerce.number().int().min(0).max(180),
-  description: z
-    .string()
-    .trim()
-    .max(500, "התיאור ארוך מדי (עד 500 תווים)")
-    .optional(),
-  openingHours: z
-    .string()
-    .trim()
-    .max(120, "שעות הפעילות ארוכות מדי")
-    .optional(),
-  deliveryTerms: z
-    .string()
-    .trim()
-    .max(300, "תנאי האספקה ארוכים מדי")
-    .optional(),
+  description: z.string().trim().max(500, "התיאור ארוך מדי (עד 500 תווים)").optional(),
+  openingHours: z.string().trim().max(120, "שעות הפעילות ארוכות מדי").optional(),
+  deliveryTerms: z.string().trim().max(300, "תנאי האספקה ארוכים מדי").optional(),
 });
 
-export async function updateProfile(
-  _: FormState,
-  form: FormData,
-): Promise<FormState & { saved?: boolean }> {
+export async function updateProfile(_: FormState, form: FormData): Promise<FormState & { saved?: boolean }> {
   const { supplier, manager } = await managedSupplier();
   if (!manager) return { error: MANAGER_ONLY };
   const parsed = profileSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success)
-    return { error: parsed.error.issues[0]?.message ?? "פרטים חסרים" };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "פרטים חסרים" };
   const d = parsed.data;
   const logo = await checkImage(form.get("logo"));
   if (logo && !logo.ok) return { error: logo.error };
   if (logo?.ok) {
-    const image = {
-      data: new Uint8Array(logo.data),
-      contentType: logo.contentType,
-    };
+    const image = { data: new Uint8Array(logo.data), contentType: logo.contentType };
     await db.supplierLogo.upsert({
       where: { supplierId: supplier.id },
       create: { supplierId: supplier.id, ...image },
@@ -913,23 +647,15 @@ export async function updateProfile(
 }
 
 /** ימי החלוקה: ימים קבועים לפי אזור (נקבעים במפה), או מספר פעמים בשבוע */
-export async function saveDeliverySchedule(
-  _: FormState,
-  form: FormData,
-): Promise<FormState & { saved?: boolean }> {
+export async function saveDeliverySchedule(_: FormState, form: FormData): Promise<FormState & { saved?: boolean }> {
   const { supplier, manager } = await managedSupplier();
   if (!manager) return { error: MANAGER_ONLY };
   const mode = form.get("schedule");
-  if (mode !== "BY_AREA" && mode !== "PER_WEEK")
-    return { error: "נא לבחור איך להציג את ימי החלוקה" };
+  if (mode !== "BY_AREA" && mode !== "PER_WEEK") return { error: "נא לבחור איך להציג את ימי החלוקה" };
   let perWeek: number | null = null;
   if (mode === "PER_WEEK") {
     perWeek = Number(form.get("perWeek"));
-    if (
-      !Number.isInteger(perWeek) ||
-      perWeek < 1 ||
-      perWeek > MAX_DELIVERIES_PER_WEEK
-    ) {
+    if (!Number.isInteger(perWeek) || perWeek < 1 || perWeek > MAX_DELIVERIES_PER_WEEK) {
       return { error: "נא לבחור כמה פעמים בשבוע אתם מגיעים" };
     }
   }
@@ -948,21 +674,14 @@ export async function saveDeliverySchedule(
 }
 
 /** וואטסאפ: האם לקוחות שקיבלו הצעה יכולים להמשיך איתנו בוואטסאפ, ולאיזה מספר */
-export async function saveWhatsapp(
-  _: FormState,
-  form: FormData,
-): Promise<FormState & { saved?: boolean }> {
+export async function saveWhatsapp(_: FormState, form: FormData): Promise<FormState & { saved?: boolean }> {
   const { supplier, manager } = await managedSupplier();
   if (!manager) return { error: MANAGER_ONLY };
   const enabled = form.get("enabled") === "on";
   const phone = String(form.get("phone") ?? "").trim();
-  if (phone && !validWhatsappPhone(phone))
-    return { error: "מספר הוואטסאפ לא תקין. למשל 050-1234567" };
+  if (phone && !validWhatsappPhone(phone)) return { error: "מספר הוואטסאפ לא תקין. למשל 050-1234567" };
   if (enabled && !phone && !internationalPhone(supplier.contactPhone)) {
-    return {
-      error:
-        "כדי להפעיל וואטסאפ צריך מספר: מלאו אותו כאן, או טלפון בפרטי החברה",
-    };
+    return { error: "כדי להפעיל וואטסאפ צריך מספר: מלאו אותו כאן, או טלפון בפרטי החברה" };
   }
   await db.supplier.update({
     where: { id: supplier.id },
@@ -979,75 +698,47 @@ export async function saveWhatsapp(
 }
 
 /** הכשרות הכללית של הספק: ברירת המחדל לכל מוצר שלא סימנו לו כשרות אחרת */
-export async function saveKosherDefault(
-  _: FormState,
-  form: FormData,
-): Promise<FormState & { saved?: boolean }> {
+export async function saveKosherDefault(_: FormState, form: FormData): Promise<FormState & { saved?: boolean }> {
   const { supplier, manager } = await managedSupplier();
   if (!manager) return { error: MANAGER_ONLY };
   const raw = form.get("kosherDefault");
   const level = raw === "" ? null : raw;
-  if (level !== null && !isKosherLevel(level))
-    return { error: "נא לבחור כשרות" };
+  if (level !== null && !isKosherLevel(level)) return { error: "נא לבחור כשרות" };
   const authority = String(form.get("kosherAuthority") ?? "").trim();
   if (authority.length > 80) return { error: "שם גוף הכשרות ארוך מדי" };
-  if ((level === "KOSHER" || level === "MEHADRIN") && !authority)
-    return { error: "נא לכתוב מי נותן את הכשרות" };
+  if ((level === "KOSHER" || level === "MEHADRIN") && !authority) return { error: "נא לכתוב מי נותן את הכשרות" };
   await db.supplier.update({
     where: { id: supplier.id },
-    data: {
-      kosherDefault: level,
-      kosherAuthority: level === "NONE" || level === null ? null : authority,
-    },
+    data: { kosherDefault: level, kosherAuthority: level === "NONE" || level === null ? null : authority },
   });
   await audit({
     action: "supplier.kosher",
     targetType: "supplier",
     targetId: supplier.id,
-    details: level
-      ? `${KOSHER_LABELS[level]}${authority && level !== "NONE" ? ` · ${authority}` : ""}`
-      : "לא סומן",
+    details: level ? `${KOSHER_LABELS[level]}${authority && level !== "NONE" ? ` · ${authority}` : ""}` : "לא סומן",
   });
   revalidatePath("/supplier", "layout");
   return { saved: true };
 }
 
 /** שמירת התחומים של הספק: בהגדרה הראשונה ומעמוד הפרופיל */
-export async function saveDomains(
-  _: FormState,
-  form: FormData,
-): Promise<FormState & { saved?: boolean }> {
+export async function saveDomains(_: FormState, form: FormData): Promise<FormState & { saved?: boolean }> {
   const { supplier, manager } = await managedSupplier();
-  if (!manager && supplier.categoriesSetAt !== null)
-    return { error: MANAGER_ONLY };
+  if (!manager && supplier.categoriesSetAt !== null) return { error: MANAGER_ONLY };
   const all = form.get("all") === "on";
   const requested = form.getAll("categoryId").map(String);
   const valid = all
     ? []
-    : (
-        await db.category.findMany({
-          where: { id: { in: requested } },
-          select: { id: true },
-        })
-      ).map((c) => c.id);
-  if (!all && valid.length === 0)
-    return { error: 'נא לבחור לפחות תחום אחד, או "כל התחומים"' };
+    : (await db.category.findMany({ where: { id: { in: requested } }, select: { id: true } })).map((c) => c.id);
+  if (!all && valid.length === 0) return { error: 'נא לבחור לפחות תחום אחד, או "כל התחומים"' };
 
   const firstTime = supplier.categoriesSetAt === null;
   await db.$transaction([
     db.supplierCategory.deleteMany({ where: { supplierId: supplier.id } }),
-    db.supplierCategory.createMany({
-      data: valid.map((categoryId) => ({
-        supplierId: supplier.id,
-        categoryId,
-      })),
-    }),
+    db.supplierCategory.createMany({ data: valid.map((categoryId) => ({ supplierId: supplier.id, categoryId })) }),
     db.supplier.update({
       where: { id: supplier.id },
-      data: {
-        allCategories: all,
-        categoriesSetAt: supplier.categoriesSetAt ?? new Date(),
-      },
+      data: { allCategories: all, categoriesSetAt: supplier.categoriesSetAt ?? new Date() },
     }),
   ]);
   revalidatePath("/supplier", "layout");
@@ -1057,20 +748,14 @@ export async function saveDomains(
 
 const replySchema = z.object({
   inquiryId: z.string().min(1),
-  reply: z
-    .string()
-    .trim()
-    .min(2, "נא לכתוב תשובה ללקוח")
-    .max(1000, "התשובה ארוכה מדי (עד 1,000 תווים)"),
+  reply: z.string().trim().min(2, "נא לכתוב תשובה ללקוח").max(1000, "התשובה ארוכה מדי (עד 1,000 תווים)"),
   status: z.enum(["OFFERED", "CLOSED"]),
 });
 
 const NO_MATCH_NOTE = "הספק לא יכול להתאים את המחיר";
 
 /** תוקף שהספק בחר להצעה: תאריך, null כשבחר "בלי תוקף", או undefined כשהערך לא מהרשימה */
-function parseValidDays(
-  value: FormDataEntryValue | null,
-): Date | null | undefined {
+function parseValidDays(value: FormDataEntryValue | null): Date | null | undefined {
   const days = Number(value ?? NO_VALIDITY);
   if (days === NO_VALIDITY) return null;
   if (!VALID_DAYS.includes(days)) return undefined;
@@ -1078,27 +763,18 @@ function parseValidDays(
 }
 
 /** תשובת הספק לפנייה של לקוח; הלקוח רואה אותה ברשימת הפניות שלו */
-export async function replyInquiry(
-  _: FormState,
-  form: FormData,
-): Promise<FormState> {
+export async function replyInquiry(_: FormState, form: FormData): Promise<FormState> {
   const supplier = await currentSupplier("reply");
   const parsed = replySchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success)
-    return { error: parsed.error.issues[0]?.message ?? "פרטים חסרים" };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "פרטים חסרים" };
   const { inquiryId, reply, status } = parsed.data;
   const paymentTermsDays = parsePaymentTerms(form.get("paymentTerms"));
-  if (paymentTermsDays === undefined)
-    return { error: "נא לבחור תנאי תשלום מהרשימה" };
+  if (paymentTermsDays === undefined) return { error: "נא לבחור תנאי תשלום מהרשימה" };
   const validUntil = parseValidDays(form.get("validDays"));
-  if (validUntil === undefined)
-    return { error: "נא לבחור תוקף להצעה, או בלי תוקף" };
-  const inquiry = await db.negotiationRequest.findFirst({
-    where: { id: inquiryId, supplierId: supplier.id },
-  });
+  if (validUntil === undefined) return { error: "נא לבחור תוקף להצעה, או בלי תוקף" };
+  const inquiry = await db.negotiationRequest.findFirst({ where: { id: inquiryId, supplierId: supplier.id } });
   if (!inquiry) return { error: "הפנייה לא נמצאה" };
-  if (inquiry.outcome)
-    return { error: "הפנייה כבר הסתיימה, ואי אפשר לשלוח עליה הצעה" };
+  if (inquiry.outcome) return { error: "הפנייה כבר הסתיימה, ואי אפשר לשלוח עליה הצעה" };
   if (inquiry.replyCount >= MAX_REPLIES) return { error: REPLY_LIMIT_MESSAGE };
   const now = new Date();
   await db.negotiationRequest.update({
@@ -1134,11 +810,7 @@ export async function replyInquiry(
       href: `/customer/inquiries/${inquiryId}`,
     },
   ]);
-  await audit({
-    action: "inquiry.replied",
-    targetType: "inquiry",
-    targetId: inquiryId,
-  });
+  await audit({ action: "inquiry.replied", targetType: "inquiry", targetId: inquiryId });
   revalidatePath("/supplier", "layout");
   redirect(`/supplier/inquiries/${inquiryId}`);
 }
@@ -1154,10 +826,7 @@ const customerReviewSchema = z.object({
 });
 
 /** ביקורת של הספק על לקוח שפנה אליו; ביקורת אחת לכל לקוח, ושליחה חוזרת מעדכנת אותה */
-export async function saveCustomerReview(
-  _: FormState,
-  form: FormData,
-): Promise<FormState> {
+export async function saveCustomerReview(_: FormState, form: FormData): Promise<FormState> {
   const supplier = await currentSupplier("reply");
   const parsed = customerReviewSchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: "נא לדרג את כל שלושת הנושאים" };
@@ -1181,10 +850,7 @@ export async function saveCustomerReview(
  * תשובת הספק לבקשת השוואה: לכל מוצר השוואה, הצעה נגדית או סירוב.
  * הצעה נגדית חייבת להיות נמוכה מהמחיר שהלקוח משלם היום. המחירים חלים על הלקוח הזה בלבד.
  */
-export async function respondMatch(
-  _: FormState,
-  form: FormData,
-): Promise<FormState> {
+export async function respondMatch(_: FormState, form: FormData): Promise<FormState> {
   const supplier = await currentSupplier("reply");
   const requestId = String(form.get("requestId") ?? "");
   const request = await db.matchRequest.findFirst({
@@ -1192,18 +858,13 @@ export async function respondMatch(
     include: { lines: true },
   });
   if (!request) return { error: "הבקשה לא נמצאה" };
-  if (request.status === "CLOSED" || request.outcome)
-    return { error: "הבקשה כבר הסתיימה" };
+  if (request.status === "CLOSED" || request.outcome) return { error: "הבקשה כבר הסתיימה" };
   if (request.answerCount >= MAX_REPLIES) return { error: REPLY_LIMIT_MESSAGE };
   const updates = [];
   for (const line of request.lines) {
     if (line.decision !== "PENDING") continue;
     const response = String(form.get(`response_${line.id}`) ?? "");
-    if (
-      response !== "MATCHED" &&
-      response !== "COUNTER" &&
-      response !== "DECLINED"
-    )
+    if (response !== "MATCHED" && response !== "COUNTER" && response !== "DECLINED")
       return { error: `נא לבחור תשובה ל"${line.productName}"` };
     // ב"מתחת לסף" אין "משווה": הספק לא ראה את המחיר שנמצא
     if (request.reveal === "CEILING" && response === "MATCHED")
@@ -1211,24 +872,17 @@ export async function respondMatch(
     let counter: number | null = null;
     if (response === "COUNTER") {
       counter = parseShekels(form.get(`counter_${line.id}`));
-      if (counter === null)
-        return { error: `נא למלא מחיר להצעה הנגדית ל"${line.productName}"` };
+      if (counter === null) return { error: `נא למלא מחיר להצעה הנגדית ל"${line.productName}"` };
       if (counter >= line.currentPriceAgorot)
-        return {
-          error: `ההצעה ל"${line.productName}" צריכה להיות נמוכה מהמחיר שהלקוח משלם היום`,
-        };
+        return { error: `ההצעה ל"${line.productName}" צריכה להיות נמוכה מהמחיר שהלקוח משלם היום` };
     }
     updates.push(
       db.matchRequestLine.update({
         where: { id: line.id },
         data: (() => {
           // הצעה נגדית בדיוק במחיר המבוקש היא השוואה. ב"מתחת לסף" הספק לא ראה את המחיר, ולכן ההצעה נשארת שלו
-          const same =
-            request.reveal === "EXACT" && counter === line.targetPriceAgorot;
-          return {
-            response: same ? ("MATCHED" as const) : response,
-            counterPriceAgorot: same ? null : counter,
-          };
+          const same = request.reveal === "EXACT" && counter === line.targetPriceAgorot;
+          return { response: same ? ("MATCHED" as const) : response, counterPriceAgorot: same ? null : counter };
         })(),
       }),
     );
@@ -1239,16 +893,12 @@ export async function respondMatch(
       .slice(0, 1000) || null;
   // תוקף להצעה הוא בחירה של הספק: אפשר גם בלי תוקף
   const validUntil = parseValidDays(form.get("validDays"));
-  if (validUntil === undefined)
-    return { error: "נא לבחור תוקף להצעה, או בלי תוקף" };
+  if (validUntil === undefined) return { error: "נא לבחור תוקף להצעה, או בלי תוקף" };
   const paymentTermsDays = parsePaymentTerms(form.get("paymentTerms"));
-  if (paymentTermsDays === undefined)
-    return { error: "נא לבחור תנאי תשלום מהרשימה" };
+  if (paymentTermsDays === undefined) return { error: "נא לבחור תנאי תשלום מהרשימה" };
   // סירוב לכל המוצרים (בלי מחיר שאושר קודם) סוגר את הבקשה כ"בוטלה" מצד הספק
   const offersAny = request.lines.some((l) =>
-    l.decision === "PENDING"
-      ? String(form.get(`response_${l.id}`)) !== "DECLINED"
-      : offeredPrice(l) !== null,
+    l.decision === "PENDING" ? String(form.get(`response_${l.id}`)) !== "DECLINED" : offeredPrice(l) !== null,
   );
   const now = new Date();
   await db.$transaction([
@@ -1286,11 +936,7 @@ export async function respondMatch(
       href: `/customer/matches/${request.id}`,
     },
   ]);
-  await audit({
-    action: "match.answered",
-    targetType: "match",
-    targetId: request.id,
-  });
+  await audit({ action: "match.answered", targetType: "match", targetId: request.id });
   revalidatePath("/supplier", "layout");
   redirect(`/supplier/matches/${request.id}?answered=1`);
 }
@@ -1299,55 +945,30 @@ export async function respondMatch(
  * שמירת מדרגות המחיר של הספק. מדרגה שהוסרה נמחקת עם המחירים שלה;
  * במדרגה חדשה בלי מחיר, הלקוח מקבל את המחיר של המדרגה שמתחתיה.
  */
-export async function saveTiers(
-  _: FormState,
-  form: FormData,
-): Promise<FormState & { saved?: boolean }> {
+export async function saveTiers(_: FormState, form: FormData): Promise<FormState & { saved?: boolean }> {
   const { supplier, manager } = await managedSupplier();
   if (!manager) return { error: MANAGER_ONLY };
   const ids = form.getAll("tierId").map(String);
   const names = form.getAll("tierName").map(String);
   const mins = form.getAll("tierMin").map(String);
-  const parsed = parseTiers(
-    ids.map((id, i) => ({ id, name: names[i] ?? "", min: mins[i] ?? "" })),
-  );
+  const parsed = parseTiers(ids.map((id, i) => ({ id, name: names[i] ?? "", min: mins[i] ?? "" })));
   if (!parsed.ok) return { error: parsed.error };
 
   const existing = new Set(supplier.priceTiers.map((t) => t.id));
-  if (parsed.tiers.some((t) => t.id && !existing.has(t.id)))
-    return { error: "המדרגות השתנו בינתיים. נא לרענן את הדף" };
+  if (parsed.tiers.some((t) => t.id && !existing.has(t.id))) return { error: "המדרגות השתנו בינתיים. נא לרענן את הדף" };
   const kept = parsed.tiers.filter((t) => t.id);
   const keptIds = new Set(kept.map((t) => t.id));
   await db.$transaction([
-    db.priceTier.deleteMany({
-      where: {
-        supplierId: supplier.id,
-        id: { notIn: [...keptIds] as string[] },
-      },
-    }),
+    db.priceTier.deleteMany({ where: { supplierId: supplier.id, id: { notIn: [...keptIds] as string[] } } }),
     // ערכים זמניים, כדי ששינוי סדר לא יתנגש בסף ייחודי
-    ...kept.map((t, i) =>
-      db.priceTier.update({
-        where: { id: t.id! },
-        data: { minMonthlyAgorot: -1 - i },
-      }),
-    ),
+    ...kept.map((t, i) => db.priceTier.update({ where: { id: t.id! }, data: { minMonthlyAgorot: -1 - i } })),
     ...kept.map((t) =>
-      db.priceTier.update({
-        where: { id: t.id! },
-        data: { name: t.name, minMonthlyAgorot: t.minMonthlyAgorot },
-      }),
+      db.priceTier.update({ where: { id: t.id! }, data: { name: t.name, minMonthlyAgorot: t.minMonthlyAgorot } }),
     ),
     ...parsed.tiers
       .filter((t) => !t.id)
       .map((t) =>
-        db.priceTier.create({
-          data: {
-            supplierId: supplier.id,
-            name: t.name,
-            minMonthlyAgorot: t.minMonthlyAgorot,
-          },
-        }),
+        db.priceTier.create({ data: { supplierId: supplier.id, name: t.name, minMonthlyAgorot: t.minMonthlyAgorot } }),
       ),
   ]);
   revalidatePath("/supplier", "layout");
@@ -1368,11 +989,8 @@ export async function withdrawOffer(form: FormData) {
     status: "CLOSED" as const,
   };
   if (isMatch) {
-    const request = await db.matchRequest.findFirst({
-      where: { id, supplierId: supplier.id },
-    });
-    if (!request || !canCancel(matchStage(request), "SUPPLIER"))
-      redirect(`/supplier/matches/${id}`);
+    const request = await db.matchRequest.findFirst({ where: { id, supplierId: supplier.id } });
+    if (!request || !canCancel(matchStage(request), "SUPPLIER")) redirect(`/supplier/matches/${id}`);
     await db.matchRequest.update({ where: { id }, data });
     await notify([
       {
@@ -1386,11 +1004,8 @@ export async function withdrawOffer(form: FormData) {
       },
     ]);
   } else {
-    const inquiry = await db.negotiationRequest.findFirst({
-      where: { id, supplierId: supplier.id },
-    });
-    if (!inquiry || !canCancel(inquiryStage(inquiry), "SUPPLIER"))
-      redirect(`/supplier/inquiries/${id}`);
+    const inquiry = await db.negotiationRequest.findFirst({ where: { id, supplierId: supplier.id } });
+    if (!inquiry || !canCancel(inquiryStage(inquiry), "SUPPLIER")) redirect(`/supplier/inquiries/${id}`);
     await db.negotiationRequest.update({ where: { id }, data });
     await notify([
       {
@@ -1404,11 +1019,7 @@ export async function withdrawOffer(form: FormData) {
       },
     ]);
   }
-  await audit({
-    action: "offer.withdrawn",
-    targetType: isMatch ? "match" : "inquiry",
-    targetId: id,
-  });
+  await audit({ action: "offer.withdrawn", targetType: isMatch ? "match" : "inquiry", targetId: id });
   revalidatePath("/supplier", "layout");
   redirect(isMatch ? `/supplier/matches/${id}` : `/supplier/inquiries/${id}`);
 }
@@ -1426,13 +1037,14 @@ export async function confirmFirstOrder(form: FormData) {
       where: { id: hold.id, status: "AUTHORIZED" },
       data: { status: "RELEASED", releasedAt: new Date() },
     });
-    if (count)
+    if (count) {
       await audit({
-        action: "hold.released",
-        targetType: "inquiry",
-        targetId: id,
+      action: "hold.released",
+      targetType: "inquiry",
+      targetId: id,
         details: { supplier: supplier.companyName, by: "supplier" },
       });
+    }
   }
   revalidatePath(`/supplier/inquiries/${id}`);
 }
