@@ -19,7 +19,8 @@ const STATUS_TEXT: Record<SupplierStatus, string> = {
   APPROVED: "החשבון שלכם אושר. המוצרים שלכם מופיעים עכשיו בהשוואות של הלקוחות.",
   REJECTED: "החשבון שלכם לא אושר. לפרטים נא לפנות לצוות הפלטפורמה.",
   PENDING: "החשבון שלכם חזר לבדיקה של צוות הפלטפורמה.",
-  SUSPENDED: "החשבון שלכם הושעה, ולקוחות לא רואים אתכם בהשוואות. לפרטים נא לפנות לצוות הפלטפורמה.",
+  SUSPENDED:
+    "החשבון שלכם הושעה, ולקוחות לא רואים אתכם בהשוואות. לפרטים נא לפנות לצוות הפלטפורמה.",
 };
 
 /** אישור, דחייה או השהיה של ספק */
@@ -27,7 +28,8 @@ export async function setSupplierStatus(form: FormData) {
   await requireRole("ADMIN");
   const id = str(form, "supplierId");
   const status = str(form, "status") as SupplierStatus;
-  if (!["APPROVED", "REJECTED", "PENDING", "SUSPENDED"].includes(status)) return;
+  if (!["APPROVED", "REJECTED", "PENDING", "SUSPENDED"].includes(status))
+    return;
   const supplier = await db.supplier.findUnique({ where: { id } });
   if (!supplier || supplier.status === status) return;
   await db.supplier.update({ where: { id }, data: { status } });
@@ -35,9 +37,20 @@ export async function setSupplierStatus(form: FormData) {
     action: "supplier.status",
     targetType: "supplier",
     targetId: id,
-    details: { supplier: supplier.companyName, from: supplier.status, to: status },
+    details: {
+      supplier: supplier.companyName,
+      from: supplier.status,
+      to: status,
+    },
   });
-  await notify([{ supplierId: id, kind: "ACCOUNT_STATUS", title: STATUS_TEXT[status], href: "/supplier" }]);
+  await notify([
+    {
+      supplierId: id,
+      kind: "ACCOUNT_STATUS",
+      title: STATUS_TEXT[status],
+      href: "/supplier",
+    },
+  ]);
   revalidatePath("/admin", "layout");
 }
 
@@ -51,12 +64,21 @@ export async function decidePrice(form: FormData) {
   const approve = form.get("decision") === "approve";
   const price = await db.offerPrice.findUnique({
     where: { id },
-    include: { tier: true, offer: { include: { product: true, supplier: true } } },
+    include: {
+      tier: true,
+      offer: { include: { product: true, supplier: true } },
+    },
   });
   if (!price || price.status !== "PENDING_APPROVAL") return;
   const { offer } = price;
   const previous = await db.offerPrice.findFirst({
-    where: { offerId: offer.id, tierId: price.tierId, status: "LIVE", kind: "REGULAR", validFrom: { lte: new Date() } },
+    where: {
+      offerId: offer.id,
+      tierId: price.tierId,
+      status: "LIVE",
+      kind: "REGULAR",
+      validFrom: { lte: new Date() },
+    },
     orderBy: { validFrom: "desc" },
   });
   const now = new Date();
@@ -74,10 +96,18 @@ export async function decidePrice(form: FormData) {
     if (fresh?.status !== "PENDING_APPROVAL") return false;
     const at = new Date();
     if (approve)
-      await closeOpenPrices(tx, { offerId: offer.id, tierId: price.tierId, kind: price.kind, at, exceptId: id });
+      await closeOpenPrices(tx, {
+        offerId: offer.id,
+        tierId: price.tierId,
+        kind: price.kind,
+        at,
+        exceptId: id,
+      });
     await tx.offerPrice.update({
       where: { id },
-      data: approve ? { status: "LIVE", validFrom: at } : { status: "REJECTED" },
+      data: approve
+        ? { status: "LIVE", validFrom: at }
+        : { status: "REJECTED" },
     });
     return true;
   });
@@ -182,10 +212,13 @@ export async function updateProduct(form: FormData) {
   const unit = str(form, "unit") as Unit;
   const back = `/admin/products/${id}`;
   if (!name) redirect(`${back}?error=name`);
-  if (!(unit in UNIT_LABEL)) redirect(`${back}?error=unit`);
-  const clash = await db.product.findFirst({ where: { name, id: { not: id } } });
+  if (!Object.hasOwn(UNIT_LABEL, unit)) redirect(`${back}?error=unit`);
+  const clash = await db.product.findFirst({
+    where: { name, id: { not: id } },
+  });
   if (clash) redirect(`${back}?error=duplicate`);
-  if (!(await db.category.findUnique({ where: { id: categoryId } }))) redirect(`${back}?error=category`);
+  if (!(await db.category.findUnique({ where: { id: categoryId } })))
+    redirect(`${back}?error=category`);
   const aliases = [
     ...new Set(
       str(form, "aliases")
@@ -196,9 +229,21 @@ export async function updateProduct(form: FormData) {
   ];
   await db.product.update({
     where: { id },
-    data: { name, categoryId, unit, spec: str(form, "spec") || null, aliases, pendingReview: false },
+    data: {
+      name,
+      categoryId,
+      unit,
+      spec: str(form, "spec") || null,
+      aliases,
+      pendingReview: false,
+    },
   });
-  await audit({ action: "product.updated", targetType: "product", targetId: id, details: { name, aliases } });
+  await audit({
+    action: "product.updated",
+    targetType: "product",
+    targetId: id,
+    details: { name, aliases },
+  });
   revalidatePath("/admin", "layout");
   redirect(`${back}?saved=1`);
 }
@@ -211,32 +256,58 @@ export async function mergeProduct(form: FormData) {
   await requireRole("ADMIN");
   const sourceId = str(form, "productId");
   const targetId = str(form, "targetId");
-  if (!targetId || targetId === sourceId) redirect(`/admin/products/${sourceId}?error=target`);
+  if (!targetId || targetId === sourceId)
+    redirect(`/admin/products/${sourceId}?error=target`);
   const [source, target] = await Promise.all([
-    db.product.findUnique({ where: { id: sourceId }, include: { offers: true, basketItems: true } }),
-    db.product.findUnique({ where: { id: targetId }, include: { offers: true, basketItems: true } }),
+    db.product.findUnique({
+      where: { id: sourceId },
+      include: { offers: true, basketItems: true },
+    }),
+    db.product.findUnique({
+      where: { id: targetId },
+      include: { offers: true, basketItems: true },
+    }),
   ]);
   if (!source || !target) redirect("/admin/products");
-  if (source.unit !== target.unit) redirect(`/admin/products/${sourceId}?error=merge-unit`);
+  if (source.unit !== target.unit)
+    redirect(`/admin/products/${sourceId}?error=merge-unit`);
 
   await db.$transaction(async (tx) => {
     const targetSuppliers = new Set(target.offers.map((o) => o.supplierId));
     for (const offer of source.offers) {
       // לספק כבר יש את מוצר היעד: ההצעה הכפולה נמחקת
-      if (targetSuppliers.has(offer.supplierId)) await tx.supplierOffer.delete({ where: { id: offer.id } });
-      else await tx.supplierOffer.update({ where: { id: offer.id }, data: { productId: targetId } });
+      if (targetSuppliers.has(offer.supplierId))
+        await tx.supplierOffer.delete({ where: { id: offer.id } });
+      else
+        await tx.supplierOffer.update({
+          where: { id: offer.id },
+          data: { productId: targetId },
+        });
     }
     const targetBaskets = new Set(target.basketItems.map((i) => i.basketId));
     for (const item of source.basketItems) {
-      if (targetBaskets.has(item.basketId)) await tx.basketItem.delete({ where: { id: item.id } });
-      else await tx.basketItem.update({ where: { id: item.id }, data: { productId: targetId } });
+      if (targetBaskets.has(item.basketId))
+        await tx.basketItem.delete({ where: { id: item.id } });
+      else
+        await tx.basketItem.update({
+          where: { id: item.id },
+          data: { productId: targetId },
+        });
     }
-    await tx.priceAlert.updateMany({ where: { productId: sourceId }, data: { productId: targetId } });
-    await tx.matchRequestLine.updateMany({ where: { productId: sourceId }, data: { productId: targetId } });
+    await tx.priceAlert.updateMany({
+      where: { productId: sourceId },
+      data: { productId: targetId },
+    });
+    await tx.matchRequestLine.updateMany({
+      where: { productId: sourceId },
+      data: { productId: targetId },
+    });
     await tx.product.update({
       where: { id: targetId },
       data: {
-        aliases: [...new Set([...target.aliases, source.name, ...source.aliases])].filter((a) => a !== target.name),
+        aliases: [
+          ...new Set([...target.aliases, source.name, ...source.aliases]),
+        ].filter((a) => a !== target.name),
       },
     });
     await tx.product.delete({ where: { id: sourceId } });
@@ -256,14 +327,20 @@ export async function createCategory(form: FormData) {
   const name = str(form, "name");
   const parentId = str(form, "parentId") || null;
   if (!name) redirect("/admin/categories?error=name");
-  if (await db.category.findUnique({ where: { name } })) redirect("/admin/categories?error=duplicate");
+  if (await db.category.findUnique({ where: { name } }))
+    redirect("/admin/categories?error=duplicate");
   if (parentId) {
     const parent = await db.category.findUnique({ where: { id: parentId } });
     // שתי רמות בלבד: תחום ראשי ותת-תחום
     if (!parent || parent.parentId) redirect("/admin/categories?error=parent");
   }
   const created = await db.category.create({ data: { name, parentId } });
-  await audit({ action: "category.created", targetType: "category", targetId: created.id, details: { name } });
+  await audit({
+    action: "category.created",
+    targetType: "category",
+    targetId: created.id,
+    details: { name },
+  });
   revalidatePath("/admin/categories");
   redirect("/admin/categories?saved=1");
 }
@@ -273,10 +350,17 @@ export async function renameCategory(form: FormData) {
   const id = str(form, "categoryId");
   const name = str(form, "name");
   if (!name) redirect("/admin/categories?error=name");
-  const clash = await db.category.findFirst({ where: { name, id: { not: id } } });
+  const clash = await db.category.findFirst({
+    where: { name, id: { not: id } },
+  });
   if (clash) redirect("/admin/categories?error=duplicate");
   await db.category.update({ where: { id }, data: { name } });
-  await audit({ action: "category.renamed", targetType: "category", targetId: id, details: { name } });
+  await audit({
+    action: "category.renamed",
+    targetType: "category",
+    targetId: id,
+    details: { name },
+  });
   revalidatePath("/admin/categories");
   redirect("/admin/categories?saved=1");
 }
@@ -287,13 +371,21 @@ export async function deleteCategory(form: FormData) {
   const id = str(form, "categoryId");
   const category = await db.category.findUnique({
     where: { id },
-    include: { _count: { select: { products: true, children: true, suppliers: true } } },
+    include: {
+      _count: { select: { products: true, children: true, suppliers: true } },
+    },
   });
   if (!category) return;
   const { products, children, suppliers } = category._count;
-  if (products + children + suppliers > 0) redirect("/admin/categories?error=not-empty");
+  if (products + children + suppliers > 0)
+    redirect("/admin/categories?error=not-empty");
   await db.category.delete({ where: { id } });
-  await audit({ action: "category.deleted", targetType: "category", targetId: id, details: { name: category.name } });
+  await audit({
+    action: "category.deleted",
+    targetType: "category",
+    targetId: id,
+    details: { name: category.name },
+  });
   revalidatePath("/admin/categories");
   redirect("/admin/categories?saved=1");
 }
@@ -303,7 +395,12 @@ export async function setReviewStatus(form: FormData) {
   const id = str(form, "reviewId");
   const status = form.get("status") === "PUBLISHED" ? "PUBLISHED" : "REJECTED";
   await db.review.update({ where: { id }, data: { status } });
-  await audit({ action: "review.status", targetType: "review", targetId: id, details: { status } });
+  await audit({
+    action: "review.status",
+    targetType: "review",
+    targetId: id,
+    details: { status },
+  });
   revalidatePath("/admin", "layout");
 }
 
@@ -315,8 +412,16 @@ export async function closeReport(form: FormData) {
   const resolution = str(form, "resolution").slice(0, 1000) || null;
   const report = await db.abuseReport.findUnique({ where: { id } });
   if (!report || report.status !== "OPEN") return;
-  await db.abuseReport.update({ where: { id }, data: { status, resolution, resolvedAt: new Date() } });
-  await audit({ action: "report.closed", targetType: "report", targetId: id, details: { status, resolution } });
+  await db.abuseReport.update({
+    where: { id },
+    data: { status, resolution, resolvedAt: new Date() },
+  });
+  await audit({
+    action: "report.closed",
+    targetType: "report",
+    targetId: id,
+    details: { status, resolution },
+  });
   revalidatePath("/admin", "layout");
 }
 
@@ -325,7 +430,8 @@ export async function reviewViolation(form: FormData) {
   await requireRole("ADMIN");
   const id = str(form, "reportId");
   const status = str(form, "status");
-  if (status !== "CONFIRMED" && status !== "DISMISSED" && status !== "OPEN") return;
+  if (status !== "CONFIRMED" && status !== "DISMISSED" && status !== "OPEN")
+    return;
   const report = await db.priceViolationReport.findUnique({ where: { id } });
   if (!report) return;
   await db.priceViolationReport.update({
@@ -340,7 +446,12 @@ export async function reviewViolation(form: FormData) {
     action: "violation.reviewed",
     targetType: "supplier",
     targetId: report.supplierId,
-    details: { reportId: id, from: report.status, to: status, product: report.productName },
+    details: {
+      reportId: id,
+      from: report.status,
+      to: status,
+      product: report.productName,
+    },
   });
   await syncViolationStage(report.supplierId);
   revalidatePath("/admin", "layout");
@@ -364,8 +475,12 @@ export async function reviewDocument(form: FormData) {
     where: { id },
     data: {
       status: decision,
-      rejectReason: decision === "REJECTED" ? (reason ?? "המסמך לא קריא או לא תואם לפרטי החברה") : null,
-      validUntil: validUntil && !Number.isNaN(validUntil.getTime()) ? validUntil : null,
+      rejectReason:
+        decision === "REJECTED"
+          ? (reason ?? "המסמך לא קריא או לא תואם לפרטי החברה")
+          : null,
+      validUntil:
+        validUntil && !Number.isNaN(validUntil.getTime()) ? validUntil : null,
       reviewedAt: new Date(),
     },
   });
@@ -375,7 +490,8 @@ export async function reviewDocument(form: FormData) {
         supplierId: doc.supplierId,
         kind: "VERIFICATION",
         title: `המסמך "${DOC_LABEL[doc.kind]}" לא אושר`,
-        body: reason ?? "המסמך לא קריא או לא תואם לפרטי החברה. העלו מסמך מעודכן.",
+        body:
+          reason ?? "המסמך לא קריא או לא תואם לפרטי החברה. העלו מסמך מעודכן.",
         href: "/supplier/verification",
       },
     ]);
@@ -401,7 +517,10 @@ export async function decideSuspectCustomer(form: FormData) {
   });
   if (!customer) return;
   if (decision === "clear") {
-    await db.customer.update({ where: { id: customer.id }, data: { suspectReason: null, suspectAt: null } });
+    await db.customer.update({
+      where: { id: customer.id },
+      data: { suspectReason: null, suspectAt: null },
+    });
     await audit({
       action: "customer.suspect_cleared",
       targetType: "customer",
@@ -410,10 +529,16 @@ export async function decideSuspectCustomer(form: FormData) {
     });
   } else if (decision === "block" || decision === "unblock") {
     const blocked = decision === "block";
-    await db.customer.update({ where: { id: customer.id }, data: { blockedAt: blocked ? new Date() : null } });
+    await db.customer.update({
+      where: { id: customer.id },
+      data: { blockedAt: blocked ? new Date() : null },
+    });
     // חסימה מנתקת מיד את כל המשתמשים של העסק
     if (blocked)
-      await db.user.updateMany({ where: { customerId: customer.id }, data: { sessionVersion: { increment: 1 } } });
+      await db.user.updateMany({
+        where: { customerId: customer.id },
+        data: { sessionVersion: { increment: 1 } },
+      });
     await audit({
       action: blocked ? "customer.blocked" : "customer.unblocked",
       targetType: "customer",

@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { NotificationCategory } from "@prisma/client";
+import { serverSecret } from "@/lib/auth/server-secret";
 import { appUrl } from "@/lib/email";
 import { CATEGORIES, CATEGORY_LABEL } from "./categories";
 
@@ -7,28 +8,42 @@ import { CATEGORIES, CATEGORY_LABEL } from "./categories";
  * קישור הסרה מרשימת התפוצה, שעובד בלי להתחבר (חוק התקשורת, סעיף 30א).
  * הקישור חתום, כך שאי אפשר להסיר מישהו אחר על ידי ניחוש.
  */
-function secret() {
-  return process.env.SESSION_SECRET || "dev-secret";
-}
+const secret = () => serverSecret();
 
 function sign(payload: string) {
-  return createHmac("sha256", secret()).update(`unsubscribe:${payload}`).digest("base64url").slice(0, 32);
+  return createHmac("sha256", secret())
+    .update(`unsubscribe:${payload}`)
+    .digest("base64url")
+    .slice(0, 32);
 }
 
-export function unsubscribeToken(userId: string, category: NotificationCategory) {
+export function unsubscribeToken(
+  userId: string,
+  category: NotificationCategory,
+) {
   const payload = `${userId}.${category}`;
   return `${Buffer.from(payload).toString("base64url")}.${sign(payload)}`;
 }
 
-export function readUnsubscribeToken(token: string): { userId: string; category: NotificationCategory } | null {
+export function readUnsubscribeToken(
+  token: string,
+): { userId: string; category: NotificationCategory } | null {
   const [encoded, signature] = token.split(".");
   if (!encoded || !signature) return null;
   const payload = Buffer.from(encoded, "base64url").toString();
   const expected = sign(payload);
-  if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected)))
+  if (
+    signature.length !== expected.length ||
+    !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))
+  )
     return null;
   const [userId, category] = payload.split(".");
-  if (!userId || !CATEGORIES.includes(category as NotificationCategory) || category === "CRITICAL") return null;
+  if (
+    !userId ||
+    !CATEGORIES.includes(category as NotificationCategory) ||
+    category === "CRITICAL"
+  )
+    return null;
   return { userId, category: category as NotificationCategory };
 }
 
@@ -60,7 +75,9 @@ export function emailFooter(opts: {
     `קיבלתם את ההודעה כי בחרתם לקבל "${CATEGORY_LABEL[opts.org][opts.category].title}" באימייל.`,
     `לשינוי ההגדרות: ${opts.settingsUrl}`,
   ];
-  if (opts.unsubscribeUrl) lines.push(`להסרה מרשימת התפוצה בלחיצה אחת: ${opts.unsubscribeUrl}`);
-  if (opts.category === "MARKETING") lines.push("", `השולח: ${senderDetails()}`);
+  if (opts.unsubscribeUrl)
+    lines.push(`להסרה מרשימת התפוצה בלחיצה אחת: ${opts.unsubscribeUrl}`);
+  if (opts.category === "MARKETING")
+    lines.push("", `השולח: ${senderDetails()}`);
   return lines;
 }

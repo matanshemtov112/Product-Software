@@ -22,20 +22,27 @@ async function managedSupplier() {
 }
 
 /** העלאת מסמך לאימות. מסמך חדש מאותו סוג מחליף את הקודם וחוזר לבדיקה */
-export async function uploadDocument(_: DocFormState, form: FormData): Promise<DocFormState> {
+export async function uploadDocument(
+  _: DocFormState,
+  form: FormData,
+): Promise<DocFormState> {
   const { supplier, manager } = await managedSupplier();
   if (!manager) return { error: "רק מנהל יכול להעלות מסמכים" };
   const kind = String(form.get("kind") ?? "") as DocumentKind;
-  if (!(kind in DOC_LABEL)) return { error: "סוג מסמך לא מוכר" };
+  if (!Object.hasOwn(DOC_LABEL, kind)) return { error: "סוג מסמך לא מוכר" };
   const file = form.get("file");
-  if (!(file instanceof File) || file.size === 0) return { error: "נא לבחור קובץ" };
+  if (!(file instanceof File) || file.size === 0)
+    return { error: "נא לבחור קובץ" };
   if (file.size > MAX_DOC_BYTES) return { error: "הקובץ גדול מדי (עד 5MB)" };
   const data = Buffer.from(await file.arrayBuffer());
   const contentType = detectDocType(data);
   if (!contentType) return { error: "אפשר להעלות PDF, JPG או PNG" };
   const rawDate = String(form.get("validUntil") ?? "");
   const validUntil = rawDate ? new Date(`${rawDate}T23:59:59`) : null;
-  if (validUntil && (Number.isNaN(validUntil.getTime()) || validUntil <= new Date())) {
+  if (
+    validUntil &&
+    (Number.isNaN(validUntil.getTime()) || validUntil <= new Date())
+  ) {
     return { error: "התוקף של המסמך כבר עבר. נא להעלות מסמך בתוקף" };
   }
   const fields = {
