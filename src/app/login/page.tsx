@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { Card } from "@/components/form";
 import { getSession } from "@/lib/auth/current";
 import { HOME_BY_ROLE, type Role } from "@/lib/auth/session";
 import { EXTERNAL_ERRORS, supabaseAuthConfig } from "@/lib/auth/supabase";
@@ -11,6 +10,8 @@ const AREA_ROLE: [string, Role][] = [
   ["/supplier", "SUPPLIER"],
   ["/admin", "ADMIN"],
 ];
+
+export const metadata = { title: "כניסה · השוואת ספקים" };
 
 export default async function LoginPage({
   searchParams,
@@ -25,8 +26,11 @@ export default async function LoginPage({
   const wanted = next ? AREA_ROLE.find(([prefix]) => next.startsWith(prefix))?.[1] : undefined;
   const otherSide = session && wanted && wanted !== session.role ? wanted : null;
   return (
-    <div className="mx-auto flex max-w-sm flex-col gap-4">
-      <h1 className="text-2xl font-bold">כניסה</h1>
+    <>
+      <div className="flex flex-col gap-2">
+        <h1 className="text-[30px] leading-[1.25] font-bold lg:text-[36px]">שמחים לראות אתכם שוב</h1>
+        <p className="leading-[1.55] text-muted">נכנסים, ובודקים אם הספקים שלכם עדיין הכי משתלמים.</p>
+      </div>
       {out === "all" && (
         <p role="status" className="rounded-md border border-border bg-surface px-3 py-2 text-sm">
           יצאתם מהחשבון בכל המכשירים.
@@ -71,15 +75,7 @@ export default async function LoginPage({
           <p className="text-center text-xs text-muted">או עם אימייל וסיסמה</p>
         </div>
       )}
-      <Card>
-        <LoginForm initialKind={kind === "supplier" || otherSide === "SUPPLIER" ? "supplier" : "customer"} />
-      </Card>
-      <p className="text-sm text-muted">
-        אין לכם חשבון?{" "}
-        <Link href="/register" className="text-accent">
-          הרשמה
-        </Link>
-      </p>
-    </div>
+      <LoginForm initialKind={kind === "supplier" || otherSide === "SUPPLIER" ? "supplier" : "customer"} />
+    </>
   );
 }
