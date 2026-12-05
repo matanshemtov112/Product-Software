@@ -1,4 +1,5 @@
 import { jwtVerify, SignJWT } from "jose";
+import { cookieOptions, hostCookieName } from "./cookie-policy";
 
 export type Role = "CUSTOMER" | "SUPPLIER" | "ADMIN";
 
@@ -14,7 +15,8 @@ export interface Session {
   start?: number;
 }
 
-export const SESSION_COOKIE = "session";
+/** "session" במחשב, "__Host-session" באתר האמיתי ב-https (ראו cookie-policy.ts) */
+export const SESSION_COOKIE = hostCookieName("session");
 /** משתמש שלא נכנס 30 יום מתנתק. כל שימוש באתר מחדש את הספירה */
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 /** גם משתמש פעיל מתבקש להזין סיסמה שוב אחרי חצי שנה */
@@ -22,13 +24,25 @@ export const SESSION_ABSOLUTE = 60 * 60 * 24 * 180;
 /** העוגייה מתחדשת לכל היותר פעם ביום */
 export const SESSION_RENEW_AFTER = 60 * 60 * 24;
 
-export const sessionCookieOptions = {
-  httpOnly: true,
-  sameSite: "lax" as const,
-  secure: process.env.NODE_ENV === "production",
-  maxAge: SESSION_MAX_AGE,
-  path: "/",
-};
+/**
+ * מנהל מערכת רואה ומשנה הכול, ולכן ההתחברות שלו קצרה: 12 שעות מהכניסה עם סיסמה וקוד, גם אם הוא פעיל כל הזמן,
+ * ואחרי שעתיים בלי שימוש. עוגייה שנגנבה ממחשב של מנהל לא תעבוד למחרת.
+ */
+export const ADMIN_SESSION_MAX_AGE = 60 * 60 * 2;
+export const ADMIN_SESSION_ABSOLUTE = 60 * 60 * 12;
+export const ADMIN_SESSION_RENEW_AFTER = 60 * 15;
+
+export function sessionLimits(role: Role) {
+  return role === "ADMIN"
+    ? { maxAge: ADMIN_SESSION_MAX_AGE, absolute: ADMIN_SESSION_ABSOLUTE, renewAfter: ADMIN_SESSION_RENEW_AFTER }
+    : { maxAge: SESSION_MAX_AGE, absolute: SESSION_ABSOLUTE, renewAfter: SESSION_RENEW_AFTER };
+}
+
+/** הגדרות עוגיית ההתחברות: HttpOnly, SameSite=Lax, Secure בגרסה המוכנה, path=/ ובלי domain */
+export const sessionCookieOptionsFor = (role: Role) => cookieOptions(sessionLimits(role).maxAge);
+
+/** הגדרות לעוגייה של משתמש רגיל (לשימוש ישן; עדיף sessionCookieOptionsFor) */
+export const sessionCookieOptions = sessionCookieOptionsFor("CUSTOMER");
 
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 
@@ -59,7 +73,7 @@ export async function signSession(session: Session): Promise<string> {
   return new SignJWT({ userId, role, name, v, sid, start })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_MAX_AGE}s`)
+    .setExpirationTime(`${sessionLimits(role).maxAge}s`)
     .sign(secret());
 }
 
@@ -72,7 +86,7 @@ export async function verifySession(token: string | undefined): Promise<(Session
     if (role !== "CUSTOMER" && role !== "SUPPLIER" && role !== "ADMIN") return null;
     const iat = typeof payload.iat === "number" ? payload.iat : 0;
     const began = typeof start === "number" ? start : iat;
-    if (nowSeconds() - began > SESSION_ABSOLUTE) return null;
+    if (nowSeconds() - began > sessionLimits(role).absolute) return null;
     return {
       userId,
       role,
@@ -88,7 +102,8 @@ export async function verifySession(token: string | undefined): Promise<(Session
 }
 
 /** עוגייה שנוצרה לפני יותר מיום מתחדשת (אותו מזהה, אותה שעת התחלה) */
-export const needsRenewal = (session: { iat: number }) => nowSeconds() - session.iat > SESSION_RENEW_AFTER;
+export const needsRenewal = (session: { iat: number; role: Role }) =>
+  nowSeconds() - session.iat > sessionLimits(session.role).renewAfter;
 
 /** עד מתי לשמור ביטול של התחברות: עד שהיא הייתה פגה ממילא */
 export function revokeUntil(session: { start?: number }): Date {

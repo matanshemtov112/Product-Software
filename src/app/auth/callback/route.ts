@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { type NextRequest } from "next/server";
 import { clientIp } from "@/lib/audit";
+import { clearCookie } from "@/lib/auth/cookie-policy";
 import { completeExternalLogin } from "@/lib/auth/external-login";
 import { endSupabaseSession, exchangeCode, PKCE_COOKIE, supabaseAuthConfig } from "@/lib/auth/supabase";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest) {
   if (!config?.google) redirect("/login?ext=off");
   const store = await cookies();
   const verifier = store.get(PKCE_COOKIE)?.value;
-  store.delete({ name: PKCE_COOKIE, path: "/auth" });
+  clearCookie(store, PKCE_COOKIE, { path: "/auth" });
   const code = request.nextUrl.searchParams.get("code");
   if (!code || !verifier) redirect("/login?ext=failed");
 

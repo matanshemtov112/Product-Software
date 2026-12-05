@@ -3,10 +3,11 @@ import {
   needsRenewal,
   type Role,
   SESSION_COOKIE,
-  sessionCookieOptions,
+  sessionCookieOptionsFor,
   signSession,
   verifySession,
 } from "@/lib/auth/session";
+import { crossSiteWrite } from "@/lib/csrf";
 import { floodCheckRequest, isPrefetch } from "@/lib/flood";
 
 const AREAS: { prefix: string; role: Role }[] = [
@@ -22,6 +23,14 @@ export async function middleware(request: NextRequest) {
     const secure = request.nextUrl.clone();
     secure.protocol = "https:";
     return NextResponse.redirect(secure, 308);
+  }
+  // הגנת CSRF: בקשת כתיבה (טופס, פעולה) שמגיעה מאתר אחר נחסמת לפני שהיא מגיעה לקוד, גם אם יש עוגיית התחברות.
+  // (Next בודק את זה גם בפעולות שרת, ו-SameSite=Lax מונע שליחת העוגייה; זו שכבה שלישית שמכסה גם נתיבי API)
+  if (crossSiteWrite(request.method, request.nextUrl.pathname, request.headers)) {
+    return new NextResponse("הבקשה נחסמה: היא נשלחה מאתר אחר.", {
+      status: 403,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
   }
   // הגבלה כללית לדקה לכל כתובת, נגד הצפה בבקשות (בנוסף למגבלות של כניסה, הרשמה ו-AI)
   // בלי כותרת כתובת אמינה (TRUSTED_IP_HEADER) יש גם מגבלה משותפת, כדי שזיוף כתובות לא יעקוף את ההגבלה
@@ -47,7 +56,7 @@ export async function middleware(request: NextRequest) {
     // נשארים מחוברים: מי שמשתמש באתר מקבל פעם ביום עוגייה חדשה ל-30 יום, עם אותו מזהה התחברות.
     // ביטול (יציאה, שינוי סיסמה, יציאה מכל המכשירים) עדיין נבדק מול המסד בכל דף ופעולה
     if (session && needsRenewal(session)) {
-      response.cookies.set(SESSION_COOKIE, await signSession(session), sessionCookieOptions);
+      response.cookies.set(SESSION_COOKIE, await signSession(session), sessionCookieOptionsFor(session.role));
     }
     return response;
   }

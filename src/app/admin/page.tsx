@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireRole } from "@/lib/auth/current";
+import { requireAdmin } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
 import { shekels } from "@/lib/format";
 import { purgeOldInvoices } from "@/lib/invoices/retention";
@@ -19,7 +19,7 @@ function Stat({ label, value, note, href }: { label: string; value: string | num
 }
 
 export default async function AdminHome() {
-  await requireRole("ADMIN");
+  await requireAdmin();
   // מדיניות השמירה רצה כשאדמין נכנס; אין צורך בתזמון נפרד בפיילוט
   await purgeOldInvoices();
   const since = new Date(Date.now() - 30 * DAY);

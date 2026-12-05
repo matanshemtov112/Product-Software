@@ -3,7 +3,7 @@
 import type { SupplierStatus, Unit } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireRole } from "@/lib/auth/current";
+import { adminAction } from "@/lib/auth/admin";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { shekels, UNIT_LABEL } from "@/lib/format";
@@ -24,7 +24,7 @@ const STATUS_TEXT: Record<SupplierStatus, string> = {
 
 /** אישור, דחייה או השהיה של ספק */
 export async function setSupplierStatus(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const id = str(form, "supplierId");
   const status = str(form, "status") as SupplierStatus;
   if (!["APPROVED", "REJECTED", "PENDING", "SUSPENDED"].includes(status)) return;
@@ -46,7 +46,7 @@ export async function setSupplierStatus(form: FormData) {
  * והלקוחות מקבלים התראה כמו על כל שינוי מחיר.
  */
 export async function decidePrice(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const id = str(form, "priceId");
   const approve = form.get("decision") === "approve";
   const price = await db.offerPrice.findUnique({
@@ -127,7 +127,7 @@ export async function decidePrice(form: FormData) {
  * דחייה משאירה את המותג הקודם (הספק יכול להכניס את המוצר כמוצר חלופי).
  */
 export async function decideBrand(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const approve = form.get("decision") === "approve";
   const offer = await db.supplierOffer.findUnique({
     where: { id: str(form, "offerId") },
@@ -175,7 +175,7 @@ export async function decideBrand(form: FormData) {
 
 /** עדכון מוצר בקטלוג; שמירה מסמנת אותו כנבדק, כך שהוא מופיע ללקוחות */
 export async function updateProduct(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const id = str(form, "productId");
   const name = str(form, "name");
   const categoryId = str(form, "categoryId");
@@ -208,7 +208,7 @@ export async function updateProduct(form: FormData) {
  * השם של המוצר הכפול נשמר כשם נרדף, והמוצר הכפול נמחק.
  */
 export async function mergeProduct(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const sourceId = str(form, "productId");
   const targetId = str(form, "targetId");
   if (!targetId || targetId === sourceId) redirect(`/admin/products/${sourceId}?error=target`);
@@ -252,7 +252,7 @@ export async function mergeProduct(form: FormData) {
 }
 
 export async function createCategory(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const name = str(form, "name");
   const parentId = str(form, "parentId") || null;
   if (!name) redirect("/admin/categories?error=name");
@@ -269,7 +269,7 @@ export async function createCategory(form: FormData) {
 }
 
 export async function renameCategory(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const id = str(form, "categoryId");
   const name = str(form, "name");
   if (!name) redirect("/admin/categories?error=name");
@@ -283,7 +283,7 @@ export async function renameCategory(form: FormData) {
 
 /** מחיקת סוג ריק בלבד: בלי מוצרים, בלי תתי-תחומים ובלי ספקים שבחרו בו */
 export async function deleteCategory(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const id = str(form, "categoryId");
   const category = await db.category.findUnique({
     where: { id },
@@ -299,7 +299,7 @@ export async function deleteCategory(form: FormData) {
 }
 
 export async function setReviewStatus(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const id = str(form, "reviewId");
   const status = form.get("status") === "PUBLISHED" ? "PUBLISHED" : "REJECTED";
   await db.review.update({ where: { id }, data: { status } });
@@ -309,7 +309,7 @@ export async function setReviewStatus(form: FormData) {
 
 /** סגירת דיווח: טופל או נסגר בלי פעולה, עם הערה פנימית */
 export async function closeReport(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const id = str(form, "reportId");
   const status = form.get("status") === "RESOLVED" ? "RESOLVED" : "DISMISSED";
   const resolution = str(form, "resolution").slice(0, 1000) || null;
@@ -322,7 +322,7 @@ export async function closeReport(form: FormData) {
 
 /** מנהל בודק דיווח על הפרת מחיר: מוצדק (נספר) או ביטול (לא נספר). השלב של הספק מתעדכן מיד */
 export async function reviewViolation(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const id = str(form, "reportId");
   const status = str(form, "status");
   if (status !== "CONFIRMED" && status !== "DISMISSED" && status !== "OPEN") return;
@@ -348,7 +348,7 @@ export async function reviewViolation(form: FormData) {
 
 /** בדיקת מסמך אימות של ספק: אישור (אפשר לתקן את התוקף) או דחייה עם סיבה שהספק רואה */
 export async function reviewDocument(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const id = str(form, "documentId");
   const decision = str(form, "decision");
   if (decision !== "APPROVED" && decision !== "REJECTED") return;
@@ -392,7 +392,7 @@ export async function reviewDocument(form: FormData) {
 
 /** עסק שסומן כחשוד (ייתכן ספק שנרשם כעסק): הסרת החשד, חסימה או ביטול חסימה */
 export async function decideSuspectCustomer(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const customerId = str(form, "customerId");
   const decision = str(form, "decision");
   const customer = await db.customer.findUnique({

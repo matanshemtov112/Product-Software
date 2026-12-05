@@ -1,5 +1,5 @@
 import type { Role } from "@prisma/client";
-import { requireRole } from "@/lib/auth/current";
+import { requireAdmin } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
 import { ConfirmButton } from "@/components/confirm-button";
 import { decideSuspectCustomer } from "../actions";
@@ -11,7 +11,7 @@ export default async function AdminUsers({
 }: {
   searchParams: Promise<{ q?: string; suspect?: string }>;
 }) {
-  await requireRole("ADMIN");
+  await requireAdmin();
   const params = await searchParams;
   const q = (params.q ?? "").trim();
   const onlySuspect = params.suspect === "1";

@@ -1,5 +1,6 @@
 "use server";
 
+import { limitMessage, overLimit } from "@/lib/rate-limit-guard";
 import { releaseAtProvider } from "@/lib/payments/holds";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -87,6 +88,9 @@ export async function saveOffer(_: FormState, form: FormData): Promise<FormState
   const uploaded = await checkImage(form.get("image"));
   if (uploaded && !uploaded.ok) return { error: uploaded.error };
   // בלי קובץ שהועלה: תמונה שהספק בחר ממאגר פתוח (לא ליצרנים)
+  if ((uploaded || form.get("imageSuggestion")) && (await overLimit("imageUploads", supplier.id))) {
+    return { error: limitMessage("imageUploads") };
+  }
   const image = uploaded ?? (supplier.isManufacturer ? null : await suggestedImage(form.get("imageSuggestion")));
   if (image && !image.ok) return { error: image.error };
 
@@ -555,6 +559,7 @@ export async function uploadOfferImage(form: FormData): Promise<FormState> {
   const offerId = String(form.get("offerId") ?? "");
   const offer = await db.supplierOffer.findFirst({ where: { id: offerId, supplierId: supplier.id } });
   if (!offer) return { error: "המוצר לא נמצא" };
+  if (await overLimit("imageUploads", supplier.id)) return { error: limitMessage("imageUploads") };
   const image = await checkImage(form.get("image"));
   if (!image) return { error: "לא נבחרה תמונה" };
   if (!image.ok) return { error: image.error };
@@ -632,6 +637,7 @@ export async function updateProfile(_: FormState, form: FormData): Promise<FormS
   const d = parsed.data;
   const logo = await checkImage(form.get("logo"));
   if (logo && !logo.ok) return { error: logo.error };
+  if (logo?.ok && (await overLimit("imageUploads", supplier.id))) return { error: limitMessage("imageUploads") };
   if (logo?.ok) {
     const image = { data: new Uint8Array(logo.data), contentType: logo.contentType };
     await db.supplierLogo.upsert({

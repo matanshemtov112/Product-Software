@@ -2,14 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
-import { requireRole } from "@/lib/auth/current";
+import { adminAction } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
 import { captureAtProvider, holdState, releaseAtProvider } from "@/lib/payments/holds";
 import { parseShekels } from "@/lib/supplier/pricing-rules";
 
 /** צוות הפלטפורמה משחרר מסגרת (למשל אחרי בירור עם הספק) */
 export async function releaseHold(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const hold = await db.cardHold.findUnique({ where: { id: String(form.get("id") ?? "") } });
   if (!hold || holdState(hold) !== "active" || !(await releaseAtProvider(hold))) return;
   const { count } = await db.cardHold.updateMany({
@@ -23,7 +23,7 @@ export async function releaseHold(form: FormData) {
 
 /** גביית דמי אי-הזמנה מתוך המסגרת, כשהלקוח קיבל הצעה ולא הזמין */
 export async function captureHoldFee(form: FormData) {
-  await requireRole("ADMIN");
+  await adminAction();
   const hold = await db.cardHold.findUnique({ where: { id: String(form.get("id") ?? "") } });
   const amount = parseShekels(form.get("amount"));
   if (!hold || holdState(hold) !== "active" || !amount || amount > hold.amountAgorot) return;

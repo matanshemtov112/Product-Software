@@ -1,5 +1,6 @@
 "use server";
 
+import { limitMessage, overLimit } from "@/lib/rate-limit-guard";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/current";
 import { requirePermission } from "@/lib/auth/permission-check";
@@ -32,6 +33,8 @@ export async function authorizeDemoHold(_: DemoCheckoutState, form: FormData): P
     redirect(`/customer/inquiries/${hold.inquiryId}`);
   }
 
+  // כל ניסיון כרטיס נספר (גם שגוי), כדי שאי אפשר יהיה לבדוק כאן הרבה כרטיסים גנובים
+  if (await overLimit("cardAttempts", customer.id, { userId: session.userId })) return { error: limitMessage("cardAttempts") };
   const number = String(form.get("cardNumber") ?? "").replace(/\D/g, "");
   const expiry = String(form.get("expiry") ?? "").trim();
   const cvv = String(form.get("cvv") ?? "").trim();

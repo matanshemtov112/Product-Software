@@ -1,6 +1,6 @@
 import type { ReviewStatus } from "@prisma/client";
 import Link from "next/link";
-import { requireRole } from "@/lib/auth/current";
+import { requireAdmin } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
 import { setReviewStatus } from "../actions";
 
@@ -8,7 +8,7 @@ const LABEL: Record<ReviewStatus, string> = { PENDING: "ממתינות", PUBLISH
 const FILTERS: ReviewStatus[] = ["PENDING", "PUBLISHED", "REJECTED"];
 
 export default async function AdminReviews({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  await requireRole("ADMIN");
+  await requireAdmin();
   const { status } = await searchParams;
   const filter = FILTERS.includes(status as ReviewStatus) ? (status as ReviewStatus) : "PENDING";
   const reviews = await db.review.findMany({

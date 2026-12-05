@@ -16,8 +16,9 @@ import { sendPhoneCode } from "@/lib/phone/verify";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { getSession, revocationKey } from "./current";
 import { dummyHash, hashPassword, verifyPassword } from "./password";
-import { beginMfa, startSession } from "./start-session";
+import { beginMfa, clearMfaCookie, clearSessionCookie, startSession } from "./start-session";
 import { HOME_BY_ROLE, revokeUntil, SESSION_COOKIE, verifySession } from "./session";
+import { MFA_COOKIE } from "./two-factor";
 
 export interface FormState {
   error?: string;
@@ -86,7 +87,8 @@ export async function logout() {
     });
     await audit({ action: "logout", userId: session.userId, actor: session.name });
   }
-  store.delete(SESSION_COOKIE);
+  clearSessionCookie(store);
+  if (store.get(MFA_COOKIE)) clearMfaCookie(store);
   redirect("/");
 }
 

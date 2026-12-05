@@ -1,5 +1,6 @@
 "use server";
 
+import { limitMessage, overLimit } from "@/lib/rate-limit-guard";
 import { after } from "next/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -12,8 +13,8 @@ import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { getSession } from "./current";
 import { hashPassword, verifyPassword } from "./password";
 import { passwordFingerprint, readResetToken, RESET_MINUTES, resetToken } from "./reset-token";
-import { HOME_BY_ROLE, SESSION_COOKIE } from "./session";
-import { beginMfa, startSession } from "./start-session";
+import { HOME_BY_ROLE } from "./session";
+import { beginMfa, clearSessionCookie, startSession } from "./start-session";
 import { notifyUserSecurity } from "./security-mail";
 
 export interface PasswordFormState {
@@ -57,7 +58,7 @@ export async function logoutEverywhere() {
     await db.user.update({ where: { id: session.userId }, data: { sessionVersion: { increment: 1 } } });
     await audit({ action: "logout.everywhere", userId: session.userId, actor: session.name });
   }
-  (await cookies()).delete(SESSION_COOKIE);
+  clearSessionCookie(await cookies());
   redirect("/login?out=all");
 }
 
@@ -104,6 +105,7 @@ export async function requestPasswordReset(_: PasswordFormState, form: FormData)
 
 /** בחירת סיסמה חדשה מהקישור שבאימייל. כל המכשירים מתנתקים, והמשתמש נכנס עם הסיסמה החדשה */
 export async function resetPassword(_: PasswordFormState, form: FormData): Promise<PasswordFormState> {
+  if (await overLimit("passwordResetSubmit", (await clientIp()) ?? "unknown")) return { error: limitMessage("passwordResetSubmit") };
   const token = await readResetToken(String(form.get("t") ?? ""));
   const user = token ? await db.user.findUnique({ where: { id: token.userId } }) : null;
   if (!token || !user || passwordFingerprint(user.passwordHash) !== token.fingerprint) {

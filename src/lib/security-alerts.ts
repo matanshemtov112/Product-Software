@@ -84,6 +84,24 @@ export async function suspicious(e: SecurityEvent): Promise<Alert | null> {
         title: "אימות דו-שלבי כובה",
         body: `${e.actor ?? "משתמש"} כיבה את האימות הדו-שלבי בחשבון שלו (כתובת ${e.ip ?? "לא ידועה"}).`,
       };
+    case "rate.limited": {
+      const kind = (e.details as { kind?: string } | null)?.kind;
+      if (kind === "adminActions") {
+        return {
+          key: `admin-limit:${e.userId}`,
+          title: "מנהל מערכת ביצע הרבה פעולות ניהול בזמן קצר",
+          body: `החשבון ${e.actor ?? ""} הגיע למגבלת פעולות הניהול ונחסם זמנית (כתובת ${e.ip ?? "לא ידועה"}). אם זה לא אתם, החליפו סיסמה וצאו מכל המכשירים.`,
+        };
+      }
+      if (kind === "cardAttempts") {
+        return {
+          key: `card-limit:${e.userId}`,
+          title: "הרבה ניסיונות תשלום בכרטיס אשראי",
+          body: `${e.actor ?? "משתמש"} ניסה הרבה כרטיסים בשעה האחרונה ונחסם זמנית (כתובת ${e.ip ?? "לא ידועה"}). ייתכן ניסיון לבדוק כרטיסים גנובים.`,
+        };
+      }
+      return null;
+    }
     case "access.denied": {
       if (!e.userId) return null;
       const denied = await count({ action: "access.denied", userId: e.userId }, 10);

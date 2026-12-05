@@ -1,5 +1,6 @@
 "use server";
 
+import { limitMessage, overLimit } from "@/lib/rate-limit-guard";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -39,6 +40,7 @@ export async function addMember(_: TeamFormState, form: FormData): Promise<TeamF
   const d = parsed.data;
   if (!roleFits(me.role, d.teamRole)) return { error: "נא לבחור תפקיד" };
   const teamRole = d.teamRole;
+  if (await overLimit("teamAdds", JSON.stringify(me.org), { userId: me.user.id })) return { error: limitMessage("teamAdds") };
   if (await db.user.findUnique({ where: { email: d.email } })) return { error: "כבר קיים חשבון עם האימייל הזה" };
   try {
     await db.user.create({

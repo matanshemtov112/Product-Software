@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { phoneVerificationEnabled } from "@/lib/phone/sms";
+import { clearCookie } from "./cookie-policy";
 import { type Role, SESSION_COOKIE, type Session, verifySession } from "./session";
 
 /** המשתמש כפי שהוא במסד עכשיו (פעם אחת לכל בקשה) */
@@ -61,7 +62,7 @@ export async function requireRole(role: Role): Promise<Session> {
   if ((await currentRole(session.userId)) !== role) {
     const store = await cookies();
     try {
-      store.delete(SESSION_COOKIE);
+      clearCookie(store, SESSION_COOKIE);
     } catch {
       // בדף (ולא בפעולה) אי אפשר למחוק עוגייה; ההפניה מספיקה
     }

@@ -1,5 +1,6 @@
 "use server";
 
+import { limitMessage, overLimit } from "@/lib/rate-limit-guard";
 import type { DocumentKind } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
@@ -29,6 +30,7 @@ export async function uploadDocument(_: DocFormState, form: FormData): Promise<D
   if (!Object.hasOwn(DOC_LABEL, kind)) return { error: "סוג מסמך לא מוכר" };
   const file = form.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "נא לבחור קובץ" };
+  if (await overLimit("documentUploads", supplier.id)) return { error: limitMessage("documentUploads") };
   if (file.size > MAX_DOC_BYTES) return { error: "הקובץ גדול מדי (עד 5MB)" };
   const data = Buffer.from(await file.arrayBuffer());
   const contentType = detectDocType(data);

@@ -1,11 +1,11 @@
 import { lastValidDay, shortDate } from "@/lib/price-status";
-import { requireRole } from "@/lib/auth/current";
+import { requireAdmin } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
 import { shekels, UNIT_LABEL } from "@/lib/format";
 import { decideBrand, decidePrice } from "../actions";
 
 export default async function AdminPrices() {
-  await requireRole("ADMIN");
+  await requireAdmin();
   const pending = await db.offerPrice.findMany({
     where: { status: "PENDING_APPROVAL" },
     include: { tier: true, offer: { include: { product: true, supplier: { select: { companyName: true } } } } },

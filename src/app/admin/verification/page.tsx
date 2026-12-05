@@ -1,6 +1,6 @@
 import type { DocumentStatus } from "@prisma/client";
 import Link from "next/link";
-import { requireRole } from "@/lib/auth/current";
+import { requireAdmin } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
 import { DOC_LABEL, DOC_STATUS_LABEL, isVerified, requiredDocs } from "@/lib/verification";
 import { reviewDocument } from "../actions";
@@ -9,7 +9,7 @@ const FILTERS: DocumentStatus[] = ["PENDING", "APPROVED", "REJECTED"];
 const dateInput = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : "");
 
 export default async function AdminVerification({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  await requireRole("ADMIN");
+  await requireAdmin();
   const { status } = await searchParams;
   const filter = FILTERS.includes(status as DocumentStatus) ? (status as DocumentStatus) : "PENDING";
   const docs = await db.supplierDocument.findMany({

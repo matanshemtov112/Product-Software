@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
+import { secureCookieName } from "./cookie-policy";
 
 /**
  * כניסה עם Google או עם קוד SMS דרך Supabase Auth.
@@ -37,7 +38,7 @@ export function pkcePair(): { verifier: string; challenge: string } {
 
 export const pkceChallenge = (verifier: string) => base64url(createHash("sha256").update(verifier).digest());
 
-export const PKCE_COOKIE = "sb_pkce";
+export const PKCE_COOKIE = secureCookieName("sb_pkce");
 export const PKCE_MINUTES = 10;
 
 export function googleAuthorizeUrl(config: SupabaseAuthConfig, redirectTo: string, challenge: string): string {
