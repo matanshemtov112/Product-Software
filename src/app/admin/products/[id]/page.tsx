@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, Field, Input, Select } from "@/components/form";
-import { requireRole } from "@/lib/auth/current";
+import { requireAdmin } from "@/lib/auth/admin";
 import { categoryTree } from "@/lib/categories";
 import { db } from "@/lib/db";
 import { UNIT_LABEL } from "@/lib/format";
@@ -25,7 +25,7 @@ export default async function AdminProduct({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ error?: string; saved?: string; merged?: string }>;
 }) {
-  await requireRole("ADMIN");
+  await requireAdmin();
   const { id } = await params;
   const { error, saved, merged } = await searchParams;
   const [product, tree, others] = await Promise.all([

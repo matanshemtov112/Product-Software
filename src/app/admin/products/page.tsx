@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireRole } from "@/lib/auth/current";
+import { requireAdmin } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
 import { UNIT_LABEL } from "@/lib/format";
 import { searchItems } from "@/lib/search";
@@ -9,7 +9,7 @@ export default async function AdminProducts({
 }: {
   searchParams: Promise<{ q?: string; pending?: string }>;
 }) {
-  await requireRole("ADMIN");
+  await requireAdmin();
   const { q = "", pending } = await searchParams;
   const all = await db.product.findMany({
     where: pending ? { pendingReview: true } : {},

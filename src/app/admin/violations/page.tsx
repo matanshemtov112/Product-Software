@@ -1,6 +1,6 @@
 import type { ViolationStatus } from "@prisma/client";
 import Link from "next/link";
-import { requireRole } from "@/lib/auth/current";
+import { requireAdmin } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
 import { shekels } from "@/lib/format";
 import {
@@ -36,7 +36,7 @@ export default async function AdminViolations({
 }: {
   searchParams: Promise<{ status?: string; supplier?: string }>;
 }) {
-  await requireRole("ADMIN");
+  await requireAdmin();
   const { status, supplier } = await searchParams;
   const filter = FILTERS.find((f) => f.status === status)?.status ?? "OPEN";
   const since = windowStart();

@@ -25,6 +25,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   "login.success": "כניסה",
   "login.failed": "ניסיון כניסה שנכשל",
   "login.blocked": "כניסה נחסמה (יותר מדי ניסיונות)",
+  "rate.limited": "נחסם זמנית (יותר מדי פעולות)",
   "security.alert": "התראת אבטחה",
   "login.mfa_failed": "קוד אימות דו-שלבי שגוי",
   "2fa.enabled": "הפעלת אימות דו-שלבי",
@@ -136,6 +137,7 @@ const SECURITY_ACTIONS = new Set([
   "register.blocked_supplier",
   "phone.conflict",
   "bot.blocked",
+  "rate.limited",
 ]);
 
 export async function audit(entry: AuditEntry) {

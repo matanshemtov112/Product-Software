@@ -1,6 +1,6 @@
 import type { ReportStatus } from "@prisma/client";
 import Link from "next/link";
-import { requireRole } from "@/lib/auth/current";
+import { requireAdmin } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
 import { REPORT_REASON_LABEL, REPORT_STATUS_LABEL } from "@/lib/reports";
 import { closeReport } from "../actions";
@@ -8,7 +8,7 @@ import { closeReport } from "../actions";
 const FILTERS: ReportStatus[] = ["OPEN", "RESOLVED", "DISMISSED"];
 
 export default async function AdminReports({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  await requireRole("ADMIN");
+  await requireAdmin();
   const { status } = await searchParams;
   const filter = FILTERS.includes(status as ReportStatus) ? (status as ReportStatus) : "OPEN";
   const reports = await db.abuseReport.findMany({

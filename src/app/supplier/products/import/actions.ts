@@ -6,6 +6,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/current";
 import { deniedMessage } from "@/lib/auth/permission-check";
 import { db } from "@/lib/db";
+import { nominalPackSize } from "@/lib/pack";
 import { UNIT_LABEL } from "@/lib/format";
 import { notifyPriceChange } from "@/lib/notifications";
 import { LIMITS, rateLimit } from "@/lib/rate-limit";
@@ -85,6 +86,7 @@ const applySchema = z.array(
           tierId: z.string().min(1).max(40),
           fromAgorot: z.number().int().nullable(),
           toAgorot: z.number().int().positive().max(100_000_000),
+          toPackAgorot: z.number().int().positive().max(100_000_000).nullable().optional(),
         }),
       )
       .max(20),
@@ -112,7 +114,14 @@ export async function applyImport(_: ImportState, form: FormData): Promise<Impor
   const tierById = new Map(tiers.map((t) => [t.id, t]));
   const owned = await db.supplierOffer.findMany({
     where: { id: { in: input.map((r) => r.offerId) }, supplierId: supplier.id, archivedAt: null },
-    select: { id: true, productId: true, product: { select: { name: true, unit: true } } },
+    select: {
+      id: true,
+      productId: true,
+      pricePerPack: true,
+      packSize: true,
+      packSizeMax: true,
+      product: { select: { name: true, unit: true } },
+    },
   });
   const offerById = new Map(owned.map((o) => [o.id, o]));
 
@@ -128,6 +137,12 @@ export async function applyImport(_: ImportState, form: FormData): Promise<Impor
       skipped++;
       continue;
     }
+    // מחיר לאריזה: המחיר ליחידה מחושב כאן בשרת מהמחיר לאריזה, ולא נלקח מהדפדפן
+    const packSize = nominalPackSize(offer);
+    const changes = row.changes.map((c) => {
+      const pack = offer.pricePerPack && c.toPackAgorot != null && packSize > 0 ? c.toPackAgorot : null;
+      return { ...c, toAgorot: pack === null ? c.toAgorot : Math.max(1, Math.round(pack / packSize)), toPackAgorot: pack };
+    });
     const result = await db.$transaction(
       async (tx) => {
         await lockOffer(tx, offer.id);
@@ -142,13 +157,13 @@ export async function applyImport(_: ImportState, form: FormData): Promise<Impor
           orderBy: [{ validFrom: "desc" }, { createdAt: "desc" }],
         });
         // המחיר השתנה מאז התצוגה המקדימה (איש צוות אחר, לשונית אחרת): לא דורסים
-        for (const c of row.changes) {
+        for (const c of changes) {
           const regular = live.find((p) => p.tierId === c.tierId && p.kind === "REGULAR");
           if ((regular?.unitPriceAgorot ?? null) !== c.fromAgorot) return { stale: true as const };
         }
         let changed = 0;
         let pending = 0;
-        for (const c of row.changes) {
+        for (const c of changes) {
           const tier = tierById.get(c.tierId)!;
           const regular = live.find((p) => p.tierId === c.tierId && p.kind === "REGULAR") ?? null;
           const promo = live.find((p) => p.tierId === c.tierId && p.kind === "PROMOTION") ?? null;
@@ -164,6 +179,8 @@ export async function applyImport(_: ImportState, form: FormData): Promise<Impor
               offerId: offer.id,
               tierId: tier.id,
               unitPriceAgorot: c.toAgorot,
+              packPriceAgorot: c.toPackAgorot,
+              pricedPackSize: c.toPackAgorot === null ? null : packSize,
               status,
               kind: "REGULAR",
               validFrom: at,

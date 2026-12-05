@@ -24,7 +24,7 @@ export async function createReport(_: ReportFormState, form: FormData): Promise<
   const denied = await deniedMessage("report", session.userId);
   if (denied) return { error: denied };
   const reason = String(form.get("reason") ?? "") as ReportReason;
-  if (!(reason in REPORT_REASON_LABEL)) return { error: "נא לבחור סיבה" };
+  if (!Object.hasOwn(REPORT_REASON_LABEL, reason)) return { error: "נא לבחור סיבה" };
   const text =
     String(form.get("text") ?? "")
       .trim()

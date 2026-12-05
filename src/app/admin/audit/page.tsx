@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { requireRole } from "@/lib/auth/current";
+import { requireAdmin } from "@/lib/auth/admin";
 import { AUDIT_LABEL } from "@/lib/audit";
 import { db } from "@/lib/db";
 
@@ -26,6 +26,7 @@ const GROUPS: { key: string; label: string; actions: string[] }[] = [
       "register.suspect",
       "register.blocked_supplier",
       "phone.conflict",
+      "rate.limited",
     ],
   },
   { key: "errors", label: "תקלות", actions: ["app.error", "app.alert"] },
@@ -62,7 +63,7 @@ function detailsText(details: unknown) {
 }
 
 export default async function AdminAudit({ searchParams }: { searchParams: Promise<{ group?: string; q?: string }> }) {
-  await requireRole("ADMIN");
+  await requireAdmin();
   const { group: groupKey, q = "" } = await searchParams;
   const group = GROUPS.find((g) => g.key === groupKey) ?? GROUPS[0];
   const term = q.trim();

@@ -21,6 +21,8 @@ export interface BasketLine {
 
 export interface TierPrice {
   unitPriceAgorot: number;
+  /** מוצר שמתומחר לאריזה: המחיר המדויק לאריזה שהספק הזין (unitPriceAgorot מעוגל לאגורה) */
+  packAgorot?: number;
   kind: PriceKind;
   /** מתי הספק עדכן או אישר את המחיר (ISO), להצגת סטטוס המחיר */
   updatedAt?: string;
@@ -106,6 +108,8 @@ export interface PricedLine {
   quantity: number;
   billedQuantity: number;
   unitPriceAgorot: number;
+  /** המחיר המדויק לאריזה שהספק הזין, כשהוא חל על השורה (בלי מבצע כמות) */
+  packAgorot?: number;
   lineTotalAgorot: number;
   priceKind: PriceKind;
   priceUpdatedAt?: string;

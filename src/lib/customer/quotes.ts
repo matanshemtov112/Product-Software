@@ -213,8 +213,12 @@ export function brandChoices(
   return choices;
 }
 
-function packPriceFor(unitPriceAgorot: number, pack: SupplierInput["offers"][number]["packInfo"]) {
-  return pack && pricedPerPack(pack) ? packPriceLabel(unitPriceAgorot, pack) : undefined;
+function packPriceFor(
+  unitPriceAgorot: number,
+  pack: SupplierInput["offers"][number]["packInfo"],
+  exactPack?: number,
+) {
+  return pack && pricedPerPack(pack) ? packPriceLabel(unitPriceAgorot, pack, exactPack) : undefined;
 }
 
 function snapshot(
@@ -244,7 +248,7 @@ function snapshot(
       changeNote: l.changeNote,
       otherPacks: otherPacksText(l, units.get(l.productId) ?? "UNIT"),
       minOrder: offerOf(l)?.minOrderLabel,
-      packPrice: packPriceFor(l.unitPriceAgorot, offerOf(l)?.packInfo),
+      packPrice: packPriceFor(l.unitPriceAgorot, offerOf(l)?.packInfo, l.packAgorot),
       priceKind: l.priceKind,
       priceUpdatedAt: l.priceUpdatedAt,
       priceValidTo: l.priceValidTo,

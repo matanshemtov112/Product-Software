@@ -1,9 +1,11 @@
+import { requireRole } from "@/lib/auth/current";
 import { requirePermission } from "@/lib/auth/permission-check";
 import { photoSearchEnabled } from "@/lib/photo-search/identify";
 import { PhotoSearch } from "./photo-search";
 
 export default async function PhotoSearchPage() {
-  await requirePermission("buy");
+  const session = await requireRole("CUSTOMER");
+  await requirePermission("buy", session.userId);
   const enabled =
     photoSearchEnabled() || (process.env.NODE_ENV !== "production" && Boolean(process.env.PHOTO_SEARCH_FAKE_RESULT));
   return (

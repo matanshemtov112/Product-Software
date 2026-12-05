@@ -1,7 +1,7 @@
 import { Card } from "@/components/form";
-import { requireRole } from "@/lib/auth/current";
+import { requireAdmin } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
-import { emailConfigured } from "@/lib/email";
+import { emailConfigured, redactAccountLinks } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,7 @@ const when = (d: Date) =>
 
 /** כל האימיילים שהמערכת שלחה או ניסתה לשלוח */
 export default async function AdminEmails() {
-  await requireRole("ADMIN");
+  await requireAdmin();
   const [messages, counts] = await Promise.all([
     db.emailMessage.findMany({ orderBy: { createdAt: "desc" }, take: 100 }),
     db.emailMessage.groupBy({ by: ["status"], _count: true }),
@@ -57,7 +57,8 @@ export default async function AdminEmails() {
                     </span>
                   </summary>
                   <pre className="mt-2 whitespace-pre-wrap rounded-md bg-background p-3 font-sans text-sm">
-                    {m.text}
+                    {/* בלי שירות אימייל (במחשב) הקישור נשאר גלוי, כדי שאפשר לבדוק איפוס סיסמה; באתר האמיתי הוא מוסתר */}
+                    {emailConfigured() ? redactAccountLinks(m.text) : m.text}
                   </pre>
                   {m.error && <p className="mt-1 text-danger">{m.error}</p>}
                 </details>

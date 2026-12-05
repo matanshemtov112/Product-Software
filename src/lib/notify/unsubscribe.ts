@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { NotificationCategory } from "@prisma/client";
+import { serverSecret } from "@/lib/auth/server-secret";
 import { appUrl } from "@/lib/email";
 import { CATEGORIES, CATEGORY_LABEL } from "./categories";
 
@@ -7,9 +8,7 @@ import { CATEGORIES, CATEGORY_LABEL } from "./categories";
  * קישור הסרה מרשימת התפוצה, שעובד בלי להתחבר (חוק התקשורת, סעיף 30א).
  * הקישור חתום, כך שאי אפשר להסיר מישהו אחר על ידי ניחוש.
  */
-function secret() {
-  return process.env.SESSION_SECRET || "dev-secret";
-}
+const secret = () => serverSecret();
 
 function sign(payload: string) {
   return createHmac("sha256", secret()).update(`unsubscribe:${payload}`).digest("base64url").slice(0, 32);

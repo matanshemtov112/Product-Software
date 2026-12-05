@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { phoneVerificationEnabled } from "@/lib/phone/sms";
+import { clearCookie } from "./cookie-policy";
 import { type Role, SESSION_COOKIE, type Session, verifySession } from "./session";
 
 /** המשתמש כפי שהוא במסד עכשיו (פעם אחת לכל בקשה) */
@@ -34,7 +35,19 @@ export async function getSession(): Promise<Session | null> {
   if (!session || !token) return null;
   const [user, revoked] = await Promise.all([currentUser(session.userId), isRevoked(revocationKey(session, token))]);
   if (!user || revoked || user.sessionVersion !== session.v) return null;
+  // עוגייה שהתפקיד בה כבר לא תואם את המסד (למשל עוגייה ישנה ממכשיר אחר אחרי מעבר בין צד הספק לצד הקנייה)
+  // לא נחשבת התחברות, גם בנתיבי API ובפעולות שלא עוברות דרך requireRole. נכנסים שוב וזהו
+  if (user.role !== session.role) return null;
   return session;
+}
+
+/**
+ * מנהל מערכת שהפעיל אימות דו-שלבי. לשימוש בנתיבי API, שלא עוברים דרך requireRole:
+ * מנהל בלי אימות דו-שלבי לא מקבל את ההרשאות של מנהל גם שם.
+ */
+export async function isVerifiedAdmin(session: Session | null): Promise<boolean> {
+  if (!session || session.role !== "ADMIN") return false;
+  return !!(await currentUser(session.userId))?.totpEnabledAt;
 }
 
 const currentRole = async (userId: string) => (await currentUser(userId))?.role ?? null;
@@ -49,7 +62,7 @@ export async function requireRole(role: Role): Promise<Session> {
   if ((await currentRole(session.userId)) !== role) {
     const store = await cookies();
     try {
-      store.delete(SESSION_COOKIE);
+      clearCookie(store, SESSION_COOKIE);
     } catch {
       // בדף (ולא בפעולה) אי אפשר למחוק עוגייה; ההפניה מספיקה
     }

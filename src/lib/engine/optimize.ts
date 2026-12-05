@@ -119,6 +119,12 @@ function packLine(p: Prepared, line: BasketLine, offer: Offer, tierIndex: number
   const unitPriceAgorot = deal?.unitPriceAgorot ?? price.unitPriceAgorot;
   // רק מחיר רגיל אמיתי שהספק מגדיר, אף פעם לא מחיר "מקורי" מומצא
   const regular = price.regularAgorot ?? (deal?.applied ? price.unitPriceAgorot : undefined);
+  // מחיר לאריזה כפי שהספק הזין: הסכום הוא מספר האריזות כפול המחיר לאריזה, בלי סטייה של עיגול המחיר ליחידה
+  const exactPack = !deal?.applied && price.packAgorot != null && offer.packSize > 0 ? price.packAgorot : undefined;
+  const lineTotalAgorot =
+    exactPack !== undefined
+      ? Math.round((billed / offer.packSize) * exactPack)
+      : Math.round(billed * unitPriceAgorot);
   return {
     productId: line.productId,
     productName: line.productName,
@@ -130,7 +136,8 @@ function packLine(p: Prepared, line: BasketLine, offer: Offer, tierIndex: number
     quantity: line.quantity,
     billedQuantity: billed,
     unitPriceAgorot,
-    lineTotalAgorot: Math.round(billed * unitPriceAgorot),
+    ...(exactPack !== undefined ? { packAgorot: exactPack } : {}),
+    lineTotalAgorot,
     ...(deal && offer.quantityDeal
       ? {
           deal: {

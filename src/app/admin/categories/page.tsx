@@ -1,6 +1,6 @@
 import { ConfirmButton } from "@/components/confirm-button";
 import { Card } from "@/components/form";
-import { requireRole } from "@/lib/auth/current";
+import { requireAdmin } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
 import { createCategory, deleteCategory, renameCategory } from "../actions";
 
@@ -47,7 +47,7 @@ export default async function AdminCategories({
 }: {
   searchParams: Promise<{ error?: string; saved?: string }>;
 }) {
-  await requireRole("ADMIN");
+  await requireAdmin();
   const { error, saved } = await searchParams;
   const all = await db.category.findMany({
     include: { _count: { select: { products: true } } },

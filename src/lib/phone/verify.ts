@@ -1,3 +1,4 @@
+import { serverSecret } from "@/lib/auth/server-secret";
 import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
 import { audit, clientIp } from "@/lib/audit";
@@ -15,9 +16,7 @@ export const MAX_ATTEMPTS = 5;
 export const RESEND_SECONDS = 60;
 
 const hashCode = (userId: string, code: string) =>
-  createHmac("sha256", process.env.SESSION_SECRET ?? "dev")
-    .update(`${userId}:${code}`)
-    .digest("hex");
+  createHmac("sha256", serverSecret()).update(`${userId}:${code}`).digest("hex");
 
 type Side = "supplier" | "customer" | null;
 const sideOf = (u: { supplierId: string | null; customerId: string | null }): Side =>

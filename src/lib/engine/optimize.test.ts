@@ -296,3 +296,14 @@ describe("several packs of the same product at one supplier", () => {
     expect(big).toMatchObject({ offerId: "big", billedQuantity: 100, unitPriceAgorot: 890 });
   });
 });
+
+describe("exact pack price", () => {
+  it("bills whole packs at the price the supplier entered", () => {
+    const s = supplier("a", { flour: 1.24 }, { pack: { flour: 10 } });
+    s.offers[0].prices["a-t0"].packAgorot = 1235;
+    const result = optimizeBasket([line("flour", 20)], [s], opts);
+    const l = result.lowestCost!.suppliers[0].lines[0];
+    expect(l.lineTotalAgorot).toBe(2470);
+    expect(l.packAgorot).toBe(1235);
+  });
+});

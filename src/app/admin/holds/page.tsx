@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ConfirmForm } from "@/components/confirm-form";
-import { requireRole } from "@/lib/auth/current";
+import { requireAdmin } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
 import { shekels } from "@/lib/format";
 import { HOLD_DAYS, HOLD_STATE_LABEL, holdState, paymentsProvider } from "@/lib/payments/holds";
@@ -8,7 +8,7 @@ import { releaseHold } from "./actions";
 import { CaptureFeeForm } from "./capture-form";
 
 export default async function AdminHolds() {
-  await requireRole("ADMIN");
+  await requireAdmin();
   const holds = await db.cardHold.findMany({
     where: { status: { not: "PENDING" } },
     orderBy: { createdAt: "desc" },

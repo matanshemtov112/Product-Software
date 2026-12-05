@@ -10,7 +10,7 @@ import { getSession } from "./current";
 import { verifyPassword } from "./password";
 import { notifyUserSecurity } from "./security-mail";
 import { HOME_BY_ROLE } from "./session";
-import { startSession } from "./start-session";
+import { clearMfaCookie, startSession } from "./start-session";
 import {
   decryptSecret,
   encryptSecret,
@@ -41,23 +41,34 @@ export async function verifyMfa(_: MfaFormState, form: FormData): Promise<MfaFor
   }
   if (!(await rateLimit.hit(`mfa:${user.id}`, LIMITS.loginFailures))) {
     await audit({ action: "login.blocked", userId: user.id, actor: user.email, details: { step: "קוד אימות" } });
-    store.delete(MFA_COOKIE);
+    clearMfaCookie(store);
     return { error: "יותר מדי קודים שגויים. נסו שוב בעוד רבע שעה." };
   }
   const code = String(form.get("code") ?? "").trim();
   const secret = decryptSecret(user.totpSecret);
   let method = "אפליקציה";
-  if (!secret || !verifyTotp(secret, code)) {
+  if (secret && verifyTotp(secret, code)) {
+    // קוד שכבר שימש לכניסה לא עובד שוב, גם אם עוד לא פג (מי שראה אותו מעבר לכתף לא ייכנס איתו)
+    if (!(await rateLimit.hit(`totp-used:${user.id}:${code.replace(/\s/g, "")}`, LIMITS.totpReuse))) {
+      await audit({ action: "login.mfa_failed", userId: user.id, actor: user.email, details: { reason: "קוד חוזר" } });
+      return { error: "הקוד הזה כבר שימש. חכו לקוד הבא באפליקציה ונסו שוב." };
+    }
+  } else {
     const left = consumeRecoveryCode(user.recoveryCodes, code);
     if (!left) {
       await audit({ action: "login.mfa_failed", userId: user.id, actor: user.email });
       return { error: "הקוד שגוי. בדקו שהשעה בטלפון מכוונת ונסו שוב." };
     }
-    await db.user.update({ where: { id: user.id }, data: { recoveryCodes: left } });
+    // עדכון מותנה: אם אותו קוד גיבוי נשלח פעמיים באותו רגע, רק שליחה אחת נכנסת
+    const burned = await db.user.updateMany({
+      where: { id: user.id, recoveryCodes: { equals: user.recoveryCodes } },
+      data: { recoveryCodes: left },
+    });
+    if (burned.count === 0) return { error: "הקוד שגוי. בדקו שהשעה בטלפון מכוונת ונסו שוב." };
     method = `קוד גיבוי (נשארו ${left.length})`;
     await notifyUserSecurity(user, "נכנסתם עם קוד גיבוי", `נכנסתם לחשבון עם קוד גיבוי. נשארו ${left.length} קודים.`);
   }
-  store.delete(MFA_COOKIE);
+  clearMfaCookie(store);
   await rateLimit.reset(`mfa:${user.id}`);
   await startSession(user);
   await audit({ action: "login.success", userId: user.id, actor: user.name, details: { "אימות דו-שלבי": method } });

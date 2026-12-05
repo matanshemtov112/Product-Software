@@ -2,13 +2,14 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEq
 import { jwtVerify, SignJWT } from "jose";
 import * as OTPAuth from "otpauth";
 import QRCode from "qrcode";
+import { hostCookieName } from "./cookie-policy";
 
 /**
  * אימות דו-שלבי (TOTP, תקן RFC 6238) עם אפליקציית אימות כמו Google Authenticator או Microsoft Authenticator.
  * הסוד נשמר במסד מוצפן (AES-256-GCM), כך שגם מי שמשיג עותק של המסד לא יכול לייצר קודים.
  */
 const ISSUER = "השוואת ספקים";
-export const MFA_COOKIE = "mfa_pending";
+export const MFA_COOKIE = hostCookieName("mfa_pending");
 export const MFA_MINUTES = 5;
 export const RECOVERY_CODES = 8;
 

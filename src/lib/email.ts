@@ -26,6 +26,12 @@ export interface OutgoingEmail {
   unsubscribeUrl?: string;
 }
 
+/**
+ * קישורים שנותנים גישה לחשבון (איפוס סיסמה) לא נשארים במסד אחרי שהאימייל נשלח, ולא מוצגים למנהלים באתר האמיתי:
+ * מי שרואה את היומן (או עותק של המסד) לא יכול להשתמש בהם כדי להיכנס לחשבון של מישהו אחר.
+ */
+export const redactAccountLinks = (text: string) => text.replace(/(\/reset-password\?t=)[^\s]+/g, "$1[מוסתר]");
+
 export async function queueEmails(emails: OutgoingEmail[]) {
   if (emails.length === 0) return;
   await db.emailMessage.createMany({ data: emails });
@@ -66,7 +72,10 @@ export async function deliverQueued(limit = 50) {
   for (const m of queued) {
     try {
       await sendOne(m.to, m.subject, m.text, m.unsubscribeUrl);
-      await db.emailMessage.update({ where: { id: m.id }, data: { status: "SENT", sentAt: new Date() } });
+      await db.emailMessage.update({
+        where: { id: m.id },
+        data: { status: "SENT", sentAt: new Date(), text: redactAccountLinks(m.text) },
+      });
     } catch (e) {
       await db.emailMessage.update({
         where: { id: m.id },

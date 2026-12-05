@@ -1,3 +1,4 @@
+import { serverSecret } from "@/lib/auth/server-secret";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 /**
@@ -13,9 +14,7 @@ const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const BOT_MESSAGE = "לא הצלחנו לאשר שהטופס נשלח על ידי אדם. רעננו את הדף ונסו שוב.";
 
 const sign = (value: string) =>
-  createHmac("sha256", process.env.SESSION_SECRET ?? "dev")
-    .update(`form-stamp:${value}`)
-    .digest("base64url");
+  createHmac("sha256", serverSecret()).update(`form-stamp:${value}`).digest("base64url");
 
 export function formStamp(now = Date.now()): string {
   const ts = String(now);

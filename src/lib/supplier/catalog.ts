@@ -1,3 +1,4 @@
+import { exactPackAgorot } from "@/lib/pack";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@prisma/client";
 import { categoryTree, expandCategoryIds } from "@/lib/categories";
@@ -116,7 +117,11 @@ export interface TierPrices {
   pending: number | null;
   pendingKind: "REGULAR" | "PROMOTION" | null;
   /** המחיר הרגיל האחרון שתוקפו פג, כשאין מחיר רגיל בתוקף */
-  expired: { price: number; validTo: Date } | null;
+  expired: { price: number; validTo: Date; pack: number | null } | null;
+  /** המחירים המדויקים לאריזה כפי שהספק הזין (exactPackAgorot), למוצר שמתומחר לאריזה */
+  livePack: number | null;
+  promoPack: number | null;
+  pendingPack: number | null;
 }
 
 /** המחירים של כל מדרגה: רגיל בתוקף, מבצע בתוקף, ממתין לאישור, ומחיר שתוקפו פג */
@@ -133,15 +138,21 @@ export function pricesByTier(offer: OfferWithPrices, now = new Date()) {
       pending: null,
       pendingKind: null,
       expired: null,
+      livePack: null,
+      promoPack: null,
+      pendingPack: null,
     };
+    const pack = exactPackAgorot(p, offer);
     const valid = p.validFrom <= now && (!p.validTo || p.validTo > now);
     if (p.status === "LIVE" && valid && p.kind === "REGULAR" && entry.live === null) {
       entry.live = p.unitPriceAgorot;
+      entry.livePack = pack;
       entry.liveSince = p.validFrom;
       entry.liveValidTo = p.validTo;
     }
     if (p.status === "LIVE" && valid && p.kind === "PROMOTION" && entry.promo === null) {
       entry.promo = p.unitPriceAgorot;
+      entry.promoPack = pack;
       entry.promoSince = p.validFrom;
       entry.promoValidTo = p.validTo;
     }
@@ -155,10 +166,11 @@ export function pricesByTier(offer: OfferWithPrices, now = new Date()) {
       entry.live === null &&
       entry.expired === null
     ) {
-      entry.expired = { price: p.unitPriceAgorot, validTo: p.validTo };
+      entry.expired = { price: p.unitPriceAgorot, validTo: p.validTo, pack };
     }
     if (p.status === "PENDING_APPROVAL" && entry.pending === null && entry.live === null && entry.promo === null) {
       entry.pending = p.unitPriceAgorot;
+      entry.pendingPack = pack;
       entry.pendingKind = p.kind;
     }
     result.set(p.tierId, entry);

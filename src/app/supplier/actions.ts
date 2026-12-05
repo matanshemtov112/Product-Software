@@ -1,5 +1,6 @@
 "use server";
 
+import { limitMessage, overLimit } from "@/lib/rate-limit-guard";
 import { releaseAtProvider } from "@/lib/payments/holds";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -87,6 +88,9 @@ export async function saveOffer(_: FormState, form: FormData): Promise<FormState
   const uploaded = await checkImage(form.get("image"));
   if (uploaded && !uploaded.ok) return { error: uploaded.error };
   // בלי קובץ שהועלה: תמונה שהספק בחר ממאגר פתוח (לא ליצרנים)
+  if ((uploaded || form.get("imageSuggestion")) && (await overLimit("imageUploads", supplier.id))) {
+    return { error: limitMessage("imageUploads") };
+  }
   const image = uploaded ?? (supplier.isManufacturer ? null : await suggestedImage(form.get("imageSuggestion")));
   if (image && !image.ok) return { error: image.error };
 
@@ -107,7 +111,12 @@ export async function saveOffer(_: FormState, form: FormData): Promise<FormState
   // לספק בלי מדרגות הטופס שולח את המחיר בשדה price_new
   const prices = tiers.map((t) => {
     const entered = parseShekels(form.get(`price_${t.id}`) ?? form.get("price_new"));
-    return { tier: t, agorot: entered === null ? null : Math.round(entered / packDivisor) };
+    // מחיר לאריזה נשמר גם כפי שהוזן, כדי שיוצג בדיוק ולא יזוז בגלל עיגול המחיר ליחידה
+    return {
+      tier: t,
+      agorot: entered === null ? null : Math.round(entered / packDivisor),
+      packAgorot: entered !== null && perPack ? entered : null,
+    };
   });
   const priceType: PriceType = data.priceType;
   const promotion = priceType === "PROMOTION";
@@ -383,14 +392,21 @@ export async function saveOffer(_: FormState, form: FormData): Promise<FormState
         }
 
         const kind = promotion ? "PROMOTION" : "REGULAR";
-        for (const { tier, agorot } of prices) {
+        for (const { tier, agorot, packAgorot } of prices) {
           if (agorot === null) continue;
           // במוצר חלופי ההשוואה היא מול המחיר של המוצר שהוחלף: שינוי של יותר מ-30% ממתין לאישור גם כאן
           const tierPrices = livePrices.filter((p) => p.tierId === tier.id);
           const regular = tierPrices.find((p) => p.kind === "REGULAR") ?? null;
           const promo = tierPrices.find((p) => p.kind === "PROMOTION") ?? null;
           const same = promotion ? promo : regular;
-          if (!replacing && same && same.unitPriceAgorot === agorot && same.validTo?.getTime() === validTo?.getTime()) {
+          if (
+            !replacing &&
+            same &&
+            same.unitPriceAgorot === agorot &&
+            (same.packPriceAgorot ?? null) === packAgorot &&
+            (packAgorot === null || same.pricedPackSize === packDivisor) &&
+            same.validTo?.getTime() === validTo?.getTime()
+          ) {
             continue;
           }
           // שינוי של יותר מ-30% ממתין לאישור; מבצע נבדק מול המחיר הרגיל
@@ -409,6 +425,8 @@ export async function saveOffer(_: FormState, form: FormData): Promise<FormState
               offerId: saved.id,
               tierId: tier.id,
               unitPriceAgorot: agorot,
+              packPriceAgorot: packAgorot,
+              pricedPackSize: packAgorot === null ? null : packDivisor,
               status,
               kind,
               validFrom: at,
@@ -541,6 +559,7 @@ export async function uploadOfferImage(form: FormData): Promise<FormState> {
   const offerId = String(form.get("offerId") ?? "");
   const offer = await db.supplierOffer.findFirst({ where: { id: offerId, supplierId: supplier.id } });
   if (!offer) return { error: "המוצר לא נמצא" };
+  if (await overLimit("imageUploads", supplier.id)) return { error: limitMessage("imageUploads") };
   const image = await checkImage(form.get("image"));
   if (!image) return { error: "לא נבחרה תמונה" };
   if (!image.ok) return { error: image.error };
@@ -618,6 +637,7 @@ export async function updateProfile(_: FormState, form: FormData): Promise<FormS
   const d = parsed.data;
   const logo = await checkImage(form.get("logo"));
   if (logo && !logo.ok) return { error: logo.error };
+  if (logo?.ok && (await overLimit("imageUploads", supplier.id))) return { error: limitMessage("imageUploads") };
   if (logo?.ok) {
     const image = { data: new Uint8Array(logo.data), contentType: logo.contentType };
     await db.supplierLogo.upsert({
@@ -1033,13 +1053,18 @@ export async function confirmFirstOrder(form: FormData) {
     orderBy: { createdAt: "desc" },
   });
   if (hold && (await releaseAtProvider(hold))) {
-    await db.cardHold.update({ where: { id: hold.id }, data: { status: "RELEASED", releasedAt: new Date() } });
-    await audit({
+    const { count } = await db.cardHold.updateMany({
+      where: { id: hold.id, status: "AUTHORIZED" },
+      data: { status: "RELEASED", releasedAt: new Date() },
+    });
+    if (count) {
+      await audit({
       action: "hold.released",
       targetType: "inquiry",
       targetId: id,
-      details: { supplier: supplier.companyName, by: "supplier" },
-    });
+        details: { supplier: supplier.companyName, by: "supplier" },
+      });
+    }
   }
   revalidatePath(`/supplier/inquiries/${id}`);
 }

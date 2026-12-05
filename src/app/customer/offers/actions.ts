@@ -48,10 +48,12 @@ export async function decideInquiry(form: FormData) {
     redirect(checkoutUrl(hold));
   }
   const note = parseOutcomeNote(form.get("note"));
-  await db.negotiationRequest.update({
-    where: { id },
+  // רק אם הפנייה עוד לא הוכרעה (למשל התקבלה בינתיים בלשונית אחרת)
+  const { count } = await db.negotiationRequest.updateMany({
+    where: { id, outcome: null },
     data: { outcome: decision, outcomeAt: new Date(), outcomeNote: note, status: "CLOSED" },
   });
+  if (count === 0) redirect(`/customer/inquiries/${id}`);
   await notify([
     {
       supplierId: inquiry.supplierId,

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { limitMessage, overLimit } from "@/lib/rate-limit-guard";
 import { audit } from "@/lib/audit";
 import { getSession } from "@/lib/auth/current";
 import { can } from "@/lib/auth/permission-check";
@@ -16,6 +17,12 @@ export async function GET() {
   });
   if (!user?.supplierId || user.role !== "SUPPLIER" || !(await can("prices", session.userId))) {
     return new NextResponse("Not found", { status: 404 });
+  }
+  if (await overLimit("priceListDownloads", user.supplierId, { userId: session.userId })) {
+    return new NextResponse(limitMessage("priceListDownloads"), {
+      status: 429,
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+    });
   }
   const [offers, tiers] = await Promise.all([loadSheetOffers(user.supplierId), loadSheetTiers(user.supplierId)]);
   await audit({

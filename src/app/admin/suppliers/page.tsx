@@ -1,6 +1,6 @@
 import type { SupplierStatus } from "@prisma/client";
 import Link from "next/link";
-import { requireRole } from "@/lib/auth/current";
+import { requireAdmin } from "@/lib/auth/admin";
 import { isValidIsraeliNumber } from "@/lib/business-number";
 import { db } from "@/lib/db";
 import { setSupplierStatus } from "../actions";
@@ -49,7 +49,7 @@ function StatusButton({
 }
 
 export default async function AdminSuppliers({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
-  await requireRole("ADMIN");
+  await requireAdmin();
   const { status } = await searchParams;
   const filter = FILTERS.includes(status as SupplierStatus) ? (status as SupplierStatus) : undefined;
   const suppliers = await db.supplier.findMany({

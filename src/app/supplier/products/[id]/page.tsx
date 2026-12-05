@@ -196,7 +196,7 @@ export default async function ProductDetails({
                     <td className="py-2">
                       {p?.live != null ? `${shekels(p.live, 2)} / ${unit}` : "—"}
                       {p?.live != null && pricedPerPack(offer) && (
-                        <span className="block text-xs text-muted">{packPriceLabel(p.live, pack)}</span>
+                        <span className="block text-xs text-muted">{packPriceLabel(p.live, pack, p.livePack)}</span>
                       )}
                       {p?.live != null && (
                         <span className="mt-1 block">

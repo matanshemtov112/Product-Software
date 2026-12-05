@@ -1,5 +1,6 @@
 "use server";
 
+import { limitMessage, overLimit } from "@/lib/rate-limit-guard";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/current";
 import { requirePermission } from "@/lib/auth/permission-check";
@@ -32,6 +33,8 @@ export async function authorizeDemoHold(_: DemoCheckoutState, form: FormData): P
     redirect(`/customer/inquiries/${hold.inquiryId}`);
   }
 
+  // כל ניסיון כרטיס נספר (גם שגוי), כדי שאי אפשר יהיה לבדוק כאן הרבה כרטיסים גנובים
+  if (await overLimit("cardAttempts", customer.id, { userId: session.userId })) return { error: limitMessage("cardAttempts") };
   const number = String(form.get("cardNumber") ?? "").replace(/\D/g, "");
   const expiry = String(form.get("expiry") ?? "").trim();
   const cvv = String(form.get("cvv") ?? "").trim();
@@ -46,15 +49,16 @@ export async function authorizeDemoHold(_: DemoCheckoutState, form: FormData): P
   if (!/^\d{5,9}$/.test(holder)) return { error: "נא למלא תעודת זהות של בעל הכרטיס" };
 
   if (number.endsWith(DEMO_DECLINED_SUFFIX)) {
-    await db.cardHold.update({
-      where: { id: hold.id },
+    await db.cardHold.updateMany({
+      where: { id: hold.id, status: "PENDING" },
       data: { status: "FAILED", failureReason: "הכרטיס נדחה", cardLast4: number.slice(-4) },
     });
     redirect(`/customer/inquiries/${hold.inquiryId}?hold=failed`);
   }
 
-  await db.cardHold.update({
-    where: { id: hold.id },
+  // עדכון מותנה: שליחה כפולה של הטופס (או שתי לשוניות) לא מאשרת את אותה מסגרת פעמיים
+  const authorized = await db.cardHold.updateMany({
+    where: { id: hold.id, status: "PENDING" },
     data: {
       status: "AUTHORIZED",
       providerRef: `demo-${hold.id}`,
@@ -63,7 +67,12 @@ export async function authorizeDemoHold(_: DemoCheckoutState, form: FormData): P
       expiresAt: holdExpiry(now),
     },
   });
-  await acceptInquiry(hold.inquiry, customer.businessName, hold);
+  if (authorized.count === 0) redirect(`/customer/inquiries/${hold.inquiryId}`);
+  if (!(await acceptInquiry(hold.inquiry, customer.businessName, hold))) {
+    // ההצעה כבר התקבלה (או נדחתה) בחלון אחר: המסגרת הזו מיותרת ומשתחררת מיד
+    await db.cardHold.update({ where: { id: hold.id }, data: { status: "RELEASED", releasedAt: new Date() } });
+    redirect(`/customer/inquiries/${hold.inquiryId}`);
+  }
   revalidatePath("/customer", "layout");
   redirect(`/customer/inquiries/${hold.inquiryId}?hold=ok`);
 }

@@ -14,11 +14,13 @@ export async function acceptInquiry(
   inquiry: Pick<NegotiationRequest, "id" | "supplierId">,
   businessName: string,
   hold?: { amountAgorot: number } | null,
-) {
-  await db.negotiationRequest.update({
-    where: { id: inquiry.id },
+): Promise<boolean> {
+  // עדכון מותנה: רק פנייה שעוד לא הוכרעה. שתי לחיצות במקביל (או שני חלונות תשלום) לא מקבלות פעמיים
+  const { count } = await db.negotiationRequest.updateMany({
+    where: { id: inquiry.id, outcome: null },
     data: { outcome: "ACCEPTED", outcomeAt: new Date(), outcomeNote: null, status: "CLOSED" },
   });
+  if (count === 0) return false;
   // המחירים בהצעה מחייבים את הספק מול הלקוח הזה מעכשיו, בכל ההזמנות בתקופת ההבטחה
   await guaranteeInquiry(inquiry.id);
   await notify([
@@ -34,6 +36,7 @@ export async function acceptInquiry(
     },
   ]);
   await audit({ action: "offer.accepted", targetType: "inquiry", targetId: inquiry.id });
+  return true;
 }
 
 /** מספר האספקות בחודש של הלקוח, לחישוב ההזמנה הראשונה */
