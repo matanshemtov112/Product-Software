@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { exactPackAgorot } from "@/lib/pack";
 import type { SheetOffer, SheetTier } from "./price-sheet";
 
 /** המחירון הנוכחי של הספק (בלי מוצרים בארכיון): המחיר הרגיל שבתוקף בכל מדרגה */
@@ -21,7 +22,13 @@ export async function loadSheetOffers(supplierId: string, now = new Date()): Pro
   });
   return offers.map((o) => {
     const prices: Record<string, number> = {};
-    for (const p of o.prices) prices[p.tierId] ??= p.unitPriceAgorot;
+    const packPrices: Record<string, number> = {};
+    for (const p of o.prices) {
+      if (p.tierId in prices) continue;
+      prices[p.tierId] = p.unitPriceAgorot;
+      const exact = exactPackAgorot(p, o);
+      if (exact != null) packPrices[p.tierId] = exact;
+    }
     return {
       id: o.id,
       productName: o.product.name,
@@ -36,6 +43,7 @@ export async function loadSheetOffers(supplierId: string, now = new Date()): Pro
       packSizeMax: o.packSizeMax,
       pricePerPack: o.pricePerPack,
       prices,
+      packPrices,
     };
   });
 }

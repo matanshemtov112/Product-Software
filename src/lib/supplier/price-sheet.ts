@@ -30,6 +30,8 @@ export interface SheetOffer extends SheetPack {
   available: boolean;
   /** המחיר הרגיל שבתוקף עכשיו, ליחידת בסיס, לפי מזהה מדרגה */
   prices: Record<string, number>;
+  /** מוצר שמתומחר לאריזה: המחיר המדויק לאריזה כפי שהוזן, לפי מזהה מדרגה */
+  packPrices?: Record<string, number>;
 }
 
 const COLUMN = {
@@ -52,8 +54,8 @@ export function priceColumn(tier: SheetTier, tiers: SheetTier[]): string {
 const perLabel = (o: SheetPack) => (o.pricePerPack ? "אריזה" : UNIT_LABEL[o.unit]);
 
 /** המחיר כפי שהספק רואה אותו בקובץ: לאריזה או ליחידת בסיס, באגורות */
-export function sheetAgorot(o: SheetPack, unitAgorot: number): number {
-  return o.pricePerPack ? Math.round(unitAgorot * nominalPackSize(o)) : unitAgorot;
+export function sheetAgorot(o: SheetPack, unitAgorot: number, exactPack?: number | null): number {
+  return o.pricePerPack ? (exactPack ?? Math.round(unitAgorot * nominalPackSize(o))) : unitAgorot;
 }
 
 /** ערך שמתחיל בסימן של נוסחה נכתב כטקסט, כדי שאקסל לא יריץ אותו */
@@ -87,7 +89,7 @@ export function priceListCsv(offers: SheetOffer[], tiers: SheetTier[]): string {
     o.barcode,
     packLabel(o),
     perLabel(o),
-    ...tiers.map((t) => (o.prices[t.id] === undefined ? null : (sheetAgorot(o, o.prices[t.id]) / 100).toFixed(2))),
+    ...tiers.map((t) => (o.prices[t.id] === undefined ? null : (sheetAgorot(o, o.prices[t.id], o.packPrices?.[t.id]) / 100).toFixed(2))),
     o.available ? "כן" : "לא",
   ]);
   return "﻿" + [header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
@@ -227,6 +229,8 @@ export interface PriceChange {
   /** ליחידת בסיס, באגורות; null = לא היה מחיר */
   fromAgorot: number | null;
   toAgorot: number;
+  /** מוצר שמתומחר לאריזה: המחיר לאריזה כפי שהוזן בקובץ, לשמירה מדויקת; אחרת null */
+  toPackAgorot: number | null;
   /** כפי שמוצג בקובץ (לאריזה או ליחידה) */
   fromSheet: number | null;
   toSheet: number;
@@ -346,15 +350,17 @@ export function previewSheet(
         break;
       }
       const from = offer.prices[t.id] ?? null;
-      const fromSheet = from === null ? null : sheetAgorot(offer, from);
+      const fromSheet = from === null ? null : sheetAgorot(offer, from, offer.packPrices?.[t.id]);
       if (fromSheet === entered) continue;
       const to = offer.pricePerPack ? Math.round(entered / nominalPackSize(offer)) : entered;
-      if (to === from) continue;
+      // במחיר לאריזה גם שינוי של כמה אגורות נשמר, גם אם המחיר ליחידה המעוגל לא זז
+      if (to === from && !offer.pricePerPack) continue;
       changes.push({
         tierId: t.id,
         tierName: t.name,
         fromAgorot: from,
         toAgorot: to,
+        toPackAgorot: offer.pricePerPack ? entered : null,
         fromSheet,
         toSheet: entered,
         needsApproval: approval(from, to),

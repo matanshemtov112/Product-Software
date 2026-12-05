@@ -2,7 +2,7 @@ import { restrictedProductIds } from "@/lib/buying-account";
 import { servingSupplierIds } from "@/lib/coverage";
 import { db } from "@/lib/db";
 import { kosherOfferWhere } from "@/lib/kosher";
-import { minBaseQuantity, minOrderLabel, nominalPackSize, packLabel } from "@/lib/pack";
+import { exactPackAgorot, minBaseQuantity, minOrderLabel, nominalPackSize, packLabel } from "@/lib/pack";
 import { volumeScale } from "./optimize";
 import { offerChangeNote } from "@/lib/supplier/offer-changes";
 import type { BasketLine, SupplierInput } from "./types";
@@ -81,8 +81,10 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
         const prices: SupplierInput["offers"][number]["prices"] = {};
         // מבצע בתוקף גובר על מחיר רגיל אם הוא זול יותר; אחרת המחיר העדכני ביותר
         for (const p of o.prices.filter((x) => x.kind === "REGULAR")) {
+          const exact = exactPackAgorot(p, o);
           prices[p.tierId] ??= {
             unitPriceAgorot: p.unitPriceAgorot,
+            ...(exact != null ? { packAgorot: exact } : {}),
             kind: "REGULAR",
             updatedAt: p.validFrom.toISOString(),
             validTo: p.validTo?.toISOString(),
@@ -91,8 +93,10 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
         for (const p of o.prices.filter((x) => x.kind === "PROMOTION")) {
           const current = prices[p.tierId];
           if (!current || p.unitPriceAgorot < current.unitPriceAgorot) {
+            const exact = exactPackAgorot(p, o);
             prices[p.tierId] = {
               unitPriceAgorot: p.unitPriceAgorot,
+              ...(exact != null ? { packAgorot: exact } : {}),
               kind: "PROMOTION",
               updatedAt: p.validFrom.toISOString(),
               validTo: p.validTo?.toISOString(),

@@ -38,12 +38,20 @@ export default async function EditProductPage({
   ]);
   const byTier = pricesByTier(offer);
   // ספק שמזין מחיר לאריזה רואה את המחיר לאריזה, כפי שהזין
-  const shown = (agorot: number | null | undefined) =>
-    agorot ? ((offer.pricePerPack ? agorot * nominalPackSize(offer) : agorot) / 100).toFixed(2) : "";
+  // מחיר לאריזה מוצג כפי שהוזן (exactPack); אחרת מחושב מהמחיר ליחידה
+  const shown = (agorot: number | null | undefined, exactPack?: number | null) =>
+    agorot
+      ? ((offer.pricePerPack ? (exactPack ?? Math.round(agorot * nominalPackSize(offer))) : agorot) / 100).toFixed(2)
+      : "";
   const prices = Object.fromEntries(
-    supplier.priceTiers.map((t) => [t.id, shown(byTier.get(t.id)?.live ?? byTier.get(t.id)?.expired?.price)]),
+    supplier.priceTiers.map((t) => {
+      const p = byTier.get(t.id);
+      return [t.id, p?.live != null ? shown(p.live, p.livePack) : shown(p?.expired?.price, p?.expired?.pack)];
+    }),
   );
-  const promoPrices = Object.fromEntries(supplier.priceTiers.map((t) => [t.id, shown(byTier.get(t.id)?.promo)]));
+  const promoPrices = Object.fromEntries(
+    supplier.priceTiers.map((t) => [t.id, shown(byTier.get(t.id)?.promo, byTier.get(t.id)?.promoPack)]),
+  );
   const base = supplier.priceTiers[0] ? byTier.get(supplier.priceTiers[0].id) : undefined;
   const promoTier = [...byTier.values()].find((p) => p.promoValidTo);
   return (

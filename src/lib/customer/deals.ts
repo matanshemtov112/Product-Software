@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { dealInput, dealLabel } from "@/lib/deal-label";
 import type { QuantityDealInput } from "@/lib/engine/quantity-deal";
 import { UNIT_LABEL } from "@/lib/format";
-import { packLabel, packPriceLabel, pricedPerPack } from "@/lib/pack";
+import { exactPackAgorot, packLabel, packPriceLabel, type PackPriceRow, pricedPerPack } from "@/lib/pack";
 
 export interface CustomerDeal {
   offerId: string;
@@ -80,10 +80,11 @@ export async function customerDeals(customerId: string, now = new Date()): Promi
     const promo = tierPrices.find((p) => p.kind === "PROMOTION") ?? null;
     const pack = { ...o, unit: o.product.unit };
     const unitLabel = UNIT_LABEL[o.product.unit];
-    const packPrice = (agorot: number) => (pricedPerPack(o) ? packPriceLabel(agorot, pack) : undefined);
+    const packPrice = (row: PackPriceRow) =>
+      pricedPerPack(o) ? packPriceLabel(row.unitPriceAgorot, pack, exactPackAgorot(row, o)) : undefined;
     const promotion =
       promo && (!regular || promo.unitPriceAgorot < regular.unitPriceAgorot)
-        ? { priceAgorot: promo.unitPriceAgorot, validTo: promo.validTo, packPrice: packPrice(promo.unitPriceAgorot) }
+        ? { priceAgorot: promo.unitPriceAgorot, validTo: promo.validTo, packPrice: packPrice(promo) }
         : null;
     const deal = o.quantityDeal && (!o.quantityDeal.validTo || o.quantityDeal.validTo > now) ? o.quantityDeal : null;
     if (!promotion && !deal) continue;
@@ -96,7 +97,7 @@ export async function customerDeals(customerId: string, now = new Date()): Promi
       unitLabel,
       pack: packLabel(pack),
       regularAgorot: regular?.unitPriceAgorot ?? null,
-      regularPackPrice: regular ? packPrice(regular.unitPriceAgorot) : undefined,
+      regularPackPrice: regular ? packPrice(regular) : undefined,
       promotion,
       quantityDeal: deal ? { ...dealInput(deal), label: dealLabel(dealInput(deal), unitLabel) } : null,
       inMyBaskets: mine.has(o.productId),

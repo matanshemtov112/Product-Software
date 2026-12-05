@@ -84,6 +84,7 @@ function basePrice(offer: OfferWithPrices, firstTierId: string | undefined) {
   const promo = entry?.promo != null && entry.live != null && entry.promo < entry.live;
   return {
     live: promo ? entry!.promo : (entry?.live ?? null),
+    livePack: promo ? (entry?.promoPack ?? null) : (entry?.livePack ?? null),
     regular: promo ? entry!.live : null,
     pending,
     status:
@@ -291,7 +292,7 @@ export default async function SupplierProducts({
                     )}
                     {price.live !== null && pricedPerPack(offer) && (
                       <span className="block text-xs text-muted">
-                        {packPriceLabel(price.live, { ...offer, unit: offer.product.unit })}
+                        {packPriceLabel(price.live, { ...offer, unit: offer.product.unit }, price.livePack)}
                       </span>
                     )}
                     <span className="mt-1 block">
@@ -333,7 +334,7 @@ export default async function SupplierProducts({
                   <p className="text-xs text-muted">
                     ל{UNIT_LABEL[offer.product.unit]}
                     {price.live !== null && pricedPerPack(offer)
-                      ? ` · ${packPriceLabel(price.live, { ...offer, unit: offer.product.unit })}`
+                      ? ` · ${packPriceLabel(price.live, { ...offer, unit: offer.product.unit }, price.livePack)}`
                       : ` · ${packLabel({ ...offer, unit: offer.product.unit })}`}
                   </p>
                   <div className="mt-1">

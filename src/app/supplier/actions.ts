@@ -107,7 +107,12 @@ export async function saveOffer(_: FormState, form: FormData): Promise<FormState
   // לספק בלי מדרגות הטופס שולח את המחיר בשדה price_new
   const prices = tiers.map((t) => {
     const entered = parseShekels(form.get(`price_${t.id}`) ?? form.get("price_new"));
-    return { tier: t, agorot: entered === null ? null : Math.round(entered / packDivisor) };
+    // מחיר לאריזה נשמר גם כפי שהוזן, כדי שיוצג בדיוק ולא יזוז בגלל עיגול המחיר ליחידה
+    return {
+      tier: t,
+      agorot: entered === null ? null : Math.round(entered / packDivisor),
+      packAgorot: entered !== null && perPack ? entered : null,
+    };
   });
   const priceType: PriceType = data.priceType;
   const promotion = priceType === "PROMOTION";
@@ -383,14 +388,21 @@ export async function saveOffer(_: FormState, form: FormData): Promise<FormState
         }
 
         const kind = promotion ? "PROMOTION" : "REGULAR";
-        for (const { tier, agorot } of prices) {
+        for (const { tier, agorot, packAgorot } of prices) {
           if (agorot === null) continue;
           // במוצר חלופי ההשוואה היא מול המחיר של המוצר שהוחלף: שינוי של יותר מ-30% ממתין לאישור גם כאן
           const tierPrices = livePrices.filter((p) => p.tierId === tier.id);
           const regular = tierPrices.find((p) => p.kind === "REGULAR") ?? null;
           const promo = tierPrices.find((p) => p.kind === "PROMOTION") ?? null;
           const same = promotion ? promo : regular;
-          if (!replacing && same && same.unitPriceAgorot === agorot && same.validTo?.getTime() === validTo?.getTime()) {
+          if (
+            !replacing &&
+            same &&
+            same.unitPriceAgorot === agorot &&
+            (same.packPriceAgorot ?? null) === packAgorot &&
+            (packAgorot === null || same.pricedPackSize === packDivisor) &&
+            same.validTo?.getTime() === validTo?.getTime()
+          ) {
             continue;
           }
           // שינוי של יותר מ-30% ממתין לאישור; מבצע נבדק מול המחיר הרגיל
@@ -409,6 +421,8 @@ export async function saveOffer(_: FormState, form: FormData): Promise<FormState
               offerId: saved.id,
               tierId: tier.id,
               unitPriceAgorot: agorot,
+              packPriceAgorot: packAgorot,
+              pricedPackSize: packAgorot === null ? null : packDivisor,
               status,
               kind,
               validFrom: at,

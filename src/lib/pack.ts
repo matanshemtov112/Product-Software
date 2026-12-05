@@ -64,13 +64,45 @@ export function pricedPerPack(p: Pick<PackInfo, "packType" | "packSize" | "packS
   return Boolean(p.pricePerPack) && (p.packSize !== 1 || p.packType !== null);
 }
 
-/** מחיר לאריזה לפי מחיר ליחידה, למשל "₪72.00 לפח 4 ליטר"; במשקל משתנה טווח מחירים */
+/** שורת מחיר עם המחיר המדויק לאריזה, כשהספק הזין מחיר לאריזה */
+export interface PackPriceRow {
+  unitPriceAgorot: number;
+  packPriceAgorot?: number | null;
+  pricedPackSize?: number | null;
+}
+
+/**
+ * המחיר המדויק לאריזה כפי שהספק הזין, או null: רק במוצר שמתומחר לאריזה, ורק אם גודל האריזה לא השתנה מאז.
+ * (המחיר ליחידה נשמר מעוגל לאגורה, ולכן חישוב חזרה ממנו יכול לזוז בכמה אגורות)
+ */
+export function exactPackAgorot(
+  row: PackPriceRow,
+  p: Pick<PackInfo, "packSize" | "packSizeMax"> & { pricePerPack?: boolean },
+): number | null {
+  if (!p.pricePerPack || row.packPriceAgorot == null || row.pricedPackSize == null) return null;
+  return Math.abs(row.pricedPackSize - nominalPackSize(p)) < 1e-9 ? row.packPriceAgorot : null;
+}
+
+/** המחיר לאריזה באגורות: המדויק אם יש, אחרת מחושב מהמחיר ליחידה */
+export function packAgorot(
+  row: PackPriceRow,
+  p: Pick<PackInfo, "packSize" | "packSizeMax"> & { pricePerPack?: boolean },
+): number {
+  return exactPackAgorot(row, p) ?? Math.round(row.unitPriceAgorot * nominalPackSize(p));
+}
+
+/**
+ * מחיר לאריזה לפי מחיר ליחידה, למשל "₪72.00 לפח 4 ליטר"; במשקל משתנה טווח מחירים.
+ * exactPack: המחיר המדויק לאריזה שהספק הזין (exactPackAgorot), כדי שלא יזוז בגלל עיגול
+ */
 export function packPriceLabel(
   unitPriceAgorot: number,
   p: Pick<PackInfo, "unit" | "packType" | "packSize" | "packSizeMax">,
+  exactPack?: number | null,
 ) {
   const name = p.packType ? PACK_LABEL[p.packType] : "אריזה";
-  const low = shekels(Math.round(unitPriceAgorot * p.packSize), 2);
+  const fixed = !(p.packSizeMax && p.packSizeMax > p.packSize);
+  const low = shekels(fixed && exactPack != null ? exactPack : Math.round(unitPriceAgorot * p.packSize), 2);
   const price =
     p.packSizeMax && p.packSizeMax > p.packSize
       ? `${low}–${shekels(Math.round(unitPriceAgorot * p.packSizeMax), 2)}`

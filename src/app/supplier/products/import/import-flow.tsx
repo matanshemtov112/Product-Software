@@ -34,7 +34,12 @@ export function ImportFlow({ multiTier }: { multiTier: boolean }) {
     chosen.map((r) => ({
       offerId: r.offerId,
       ...(r.available !== undefined ? { available: r.available } : {}),
-      changes: r.changes.map((c) => ({ tierId: c.tierId, fromAgorot: c.fromAgorot, toAgorot: c.toAgorot })),
+      changes: r.changes.map((c) => ({
+        tierId: c.tierId,
+        fromAgorot: c.fromAgorot,
+        toAgorot: c.toAgorot,
+        toPackAgorot: c.toPackAgorot,
+      })),
     })),
   );
   const toggle = (line: number) =>

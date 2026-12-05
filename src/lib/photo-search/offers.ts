@@ -1,7 +1,7 @@
 import type { KosherLevel } from "@prisma/client";
 import { db } from "@/lib/db";
 import { kosherOfferWhere } from "@/lib/kosher";
-import { pricedPerPack, packLabel, packPriceLabel } from "@/lib/pack";
+import { exactPackAgorot, pricedPerPack, packLabel, packPriceLabel } from "@/lib/pack";
 import type { OfferRow } from "./match";
 
 /** הצעות פעילות למוצרים שזוהו, אצל הספקים שמגיעים ללקוח, עם המחיר במדרגה הבסיסית */
@@ -36,7 +36,8 @@ export async function offersForProducts(
     },
   });
   return offers.map((o) => {
-    const priceAgorot = o.prices.find((p) => p.tierId === o.supplier.priceTiers[0]?.id)?.unitPriceAgorot ?? null;
+    const row = o.prices.find((p) => p.tierId === o.supplier.priceTiers[0]?.id);
+    const priceAgorot = row?.unitPriceAgorot ?? null;
     const pack = { ...o, unit: o.product.unit };
     return {
       productId: o.product.id,
@@ -47,7 +48,10 @@ export async function offersForProducts(
       supplierName: o.supplier.companyName,
       priceAgorot,
       // מחיר לאריזה כשיש, אחרת רק איך המוצר מגיע
-      pack: priceAgorot !== null && pricedPerPack(pack) ? packPriceLabel(priceAgorot, pack) : packLabel(pack),
+      pack:
+        row && pricedPerPack(pack)
+          ? packPriceLabel(row.unitPriceAgorot, pack, exactPackAgorot(row, o))
+          : packLabel(pack),
     };
   });
 }

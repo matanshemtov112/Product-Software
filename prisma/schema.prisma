@@ -543,6 +543,10 @@ model OfferPrice {
   tierId          String
   tier            PriceTier         @relation(fields: [tierId], references: [id], onDelete: Cascade)
   unitPriceAgorot Int // ליחידת בסיס, ללא מע״מ
+  /// כשהספק הזין מחיר לאריזה: המחיר המדויק לאריזה כפי שהוזן, וגודל האריזה באותו רגע.
+  /// unitPriceAgorot הוא המחיר ליחידה מעוגל לאגורה (להשוואות); המחיר לאריזה מוצג ומחושב מהשדה הזה, בלי סטייה של עיגול
+  packPriceAgorot Int?
+  pricedPackSize  Float?
   kind            PriceKind         @default(REGULAR)
   status          PriceChangeStatus @default(LIVE)
   validFrom       DateTime          @default(now())

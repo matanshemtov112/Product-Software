@@ -1,7 +1,15 @@
 import { restrictedProductIds } from "@/lib/buying-account";
 import { servingSupplierIds, type CoverageCustomer } from "@/lib/coverage";
 import { db } from "@/lib/db";
-import { pricedPerPack, minOrderLabel, packLabel, packPriceLabel, type PackInfo } from "@/lib/pack";
+import {
+  exactPackAgorot,
+  pricedPerPack,
+  minOrderLabel,
+  packLabel,
+  packPriceLabel,
+  type PackInfo,
+  type PackPriceRow,
+} from "@/lib/pack";
 import type { CatalogItem } from "@/app/customer/baskets/basket-builder";
 import { sameBrand } from "@/lib/engine";
 
@@ -116,7 +124,7 @@ export async function supplierPriceList(supplierId: string, customerId?: string,
       brands: brands.get(o.product.id),
       pack: packLabel({ ...o, unit: o.product.unit }),
       minOrder: minOrderLabel({ ...o, unit: o.product.unit }) ?? undefined,
-      packPrice: packPriceOf(o, o.prices.find((p) => p.tierId === tierId)?.unitPriceAgorot),
+      packPrice: packPriceOf(o, o.prices.find((p) => p.tierId === tierId)),
     },
     priceAgorot: o.prices.find((p) => p.tierId === tierId)?.unitPriceAgorot ?? null,
   }));
@@ -147,8 +155,10 @@ function packPriceOf(
     pricePerPack: boolean;
     product: { unit: PackInfo["unit"] };
   },
-  agorot?: number,
+  price?: PackPriceRow,
 ) {
   const pack = { ...o, unit: o.product.unit };
-  return agorot != null && pricedPerPack(pack) ? packPriceLabel(agorot, pack) : undefined;
+  return price && pricedPerPack(pack)
+    ? packPriceLabel(price.unitPriceAgorot, pack, exactPackAgorot(price, o))
+    : undefined;
 }
