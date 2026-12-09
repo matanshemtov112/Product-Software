@@ -1,7 +1,8 @@
-/* eslint-disable @next/next/no-img-element -- איור SVG סטטי, אין צורך באופטימיזציית תמונות */
+/* eslint-disable @next/next/no-img-element -- תמונה סטטית מוכנה בגודל הנכון, אין צורך באופטימיזציית תמונות */
 
 /**
- * איור הפתיחה של דף הנחיתה (מתוך Figma): סל ירקות, כרטיס השוואה לדוגמה, כרטיס חיסכון ומדבקת הנחה.
+ * תמונת הפתיחה של דף הנחיתה: עגלת קניות עם מוצרים אמיתיים שצולמו (רקע הוסר, המוצרים לא שונו),
+ * כרטיס השוואה לדוגמה וכרטיס חיסכון.
  * הקואורדינטות לפי מסגרת של 600×560; בטלפון ובמסך בינוני כל האיור מוקטן יחד.
  * כל המספרים כאן הם דוגמה ומסומנים כך (אין עדיין לקוחות אמיתיים)
  */
@@ -25,17 +26,24 @@ export function HeroIllustration() {
           }}
         />
 
-        <img src="/landing/crate.svg" alt="" width={560} height={480} className="absolute top-[60px] left-[40px]" />
+        <img
+          src="/landing/cart.webp"
+          alt=""
+          width={1151}
+          height={1200}
+          fetchPriority="high"
+          className="absolute top-[0px] left-[90px] h-[500px] w-auto"
+        />
 
         {/* כרטיס חיסכון כהה */}
-        <div className="absolute top-[364px] left-[-15px] flex w-[270px] rotate-[4deg] flex-col gap-1 rounded-lg bg-ink p-5 text-right drop-shadow-[0_18px_20px_rgba(43,33,24,0.14)]">
+        <div className="absolute top-[420px] left-[-30px] flex w-[270px] rotate-[4deg] flex-col gap-1 rounded-lg bg-ink p-5 text-right drop-shadow-[0_18px_20px_rgba(43,33,24,0.14)]">
           <p className="text-sm text-ink-muted">חיסכון אפשרי בחודש · דוגמה</p>
           <p className="text-[40px] leading-[1.1] font-extrabold text-highlight">₪1,240</p>
           <p className="text-xs text-ink-muted">₪14,880 בשנה, אחרי מינימום הזמנה</p>
         </div>
 
         {/* כרטיס השוואה לבן */}
-        <div className="absolute top-0 left-[305px] flex w-[300px] -rotate-3 flex-col gap-3 rounded-lg bg-surface px-5 py-[18px] shadow-[0_18px_40px_-8px_rgba(43,33,24,0.14)]">
+        <div className="absolute top-[392px] left-[350px] flex w-[300px] -rotate-3 flex-col gap-3 rounded-lg bg-surface px-5 py-[18px] shadow-[0_18px_40px_-8px_rgba(43,33,24,0.14)]">
           <div className="flex items-center justify-between">
             <p className="text-sm font-medium">סל ירקות חודשי</p>
             <p className="text-xs text-muted">דוגמה</p>
@@ -45,13 +53,6 @@ export function HeroIllustration() {
           <CompareRow name="הספק שלכם היום" price="₪4,420" bar="w-[72%] bg-accent-soft" />
         </div>
 
-        {/* מדבקת הנחה */}
-        <div className="absolute top-[368px] left-[480px] flex size-[104px] -rotate-12 flex-col items-center justify-center rounded-full bg-highlight text-[#2b2118]">
-          <p className="text-[30px] leading-tight font-extrabold" dir="ltr">
-            -28%
-          </p>
-          <p className="text-xs">על עגבניות</p>
-        </div>
       </div>
     </div>
   );
