@@ -29,8 +29,8 @@ export function HeroIllustration() {
         <img
           src="/landing/cart.webp"
           alt=""
-          width={1166}
-          height={1200}
+          width={912}
+          height={915}
           fetchPriority="high"
           className="absolute top-[0px] left-[90px] h-[500px] w-auto"
         />
