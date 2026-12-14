@@ -1,13 +1,25 @@
 import type { Notification, NotificationKind, Prisma } from "@prisma/client";
 import { after } from "next/server";
 import { db } from "@/lib/db";
-import { effectiveCost, type EffectiveCost } from "@/lib/customer/effective-cost";
+import {
+  effectiveCost,
+  type EffectiveCost,
+} from "@/lib/customer/effective-cost";
 import { priceAt } from "@/lib/customer/monthly-report";
-import { appUrl, deliverQueued, queueEmails, type OutgoingEmail } from "@/lib/email";
+import {
+  appUrl,
+  deliverQueued,
+  queueEmails,
+  type OutgoingEmail,
+} from "@/lib/email";
 import { shekels } from "@/lib/format";
 import { servesCustomer } from "@/lib/geo";
 import { CATEGORY_OF, effectivePref } from "@/lib/notify/categories";
-import { emailFooter, emailSubject, unsubscribeUrl } from "@/lib/notify/unsubscribe";
+import {
+  emailFooter,
+  emailSubject,
+  unsubscribeUrl,
+} from "@/lib/notify/unsubscribe";
 
 export interface NewNotification {
   customerId?: string;
@@ -24,11 +36,18 @@ export interface NewNotification {
    * התראה מרוכזת: כל האירועים עם אותו מפתח מצטרפים להתראה אחת (המונה והחיסכון מצטברים).
    * dedupeKey מזהה את האירוע עצמו, כדי שלא ייספר פעמיים.
    */
-  group?: { key: string; title: (count: number, savingsAgorot: number) => string; href?: string };
+  group?: {
+    key: string;
+    title: (count: number, savingsAgorot: number) => string;
+    href?: string;
+  };
 }
 
 /** ההתראה המרוכזת של היום להזדמנויות לחיסכון של מסעדה */
-export function savingsGroup(customerId: string, now = new Date()): NonNullable<NewNotification["group"]> {
+export function savingsGroup(
+  customerId: string,
+  now = new Date(),
+): NonNullable<NewNotification["group"]> {
   return {
     key: `savings:${customerId}:${israelDay(now)}`,
     href: "/customer",
@@ -45,7 +64,10 @@ export function israelDay(d = new Date()) {
 const toRow = (item: NewNotification) => {
   const { group, ...n } = item;
   void group;
-  return { ...n, category: CATEGORY_OF[n.kind] } as Prisma.NotificationCreateManyInput;
+  return {
+    ...n,
+    category: CATEGORY_OF[n.kind],
+  } as Prisma.NotificationCreateManyInput;
 };
 
 /** מסנן התראות על ספקים שהמסעדה חסמה (הכול) או השתיקה (הכול חוץ מתשובות להצעות והתראות חשובות) */
@@ -53,12 +75,22 @@ async function withoutBlocked(items: NewNotification[]) {
   const about = items.filter((i) => i.customerId && i.aboutSupplierId);
   if (about.length === 0) return items;
   const blocks = await db.supplierBlock.findMany({
-    where: { OR: about.map((i) => ({ customerId: i.customerId!, supplierId: i.aboutSupplierId! })) },
+    where: {
+      OR: about.map((i) => ({
+        customerId: i.customerId!,
+        supplierId: i.aboutSupplierId!,
+      })),
+    },
   });
   if (blocks.length === 0) return items;
-  const mode = new Map(blocks.map((b) => [`${b.customerId}:${b.supplierId}`, b.mode]));
+  const mode = new Map(
+    blocks.map((b) => [`${b.customerId}:${b.supplierId}`, b.mode]),
+  );
   return items.filter((i) => {
-    const m = i.customerId && i.aboutSupplierId ? mode.get(`${i.customerId}:${i.aboutSupplierId}`) : undefined;
+    const m =
+      i.customerId && i.aboutSupplierId
+        ? mode.get(`${i.customerId}:${i.aboutSupplierId}`)
+        : undefined;
     if (!m) return true;
     if (m === "BLOCK") return false;
     return ["OFFERS", "CRITICAL"].includes(CATEGORY_OF[i.kind]);
@@ -69,11 +101,16 @@ async function withoutBlocked(items: NewNotification[]) {
 async function addToGroup(item: NewNotification): Promise<Notification | null> {
   const group = item.group!;
   if (item.dedupeKey) {
-    const fresh = await db.notificationEvent.createMany({ data: [{ key: item.dedupeKey }], skipDuplicates: true });
+    const fresh = await db.notificationEvent.createMany({
+      data: [{ key: item.dedupeKey }],
+      skipDuplicates: true,
+    });
     if (fresh.count === 0) return null;
   }
   for (let attempt = 0; attempt < 2; attempt++) {
-    const existing = await db.notification.findUnique({ where: { groupKey: group.key } });
+    const existing = await db.notification.findUnique({
+      where: { groupKey: group.key },
+    });
     if (existing) {
       const count = existing.groupCount + 1;
       const savings = (existing.savingsAgorot ?? 0) + (item.savingsAgorot ?? 0);
@@ -108,10 +145,19 @@ async function addToGroup(item: NewNotification): Promise<Notification | null> {
 /** אימייל מיידי לכל משתמש בעסק שבחר "מיד" לקבוצה של ההתראה */
 async function queueInstantEmails(created: Notification[]) {
   if (created.length === 0) return;
-  const customerIds = [...new Set(created.flatMap((n) => (n.customerId ? [n.customerId] : [])))];
-  const supplierIds = [...new Set(created.flatMap((n) => (n.supplierId ? [n.supplierId] : [])))];
+  const customerIds = [
+    ...new Set(created.flatMap((n) => (n.customerId ? [n.customerId] : []))),
+  ];
+  const supplierIds = [
+    ...new Set(created.flatMap((n) => (n.supplierId ? [n.supplierId] : []))),
+  ];
   const users = await db.user.findMany({
-    where: { OR: [{ customerId: { in: customerIds } }, { supplierId: { in: supplierIds } }] },
+    where: {
+      OR: [
+        { customerId: { in: customerIds } },
+        { supplierId: { in: supplierIds } },
+      ],
+    },
     select: {
       id: true,
       email: true,
@@ -126,7 +172,12 @@ async function queueInstantEmails(created: Notification[]) {
     const org = n.customerId ? "CUSTOMER" : "SUPPLIER";
     const area = org === "CUSTOMER" ? "/customer" : "/supplier";
     for (const u of users) {
-      if (n.customerId ? u.customerId !== n.customerId : u.supplierId !== n.supplierId) continue;
+      if (
+        n.customerId
+          ? u.customerId !== n.customerId
+          : u.supplierId !== n.supplierId
+      )
+        continue;
       const pref = effectivePref(
         n.category,
         u.notificationPreferences.find((p) => p.category === n.category),
@@ -134,7 +185,10 @@ async function queueInstantEmails(created: Notification[]) {
       if (pref.email !== "INSTANT") continue;
       // חוק הספאם: דבר פרסומת נשלח רק למי שנתן הסכמה מפורשת
       if (n.category === "MARKETING" && !u.marketingConsentAt) continue;
-      const unsubscribe = n.category === "CRITICAL" ? undefined : unsubscribeUrl(u.id, n.category);
+      const unsubscribe =
+        n.category === "CRITICAL"
+          ? undefined
+          : unsubscribeUrl(u.id, n.category);
       emails.push({
         userId: u.id,
         to: u.email,
@@ -144,7 +198,9 @@ async function queueInstantEmails(created: Notification[]) {
         text: [
           n.title,
           n.body,
-          n.savingsAgorot ? `חיסכון של עד ${shekels(n.savingsAgorot)} בחודש` : null,
+          n.savingsAgorot
+            ? `חיסכון של עד ${shekels(n.savingsAgorot)} בחודש`
+            : null,
           `לפרטים: ${appUrl(n.href)}`,
           "",
           ...emailFooter({
@@ -173,7 +229,9 @@ export function scheduleEmailDelivery() {
   try {
     after(() => deliverQueued());
   } catch {
-    void deliverQueued().catch((e) => console.error("email delivery failed", e));
+    void deliverQueued().catch((e) =>
+      console.error("email delivery failed", e),
+    );
   }
 }
 
@@ -187,7 +245,12 @@ export async function notify(items: NewNotification[]) {
   const created: Notification[] = [];
   const plain = allowed.filter((i) => !i.group);
   if (plain.length) {
-    created.push(...(await db.notification.createManyAndReturn({ data: plain.map(toRow), skipDuplicates: true })));
+    created.push(
+      ...(await db.notification.createManyAndReturn({
+        data: plain.map(toRow),
+        skipDuplicates: true,
+      })),
+    );
   }
   for (const item of allowed.filter((i) => i.group)) {
     const n = await addToGroup(item);
@@ -238,8 +301,19 @@ export interface PriceChange {
 /** ירידת מחיר של 5% ומעלה נחשבת משמעותית */
 export const SIGNIFICANT_DROP = 0.05;
 
-export function priceChangeNotifications(change: PriceChange, items: WatchedItem[]): NewNotification[] {
-  const { supplierId, supplierName, productId, productName, unitLabel, oldAgorot, newAgorot } = change;
+export function priceChangeNotifications(
+  change: PriceChange,
+  items: WatchedItem[],
+): NewNotification[] {
+  const {
+    supplierId,
+    supplierName,
+    productId,
+    productName,
+    unitLabel,
+    oldAgorot,
+    newAgorot,
+  } = change;
   const price = (a: number) => `${shekels(a, 2)} ל${unitLabel}`;
   const out = new Map<string, NewNotification>();
   for (const item of items) {
@@ -248,7 +322,8 @@ export function priceChangeNotifications(change: PriceChange, items: WatchedItem
       if (oldAgorot === null || oldAgorot === newAgorot) continue;
       const up = newAgorot > oldAgorot;
       // עלייה תמיד; ירידה רק כשהיא משמעותית, כדי לא להציף
-      if (!up && (oldAgorot - newAgorot) / oldAgorot < SIGNIFICANT_DROP) continue;
+      if (!up && (oldAgorot - newAgorot) / oldAgorot < SIGNIFICANT_DROP)
+        continue;
       const key = `${up ? "up" : "down"}:${item.customerId}:${supplierId}:${productId}:${newAgorot}`;
       if (!out.has(key))
         out.set(key, {
@@ -261,7 +336,12 @@ export function priceChangeNotifications(change: PriceChange, items: WatchedItem
         });
       continue;
     }
-    if (!item.delivers || item.paidAgorot === null || newAgorot >= item.paidAgorot) continue;
+    if (
+      !item.delivers ||
+      item.paidAgorot === null ||
+      newAgorot >= item.paidAgorot
+    )
+      continue;
     if (oldAgorot !== null && oldAgorot < item.paidAgorot) continue; // כבר היה זול יותר, הלקוח יודע
     // זול ליחידה אבל לא משתלם אחרי משלוח ומינימום הזמנה: לא מתריעים
     if (item.switchCost && !item.switchCost.worthIt) continue;
@@ -279,7 +359,9 @@ export function priceChangeNotifications(change: PriceChange, items: WatchedItem
       kind: "CHEAPER_SUPPLIER",
       title: `נמצא מחיר זול יותר ל${productName}`,
       body: `${supplierName} מוכר ב-${price(newAgorot)}, ואתם משלמים היום ${price(item.paidAgorot)}.${
-        item.switchCost ? ` כולל מינימום הזמנה: חיסכון של ${shekels(saving)} בחודש.` : ""
+        item.switchCost
+          ? ` כולל מינימום הזמנה: חיסכון של ${shekels(saving)} בחודש.`
+          : ""
       }`,
       href,
       savingsAgorot: saving,
@@ -304,7 +386,13 @@ export async function notifyPriceChange(change: PriceChange) {
             currentSupplierId: true,
             deliveriesPerMonth: true,
             customer: { select: { regionId: true, lat: true, lng: true } },
-            items: { select: { productId: true, monthlyQuantity: true, currentUnitPriceAgorot: true } },
+            items: {
+              select: {
+                productId: true,
+                monthlyQuantity: true,
+                currentUnitPriceAgorot: true,
+              },
+            },
           },
         },
       },
@@ -313,16 +401,36 @@ export async function notifyPriceChange(change: PriceChange) {
       where: { id: change.supplierId },
       select: {
         minOrderAgorot: true,
-        deliveryZones: { select: { regionId: true, feeAgorot: true, freeAboveAgorot: true } },
-        deliveryAreas: { select: { lat: true, lng: true, radiusKm: true, shape: true, polygon: true } },
-        priceTiers: { orderBy: { minMonthlyAgorot: "asc" }, take: 1, select: { id: true } },
+        deliveryZones: {
+          select: { regionId: true, feeAgorot: true, freeAboveAgorot: true },
+        },
+        deliveryAreas: {
+          select: {
+            lat: true,
+            lng: true,
+            radiusKm: true,
+            shape: true,
+            polygon: true,
+          },
+        },
+        priceTiers: {
+          orderBy: { minMonthlyAgorot: "asc" },
+          take: 1,
+          select: { id: true },
+        },
         offers: {
           where: { available: true },
           select: {
             productId: true,
             prices: {
               where: { status: "LIVE" },
-              select: { tierId: true, unitPriceAgorot: true, kind: true, validFrom: true, validTo: true },
+              select: {
+                tierId: true,
+                unitPriceAgorot: true,
+                kind: true,
+                validFrom: true,
+                validTo: true,
+              },
             },
           },
         },
@@ -337,27 +445,51 @@ export async function notifyPriceChange(change: PriceChange) {
   for (const o of supplier.offers) {
     const points = o.prices
       .filter((p) => p.tierId === baseTier)
-      .map((p) => ({ ...p, supplierId: change.supplierId, productId: o.productId }));
+      .map((p) => ({
+        ...p,
+        supplierId: change.supplierId,
+        productId: o.productId,
+      }));
     const price = priceAt(points, priceNow);
     // כמה אריזות לאותו מוצר: המחיר הזול לק״ג
-    if (price !== null && price < (prices.get(o.productId) ?? Infinity)) prices.set(o.productId, price);
+    if (price !== null && price < (prices.get(o.productId) ?? Infinity))
+      prices.set(o.productId, price);
   }
-  prices.set(change.productId, Math.min(prices.get(change.productId) ?? Infinity, change.newAgorot));
+  prices.set(
+    change.productId,
+    Math.min(prices.get(change.productId) ?? Infinity, change.newAgorot),
+  );
   const zones = new Map(supplier.deliveryZones.map((z) => [z.regionId, z]));
-  const coverage = { areas: supplier.deliveryAreas, regionIds: [...zones.keys()] };
+  const coverage = {
+    areas: supplier.deliveryAreas,
+    regionIds: [...zones.keys()],
+  };
 
   const now = new Date();
   const list = priceChangeNotifications(
     change,
     items.map((i) => {
       const { regionId, lat, lng } = i.basket.customer;
-      const reaches = servesCustomer(coverage, { regionId, point: lat != null && lng != null ? { lat, lng } : null });
+      const reaches = servesCustomer(coverage, {
+        regionId,
+        point: lat != null && lng != null ? { lat, lng } : null,
+      });
       // המשלוח חינם; האזור הכללי (אם יש) משמש רק לתנאים הישנים, ובלעדיו התנאים ריקים
-      const zone = reaches ? (zones.get(regionId) ?? { feeAgorot: 0, freeAboveAgorot: null }) : undefined;
+      const zone = reaches
+        ? (zones.get(regionId) ?? { feeAgorot: 0, freeAboveAgorot: null })
+        : undefined;
       const lines = i.basket.items.flatMap((b) => {
         const price = prices.get(b.productId);
-        return price !== undefined && b.currentUnitPriceAgorot !== null && price < b.currentUnitPriceAgorot
-          ? [{ quantity: b.monthlyQuantity, unitPriceAgorot: price, paidAgorot: b.currentUnitPriceAgorot }]
+        return price !== undefined &&
+          b.currentUnitPriceAgorot !== null &&
+          price < b.currentUnitPriceAgorot
+          ? [
+              {
+                quantity: b.monthlyQuantity,
+                unitPriceAgorot: price,
+                paidAgorot: b.currentUnitPriceAgorot,
+              },
+            ]
           : [];
       });
       return {
@@ -392,7 +524,8 @@ export async function notifyPriceChange(change: PriceChange) {
           ? savingsGroup(n.customerId!, now)
           : {
               key: `prices:${n.customerId}:${change.supplierId}:${israelDay(now)}`,
-              title: (count: number) => `${change.supplierName} שינה ${count} מחירים של מוצרים שאתם קונים`,
+              title: (count: number) =>
+                `${change.supplierName} שינה ${count} מחירים של מוצרים שאתם קונים`,
             },
     })),
   );
@@ -430,4 +563,5 @@ export const NOTIFICATION_ICON: Record<NotificationKind, string> = {
   GUARANTEE_BREACH: "⚠️",
   GUARANTEE_CHANGE_REQUESTED: "🔒",
   GUARANTEE_CHANGE_DECIDED: "🔒",
+  ORDER_FEEDBACK_REQUEST: "📦",
 };

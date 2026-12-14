@@ -1,4 +1,8 @@
-import type { NotificationCategory, NotificationFrequency, NotificationKind } from "@prisma/client";
+import type {
+  NotificationCategory,
+  NotificationFrequency,
+  NotificationKind,
+} from "@prisma/client";
 
 /** לאיזו קבוצה כל סוג התראה שייך. הקבוצה קובעת מה המשתמש יכול לכבות ואיך הוא מקבל אותה */
 export const CATEGORY_OF: Record<NotificationKind, NotificationCategory> = {
@@ -24,6 +28,7 @@ export const CATEGORY_OF: Record<NotificationKind, NotificationCategory> = {
   OFFER_CANCELLED: "OFFERS",
   OFFER_EXPIRED: "OFFERS",
   GUARANTEE_CHANGE_DECIDED: "OFFERS",
+  ORDER_FEEDBACK_REQUEST: "OFFERS",
   // הזדמנויות
   CHEAPER_SUPPLIER: "SAVINGS",
   INVOICE_SAVINGS: "SAVINGS",
@@ -40,45 +45,71 @@ export const CATEGORY_OF: Record<NotificationKind, NotificationCategory> = {
   NEW_DEAL: "MARKETING",
 };
 
-export const CATEGORIES: readonly NotificationCategory[] = ["CRITICAL", "OFFERS", "SAVINGS", "PRICES", "MARKETING"];
+export const CATEGORIES: readonly NotificationCategory[] = [
+  "CRITICAL",
+  "OFFERS",
+  "SAVINGS",
+  "PRICES",
+  "MARKETING",
+];
 
 type Org = "CUSTOMER" | "SUPPLIER";
 
-export const CATEGORY_LABEL: Record<Org, Record<NotificationCategory, { title: string; description: string }>> = {
+export const CATEGORY_LABEL: Record<
+  Org,
+  Record<NotificationCategory, { title: string; description: string }>
+> = {
   CUSTOMER: {
     CRITICAL: {
       title: "התראות חשובות",
-      description: "הצעה שעומדת לפוג, ספק שלא ענה בזמן, שינויים בחשבון. תמיד נשלחות.",
+      description:
+        "הצעה שעומדת לפוג, ספק שלא ענה בזמן, שינויים בחשבון. תמיד נשלחות.",
     },
-    OFFERS: { title: "הצעות מספקים", description: "ספק ענה לפנייה או לבקשת השוואה, או ביטל הצעה." },
+    OFFERS: {
+      title: "הצעות מספקים",
+      description: "ספק ענה לפנייה או לבקשת השוואה, או ביטל הצעה.",
+    },
     SAVINGS: {
       title: "הזדמנויות לחיסכון",
-      description: "ספק שמוכר זול ממה שאתם משלמים, חיסכון שנמצא בחשבונית, הדוח החודשי. מרוכזות בהודעה אחת ליום.",
+      description:
+        "ספק שמוכר זול ממה שאתם משלמים, חיסכון שנמצא בחשבונית, הדוח החודשי. מרוכזות בהודעה אחת ליום.",
     },
     PRICES: {
       title: "עדכוני מחירים",
-      description: "הספק שלכם העלה מחיר או הוריד אותו משמעותית, או לא עדכן מחירים הרבה זמן.",
+      description:
+        "הספק שלכם העלה מחיר או הוריד אותו משמעותית, או לא עדכן מחירים הרבה זמן.",
     },
     MARKETING: {
       title: "מבצעים של ספקים",
-      description: "מבצע חדש של ספק על מוצר שנמצא בסל שלכם. מופיע במערכת, ובאימייל רק אם תבחרו.",
+      description:
+        "מבצע חדש של ספק על מוצר שנמצא בסל שלכם. מופיע במערכת, ובאימייל רק אם תבחרו.",
     },
   },
   SUPPLIER: {
     CRITICAL: {
       title: "התראות חשובות",
-      description: "פנייה שמחכה לתשובה, אישור מחירים ומסמכים, דיווחים ושינויים בחשבון. תמיד נשלחות.",
+      description:
+        "פנייה שמחכה לתשובה, אישור מחירים ומסמכים, דיווחים ושינויים בחשבון. תמיד נשלחות.",
     },
     OFFERS: {
       title: "פניות מלקוחות",
-      description: "פנייה או בקשת השוואה חדשה, לקוח שקיבל, דחה או ביטל, הצעה שפגה.",
+      description:
+        "פנייה או בקשת השוואה חדשה, לקוח שקיבל, דחה או ביטל, הצעה שפגה.",
     },
-    SAVINGS: { title: "הזדמנויות", description: "עסקים חדשים שראו את המחירים שלכם, וביקוש עולה למוצרים באזור שלכם." },
+    SAVINGS: {
+      title: "הזדמנויות",
+      description:
+        "עסקים חדשים שראו את המחירים שלכם, וביקוש עולה למוצרים באזור שלכם.",
+    },
     PRICES: {
       title: "המחירון שלכם",
-      description: "מוצרים שיקרים ביחס לשוק, ותזכורת לעדכן מחירים או אזורי חלוקה. פעם בשבוע.",
+      description:
+        "מוצרים שיקרים ביחס לשוק, ותזכורת לעדכן מחירים או אזורי חלוקה. פעם בשבוע.",
     },
-    MARKETING: { title: "הודעות שיווקיות", description: "עדכונים על המערכת ועל אפשרויות חדשות. רק אם תבחרו." },
+    MARKETING: {
+      title: "הודעות שיווקיות",
+      description: "עדכונים על המערכת ועל אפשרויות חדשות. רק אם תבחרו.",
+    },
   },
 };
 
@@ -90,7 +121,10 @@ export const FREQUENCY_LABEL: Record<NotificationFrequency, string> = {
 };
 
 /** מה אפשר לבחור לאימייל בכל קבוצה (הראשון ברשימה הוא ברירת המחדל) */
-export const EMAIL_OPTIONS: Record<NotificationCategory, readonly NotificationFrequency[]> = {
+export const EMAIL_OPTIONS: Record<
+  NotificationCategory,
+  readonly NotificationFrequency[]
+> = {
   CRITICAL: ["INSTANT"],
   OFFERS: ["INSTANT", "OFF"],
   SAVINGS: ["DAILY", "INSTANT", "OFF"],
@@ -110,16 +144,26 @@ export function defaultPref(category: NotificationCategory): Pref {
 }
 
 /** ההעדפה שבתוקף: חשובות תמיד דולקות, ובחירה שלא קיימת בקבוצה חוזרת לברירת המחדל */
-export function effectivePref(category: NotificationCategory, saved?: Partial<Pref> | null): Pref {
+export function effectivePref(
+  category: NotificationCategory,
+  saved?: Partial<Pref> | null,
+): Pref {
   if (category === "CRITICAL") return defaultPref("CRITICAL");
   const base = defaultPref(category);
-  const email = saved?.email && EMAIL_OPTIONS[category].includes(saved.email) ? saved.email : base.email;
+  const email =
+    saved?.email && EMAIL_OPTIONS[category].includes(saved.email)
+      ? saved.email
+      : base.email;
   return { inApp: saved?.inApp ?? base.inApp, email };
 }
 
 /** הקבוצות שהמשתמש כיבה במערכת (לסינון רשימת ההתראות והמונה) */
 export function hiddenCategories(
-  saved: { category: NotificationCategory; inApp: boolean; email: NotificationFrequency }[],
+  saved: {
+    category: NotificationCategory;
+    inApp: boolean;
+    email: NotificationFrequency;
+  }[],
 ) {
   return CATEGORIES.filter(
     (c) =>

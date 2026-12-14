@@ -1,8 +1,15 @@
+import { legacyReviewsEnabled } from "@/lib/ratings/flags";
 import { restrictedProductIds } from "@/lib/buying-account";
 import { servingSupplierIds } from "@/lib/coverage";
 import { db } from "@/lib/db";
 import { kosherOfferWhere } from "@/lib/kosher";
-import { exactPackAgorot, minBaseQuantity, minOrderLabel, nominalPackSize, packLabel } from "@/lib/pack";
+import {
+  exactPackAgorot,
+  minBaseQuantity,
+  minOrderLabel,
+  nominalPackSize,
+  packLabel,
+} from "@/lib/pack";
 import { volumeScale } from "./optimize";
 import { offerChangeNote } from "@/lib/supplier/offer-changes";
 import type { BasketLine, SupplierInput } from "./types";
@@ -17,11 +24,16 @@ export const MIN_REVIEWS_FOR_RATING = 5;
 export async function loadEngineInput(basketId: string, now = new Date()) {
   const basket = await db.basket.findUniqueOrThrow({
     where: { id: basketId },
-    include: { customer: true, items: { include: { product: { include: { category: true } } } } },
+    include: {
+      customer: true,
+      items: { include: { product: { include: { category: true } } } },
+    },
   });
   // חשבון קנייה של ספק: בלי מחירי מתחרים על מוצרים שהספק עצמו מוכר (המוצר יופיע כלא זמין)
   const restricted = await restrictedProductIds(basket.customerId);
-  const productIds = basket.items.map((i) => i.productId).filter((id) => !restricted.has(id));
+  const productIds = basket.items
+    .map((i) => i.productId)
+    .filter((id) => !restricted.has(id));
   const serving = await servingSupplierIds(basket.customer);
   // עסק שדורש כשרות: רק מוצרים שעונים על הדרישה (לפי המוצר, או ברירת המחדל של הספק)
   const kosher = kosherOfferWhere(basket.customer.kosherRequired);
@@ -29,7 +41,9 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
   const suppliers = await db.supplier.findMany({
     where: {
       id: { in: serving },
-      offers: { some: { productId: { in: productIds }, available: true, ...kosher } },
+      offers: {
+        some: { productId: { in: productIds }, available: true, ...kosher },
+      },
     },
     include: {
       deliveryZones: { where: { regionId: basket.customer.regionId } },
@@ -50,7 +64,12 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
           },
         },
       },
-      reviews: { where: { status: "PUBLISHED" }, select: { overall: true } },
+      // הביקורות הישנות (8 ציונים) כבויות: בלי LEGACY_REVIEWS=1 הן לא נטענות ולא משפיעות על הדירוג
+      reviews: {
+        where: { status: "PUBLISHED" },
+        select: { overall: true },
+        ...(legacyReviewsEnabled() ? {} : { take: 0 }),
+      },
     },
   });
 
@@ -75,8 +94,15 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
       rating,
       reliability: s.reliability,
       // ספק שמגיע לפי אזור על המפה אולי בלי אזור כללי; המשלוח חינם בכל מקרה
-      delivery: { feeAgorot: zone?.feeAgorot ?? 0, freeAboveAgorot: zone?.freeAboveAgorot ?? null },
-      tiers: s.priceTiers.map((t) => ({ id: t.id, name: t.name, minMonthlyAgorot: t.minMonthlyAgorot })),
+      delivery: {
+        feeAgorot: zone?.feeAgorot ?? 0,
+        freeAboveAgorot: zone?.freeAboveAgorot ?? null,
+      },
+      tiers: s.priceTiers.map((t) => ({
+        id: t.id,
+        name: t.name,
+        minMonthlyAgorot: t.minMonthlyAgorot,
+      })),
       offers: s.offers.map((o) => {
         const prices: SupplierInput["offers"][number]["prices"] = {};
         // מבצע בתוקף גובר על מחיר רגיל אם הוא זול יותר; אחרת המחיר העדכני ביותר
@@ -125,7 +151,8 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
           },
           prices,
           quantityDeal:
-            o.quantityDeal && (!o.quantityDeal.validTo || o.quantityDeal.validTo > now)
+            o.quantityDeal &&
+            (!o.quantityDeal.validTo || o.quantityDeal.validTo > now)
               ? {
                   minPerOrder: o.quantityDeal.minPerOrder,
                   minPacks: o.quantityDeal.minPacks,
@@ -139,8 +166,15 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
     };
   });
 
-  const currentCostAgorot = basket.items.every((i) => i.currentUnitPriceAgorot !== null)
-    ? Math.round(basket.items.reduce((sum, i) => sum + i.monthlyQuantity * (i.currentUnitPriceAgorot ?? 0), 0))
+  const currentCostAgorot = basket.items.every(
+    (i) => i.currentUnitPriceAgorot !== null,
+  )
+    ? Math.round(
+        basket.items.reduce(
+          (sum, i) => sum + i.monthlyQuantity * (i.currentUnitPriceAgorot ?? 0),
+          0,
+        ),
+      )
     : null;
 
   return {
@@ -151,7 +185,11 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
       preference: basket.customer.preference,
       deliveriesPerMonth: basket.deliveriesPerMonth,
       // לפי הגבול התחתון של הטווח, כדי לא להבטיח מחירים שהלקוח לא בטוח זכאי להם
-      volumeScale: volumeScale(lines, supplierInputs, basket.monthlyVolumeMinAgorot),
+      volumeScale: volumeScale(
+        lines,
+        supplierInputs,
+        basket.monthlyVolumeMinAgorot,
+      ),
       currentCostAgorot,
     },
   };

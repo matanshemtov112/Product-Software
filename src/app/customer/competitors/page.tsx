@@ -1,17 +1,21 @@
 import { VerifiedBadge } from "@/components/verified-badge";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Stars } from "@/components/stars";
+import { TrustList } from "@/components/trust-signals";
+import { trustData } from "@/lib/ratings/trust";
 import { requireRole } from "@/lib/auth/current";
 import { supplierPriceList, suppliersServing } from "@/lib/customer/catalog";
 import { findCompetitors } from "@/lib/customer/competitors";
 import { customerForUser } from "@/lib/customer/quotes";
-import { db } from "@/lib/db";
-import { MIN_REVIEWS_FOR_RATING } from "@/lib/engine/load";
 import { shekels, UNIT_LABEL } from "@/lib/format";
 
-const domains = (s: { allCategories: boolean; categories: { category: { name: string } }[] }) =>
-  s.allCategories ? "כל התחומים" : s.categories.map((c) => c.category.name).join(", ");
+const domains = (s: {
+  allCategories: boolean;
+  categories: { category: { name: string } }[];
+}) =>
+  s.allCategories
+    ? "כל התחומים"
+    : s.categories.map((c) => c.category.name).join(", ");
 
 function pct(n: number) {
   const rounded = Math.round(Math.abs(n));
@@ -19,7 +23,11 @@ function pct(n: number) {
   return n < 0 ? `זול ב-${rounded}% בממוצע` : `יקר ב-${rounded}% בממוצע`;
 }
 
-export default async function Competitors({ searchParams }: { searchParams: Promise<{ supplier?: string }> }) {
+export default async function Competitors({
+  searchParams,
+}: {
+  searchParams: Promise<{ supplier?: string }>;
+}) {
   const { supplier: supplierId } = await searchParams;
   const session = await requireRole("CUSTOMER");
   const customer = await customerForUser(session.userId);
@@ -31,8 +39,8 @@ export default async function Competitors({ searchParams }: { searchParams: Prom
         <div>
           <h1 className="text-2xl font-bold">מתחרים לספק שלי</h1>
           <p className="text-sm text-muted">
-            בחרו את הספק שאתם עובדים איתו היום, ונראה לכם אילו ספקים באזור {customer.region.name} מוכרים את אותם מוצרים
-            ובכמה.
+            בחרו את הספק שאתם עובדים איתו היום, ונראה לכם אילו ספקים באזור{" "}
+            {customer.region.name} מוכרים את אותם מוצרים ובכמה.
           </p>
         </div>
         <ul className="grid gap-3 sm:grid-cols-2">
@@ -61,26 +69,23 @@ export default async function Competitors({ searchParams }: { searchParams: Prom
   const mine = current && (await supplierPriceList(current.id, customer.id));
   if (!current || !mine) notFound();
   const others = suppliers.filter((s) => s.id !== current.id);
-  const [lists, ratings] = await Promise.all([
+  const [lists, trust] = await Promise.all([
     Promise.all(others.map((s) => supplierPriceList(s.id, customer.id))),
-    db.review.groupBy({
-      by: ["supplierId"],
-      where: { status: "PUBLISHED", supplierId: { in: others.map((s) => s.id) } },
-      _avg: { overall: true },
-      _count: true,
-    }),
+    trustData(others.map((s) => s.id)),
   ]);
   const competitors = findCompetitors(
     mine,
     lists.filter((l) => l !== null),
   );
   const info = new Map(others.map((s) => [s.id, s]));
-  const rating = new Map(ratings.map((r) => [r.supplierId, r]));
 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link href="/customer/competitors" className="text-sm text-muted hover:text-foreground">
+        <Link
+          href="/customer/competitors"
+          className="text-sm text-muted hover:text-foreground"
+        >
           → בחירת ספק אחר
         </Link>
         <h1 className="text-2xl font-bold">מי מתחרה ב{current.companyName}?</h1>
@@ -104,10 +109,11 @@ export default async function Competitors({ searchParams }: { searchParams: Prom
       <ol className="flex flex-col gap-3">
         {competitors.map((c, index) => {
           const s = info.get(c.supplierId)!;
-          const r = rating.get(c.supplierId);
-          const avg = r && r._count >= MIN_REVIEWS_FOR_RATING ? r._avg.overall : null;
           return (
-            <li key={c.supplierId} className="rounded-lg border border-border bg-surface p-4">
+            <li
+              key={c.supplierId}
+              className="rounded-lg border border-border bg-surface p-4"
+            >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <p className="font-semibold">
@@ -115,51 +121,68 @@ export default async function Competitors({ searchParams }: { searchParams: Prom
                     <VerifiedBadge supplierId={c.supplierId} />
                   </p>
                   <p className="text-xs text-muted">{domains(s)}</p>
+                  <TrustList
+                    data={trust.get(c.supplierId)!}
+                    className="mt-1 text-xs text-muted"
+                  />
                 </div>
                 <div className="flex flex-col items-end gap-0.5 text-sm">
-                  <span className={c.avgDiffPct < 0 ? "font-semibold text-good" : "text-muted"}>
+                  <span
+                    className={
+                      c.avgDiffPct < 0
+                        ? "font-semibold text-good"
+                        : "text-muted"
+                    }
+                  >
                     {pct(c.avgDiffPct)}
                   </span>
-                  {avg ? (
-                    <span className="flex items-center gap-1 text-xs text-muted">
-                      <Stars value={avg} size={13} /> {avg.toFixed(1)}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-muted">עוד אין מספיק דירוגים</span>
-                  )}
                 </div>
               </div>
               <p className="mt-2 text-sm">
-                מוכר {c.lines.length} מתוך {mine.items.filter((i) => i.priceAgorot != null).length} המוצרים של{" "}
-                {current.companyName},{" "}
-                {c.cheaperCount ? `וזול יותר ב-${c.cheaperCount} מהם.` : "אבל לא זול יותר באף אחד מהם."}
+                מוכר {c.lines.length} מתוך{" "}
+                {mine.items.filter((i) => i.priceAgorot != null).length} המוצרים
+                של {current.companyName},{" "}
+                {c.cheaperCount
+                  ? `וזול יותר ב-${c.cheaperCount} מהם.`
+                  : "אבל לא זול יותר באף אחד מהם."}
               </p>
               <div className="mt-2 overflow-x-auto">
                 <table className="w-full min-w-[420px] text-sm">
                   <thead className="text-xs text-muted">
                     <tr>
                       <th className="py-1 text-start font-normal">מוצר</th>
-                      <th className="py-1 text-start font-normal">{current.companyName}</th>
-                      <th className="py-1 text-start font-normal">{c.supplierName}</th>
+                      <th className="py-1 text-start font-normal">
+                        {current.companyName}
+                      </th>
+                      <th className="py-1 text-start font-normal">
+                        {c.supplierName}
+                      </th>
                       <th className="py-1 text-start font-normal">הפרש</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {c.lines.map((l) => {
                       const diff = l.competitorAgorot - l.currentAgorot;
-                      const unit = UNIT_LABEL[l.unit as keyof typeof UNIT_LABEL];
+                      const unit =
+                        UNIT_LABEL[l.unit as keyof typeof UNIT_LABEL];
                       return (
                         <tr key={l.productId}>
                           <td className="py-1.5">{l.productName}</td>
-                          <td className={`py-1.5 ${diff < 0 ? "text-muted line-through" : ""}`}>
+                          <td
+                            className={`py-1.5 ${diff < 0 ? "text-muted line-through" : ""}`}
+                          >
                             {shekels(l.currentAgorot, 2)} / {unit}
                           </td>
                           <td className="py-1.5">
                             {shekels(l.competitorAgorot, 2)} / {unit}
                           </td>
-                          <td className={`py-1.5 ${diff < 0 ? "font-medium text-good" : "text-muted"}`}>
+                          <td
+                            className={`py-1.5 ${diff < 0 ? "font-medium text-good" : "text-muted"}`}
+                          >
                             <bdi dir="ltr">
-                              {diff === 0 ? "—" : `${diff < 0 ? "−" : "+"}${shekels(Math.abs(diff), 2)}`}
+                              {diff === 0
+                                ? "—"
+                                : `${diff < 0 ? "−" : "+"}${shekels(Math.abs(diff), 2)}`}
                             </bdi>
                           </td>
                         </tr>

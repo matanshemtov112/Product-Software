@@ -15,7 +15,11 @@ import { switchSide } from "@/lib/auth/actions";
 
 export const dynamic = "force-dynamic";
 
-export default async function CustomerLayout({ children }: { children: React.ReactNode }) {
+export default async function CustomerLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const session = await requireRole("CUSTOMER");
   kickNotificationJobs();
   const customer = await customerForUser(session.userId);
@@ -27,14 +31,22 @@ export default async function CustomerLayout({ children }: { children: React.Rea
     return (
       <div className="mx-auto flex max-w-2xl flex-col gap-4">
         <div>
-          <p className="text-sm text-muted">ברוכים הבאים, {customer.businessName}</p>
+          <p className="text-sm text-muted">
+            ברוכים הבאים, {customer.businessName}
+          </p>
           <h1 className="text-2xl font-bold">איזו מסעדה אתם?</h1>
           <p className="text-sm text-muted">
-            לפי סוג המסעדה נציע לכם רשימת מוצרים סטנדרטית, אם עוד אין לכם רשימה משלכם.
+            לפי סוג המסעדה נציע לכם רשימת מוצרים סטנדרטית, אם עוד אין לכם רשימה
+            משלכם.
           </p>
         </div>
         <div className="rounded-lg border border-border bg-surface p-5">
-          <CuisinePicker cuisines={[...CUISINES]} initial={null} submitLabel="המשך" next="new" />
+          <CuisinePicker
+            cuisines={[...CUISINES]}
+            initial={null}
+            submitLabel="המשך"
+            next="new"
+          />
         </div>
       </div>
     );
@@ -55,27 +67,54 @@ export default async function CustomerLayout({ children }: { children: React.Rea
     ]);
   }
 
-  const [saved, inquiryReplies, matchReplies, reviewsAboutMe, unread, agreements] = await Promise.all([
-    db.basket.findMany({
-      where: { customerId: customer.id, savedAt: { not: null } },
-      select: { id: true, name: true, runs: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 } },
-      orderBy: { savedAt: "asc" },
-    }),
-    db.negotiationRequest.count({
-      where: { customerId: customer.id, status: { in: ["OFFERED", "CLOSED"] }, customerHiddenAt: null },
-    }),
-    db.matchRequest.count({ where: { customerId: customer.id, status: "ANSWERED", customerHiddenAt: null } }),
-    db.customerReview.count({ where: { customerId: customer.id } }),
-    db.notification.count({
-      where: { customerId: customer.id, read: false, ...(await visibleFilter(session.userId)) },
-    }),
-    db.priceGuarantee.count({ where: { customerId: customer.id, guaranteedUntil: { gt: new Date() } } }),
-  ]);
+  const [saved, inquiryReplies, matchReplies, unread, agreements] =
+    await Promise.all([
+      db.basket.findMany({
+        where: { customerId: customer.id, savedAt: { not: null } },
+        select: {
+          id: true,
+          name: true,
+          runs: {
+            select: { createdAt: true },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
+        },
+        orderBy: { savedAt: "asc" },
+      }),
+      db.negotiationRequest.count({
+        where: {
+          customerId: customer.id,
+          status: { in: ["OFFERED", "CLOSED"] },
+          customerHiddenAt: null,
+        },
+      }),
+      db.matchRequest.count({
+        where: {
+          customerId: customer.id,
+          status: "ANSWERED",
+          customerHiddenAt: null,
+        },
+      }),
+      db.notification.count({
+        where: {
+          customerId: customer.id,
+          read: false,
+          ...(await visibleFilter(session.userId)),
+        },
+      }),
+      db.priceGuarantee.count({
+        where: { customerId: customer.id, guaranteedUntil: { gt: new Date() } },
+      }),
+    ]);
 
   const teamRole = await teamRoleOf(session.userId);
 
   return (
-    <div data-lacks={lacking(teamRole)} className="flex flex-col gap-6 md:flex-row md:items-start">
+    <div
+      data-lacks={lacking(teamRole)}
+      className="flex flex-col gap-6 md:flex-row md:items-start"
+    >
       <aside className="rounded-lg border border-border bg-surface p-2 md:sticky md:top-4 md:border-0 md:bg-transparent md:p-0 md:shadow-none md:w-60 md:shrink-0">
         <CustomerSidebar
           businessName={customer.businessName}
@@ -83,10 +122,13 @@ export default async function CustomerLayout({ children }: { children: React.Rea
           saved={saved.map((b) => ({
             id: b.id,
             name: b.name,
-            checkedDaysAgo: b.runs[0] ? Math.floor((Date.now() - b.runs[0].createdAt.getTime()) / 86_400_000) : null,
+            checkedDaysAgo: b.runs[0]
+              ? Math.floor(
+                  (Date.now() - b.runs[0].createdAt.getTime()) / 86_400_000,
+                )
+              : null,
           }))}
           replies={inquiryReplies + matchReplies}
-          reviewsAboutMe={reviewsAboutMe}
           unread={unread}
           agreements={agreements}
         />
@@ -95,8 +137,9 @@ export default async function CustomerLayout({ children }: { children: React.Rea
         {customer.ownerSupplierId && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-accent bg-accent-soft px-4 py-2 text-sm">
             <span>
-              אתם בצד הקנייה של <span className="font-medium">{customer.businessName}</span>: קונים מספקים אחרים כמו כל
-              עסק.
+              אתם בצד הקנייה של{" "}
+              <span className="font-medium">{customer.businessName}</span>:
+              קונים מספקים אחרים כמו כל עסק.
             </span>
             <form action={switchSide}>
               <button className="rounded-full border border-accent bg-surface px-3 py-1 font-medium text-accent hover:bg-background">
@@ -105,12 +148,20 @@ export default async function CustomerLayout({ children }: { children: React.Rea
             </form>
           </div>
         )}
-        {teamRole && teamRole !== "MANAGER" && ROLE_DESCRIPTION.CUSTOMER[teamRole] && (
-          <p data-role-note className="rounded-md border border-border bg-surface px-4 py-2 text-sm text-muted">
-            אתם מחוברים בתפקיד <span className="font-medium text-foreground">{ROLE_LABEL[teamRole]}</span>:{" "}
-            {ROLE_DESCRIPTION.CUSTOMER[teamRole]}.
-          </p>
-        )}
+        {teamRole &&
+          teamRole !== "MANAGER" &&
+          ROLE_DESCRIPTION.CUSTOMER[teamRole] && (
+            <p
+              data-role-note
+              className="rounded-md border border-border bg-surface px-4 py-2 text-sm text-muted"
+            >
+              אתם מחוברים בתפקיד{" "}
+              <span className="font-medium text-foreground">
+                {ROLE_LABEL[teamRole]}
+              </span>
+              : {ROLE_DESCRIPTION.CUSTOMER[teamRole]}.
+            </p>
+          )}
         {children}
       </div>
     </div>

@@ -64,7 +64,7 @@ describe("rankSuppliers", () => {
     const [r] = rankSuppliers([row("a", 3, 1100, 1000)], 10, "BALANCED");
     expect(r.reasons[0]).toBe("מכסה 3 מתוך 10 מוצרים: ירקות");
     expect(r.reasons[1]).toContain("10.0%");
-    expect(r.reasons).toContain("עוד אין מספיק דירוגים");
+    expect(r.reasons.some((x) => x.includes("דירוג"))).toBe(false);
     expect(r.reasons).toContain("משלוח חינם");
   });
 });

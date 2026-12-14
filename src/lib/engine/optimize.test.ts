@@ -178,10 +178,12 @@ describe("optimizeBasket", () => {
       expect(r.recommended!.explanation.join(" ")).toContain("₪250");
     });
 
-    it("uses the neutral rating for suppliers without reviews", () => {
+    it("doesn't show the neutral rating as if it was measured", () => {
       const fresh = supplier("C", { basket: 10000 }, { rating: null, reliability: 0.85 });
       const r = optimizeBasket(lines, [fresh], { ...opts, neutralRating: 4 });
-      expect(r.recommended!.explanation.join(" ")).toContain("4.0/5");
+      const text = r.recommended!.explanation.join(" ");
+      expect(text).not.toContain("4.0/5");
+      expect(text).toContain("אמינות 85%");
     });
   });
 

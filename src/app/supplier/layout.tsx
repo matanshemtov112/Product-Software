@@ -1,3 +1,4 @@
+import { legacyReviewsEnabled } from "@/lib/ratings/flags";
 import { closeUnanswered, remindUnanswered } from "@/lib/inquiry-deadlines";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -17,14 +18,19 @@ import { isVerified } from "@/lib/verification";
 export const dynamic = "force-dynamic";
 
 const STATUS_NOTE = {
-  PENDING: "החשבון ממתין לאישור צוות הפלטפורמה. אפשר כבר לבנות את רשימת המוצרים; היא תופיע בהשוואות אחרי האישור.",
+  PENDING:
+    "החשבון ממתין לאישור צוות הפלטפורמה. אפשר כבר לבנות את רשימת המוצרים; היא תופיע בהשוואות אחרי האישור.",
   REJECTED: "החשבון לא אושר. לפרטים נא לפנות לצוות הפלטפורמה.",
   SUSPENDED:
     "החשבון מושעה, ולקוחות לא רואים אתכם בהשוואות. אם ההשעיה בגלל דיווחים על הפרת מחיר, עדכנו את המחירים, וצוות הפלטפורמה יבדוק.",
   APPROVED: null,
 } as const;
 
-export default async function SupplierLayout({ children }: { children: React.ReactNode }) {
+export default async function SupplierLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const session = await requireRole("SUPPLIER");
   kickNotificationJobs();
   const supplier = await supplierForUser(session.userId);
@@ -38,25 +44,49 @@ export default async function SupplierLayout({ children }: { children: React.Rea
     return (
       <div className="mx-auto flex max-w-2xl flex-col gap-4">
         <div>
-          <p className="text-sm text-muted">ברוכים הבאים, {supplier.companyName}</p>
+          <p className="text-sm text-muted">
+            ברוכים הבאים, {supplier.companyName}
+          </p>
           <h1 className="text-2xl font-bold">באילו תחומים אתם עובדים?</h1>
           <p className="text-sm text-muted">
-            נציג לכם רק את סוגי המוצרים מהתחומים שתבחרו. אפשר לשנות את זה בכל זמן בפרטי הפרופיל.
+            נציג לכם רק את סוגי המוצרים מהתחומים שתבחרו. אפשר לשנות את זה בכל
+            זמן בפרטי הפרופיל.
           </p>
         </div>
         <div className="rounded-lg border border-border bg-surface p-5">
-          <DomainPicker tree={tree} initialIds={[]} initialAll={false} submitLabel="המשך לרשימת המוצרים" />
+          <DomainPicker
+            tree={tree}
+            initialIds={[]}
+            initialAll={false}
+            submitLabel="המשך לרשימת המוצרים"
+          />
         </div>
       </div>
     );
   }
 
-  const [categories, newInquiries, newMatches, unread, ratingAgg, areaCount, agreements] = await Promise.all([
+  const [
+    categories,
+    newInquiries,
+    newMatches,
+    unread,
+    ratingAgg,
+    areaCount,
+    agreements,
+  ] = await Promise.all([
     categoryCounts(supplier.id),
-    db.negotiationRequest.count({ where: { supplierId: supplier.id, status: "SENT" } }),
-    db.matchRequest.count({ where: { supplierId: supplier.id, status: "SENT" } }),
+    db.negotiationRequest.count({
+      where: { supplierId: supplier.id, status: "SENT" },
+    }),
+    db.matchRequest.count({
+      where: { supplierId: supplier.id, status: "SENT" },
+    }),
     db.notification.count({
-      where: { supplierId: supplier.id, read: false, ...(await visibleFilter(session.userId)) },
+      where: {
+        supplierId: supplier.id,
+        read: false,
+        ...(await visibleFilter(session.userId)),
+      },
     }),
     db.review.aggregate({
       where: { supplierId: supplier.id, status: "PUBLISHED" },
@@ -64,16 +94,25 @@ export default async function SupplierLayout({ children }: { children: React.Rea
       _count: true,
     }),
     db.deliveryArea.count({ where: { supplierId: supplier.id } }),
-    db.priceGuarantee.count({ where: { supplierId: supplier.id, guaranteedUntil: { gt: new Date() } } }),
+    db.priceGuarantee.count({
+      where: { supplierId: supplier.id, guaranteedUntil: { gt: new Date() } },
+    }),
   ]);
-  const rating = ratingAgg._count ? { average: ratingAgg._avg.overall ?? 0, count: ratingAgg._count } : null;
+  const rating = !legacyReviewsEnabled()
+    ? undefined
+    : ratingAgg._count
+      ? { average: ratingAgg._avg.overall ?? 0, count: ratingAgg._count }
+      : null;
   const total = categories.reduce((s, c) => s + c.count, 0);
   const note = STATUS_NOTE[supplier.status];
 
   const teamRole = await teamRoleOf(session.userId);
 
   return (
-    <div data-lacks={lacking(teamRole)} className="flex flex-col gap-6 md:flex-row md:items-start">
+    <div
+      data-lacks={lacking(teamRole)}
+      className="flex flex-col gap-6 md:flex-row md:items-start"
+    >
       <aside className="rounded-lg border border-border bg-surface p-2 md:sticky md:top-4 md:border-0 md:bg-transparent md:p-0 md:shadow-none md:w-56 md:shrink-0">
         <Suspense>
           <SupplierSidebar
@@ -88,17 +127,33 @@ export default async function SupplierLayout({ children }: { children: React.Rea
       </aside>
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         {teamRole && teamRole !== "MANAGER" && (
-          <p data-role-note className="rounded-md border border-border bg-surface px-4 py-2 text-sm text-muted">
-            אתם מחוברים בתפקיד <span className="font-medium text-foreground">{ROLE_LABEL[teamRole]}</span>:{" "}
-            {ROLE_DESCRIPTION.SUPPLIER[teamRole]}.
+          <p
+            data-role-note
+            className="rounded-md border border-border bg-surface px-4 py-2 text-sm text-muted"
+          >
+            אתם מחוברים בתפקיד{" "}
+            <span className="font-medium text-foreground">
+              {ROLE_LABEL[teamRole]}
+            </span>
+            : {ROLE_DESCRIPTION.SUPPLIER[teamRole]}.
           </p>
         )}
-        {note && <p className="rounded-md border border-border bg-accent-soft px-4 py-3 text-sm">{note}</p>}
-        <ViolationNotice supplierId={supplier.id} stage={supplier.violationStage} />
+        {note && (
+          <p className="rounded-md border border-border bg-accent-soft px-4 py-3 text-sm">
+            {note}
+          </p>
+        )}
+        <ViolationNotice
+          supplierId={supplier.id}
+          stage={supplier.violationStage}
+        />
         {areaCount === 0 && (
           <p className="rounded-md border border-border bg-accent-soft px-4 py-3 text-sm">
             עוד לא סימנתם את אזורי החלוקה שלכם.{" "}
-            <Link href="/supplier/areas" className="font-medium text-accent underline">
+            <Link
+              href="/supplier/areas"
+              className="font-medium text-accent underline"
+            >
               סמנו אותם על המפה
             </Link>{" "}
             כדי שלקוחות באזורים שלכם יראו אתכם בהשוואות.
@@ -107,7 +162,10 @@ export default async function SupplierLayout({ children }: { children: React.Rea
         {!isVerified(supplier) && (
           <p className="rounded-md border border-border bg-surface px-4 py-3 text-sm">
             ללקוחות אתם מופיעים כרגע עם ״טרם אומת״.{" "}
-            <Link href="/supplier/verification" className="font-medium text-accent underline">
+            <Link
+              href="/supplier/verification"
+              className="font-medium text-accent underline"
+            >
               העלו את המסמכים לאימות
             </Link>{" "}
             כדי לקבל את התגית ״ספק מאומת ✓״.
