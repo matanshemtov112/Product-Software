@@ -51,20 +51,14 @@ export function SupplierSidebar({
           </li>
           {categories.map((c) => (
             <li key={c.id}>
-              <Link
-                href={href(c.id)}
-                className={item(onProducts && active === c.id)}
-              >
+              <Link href={href(c.id)} className={item(onProducts && active === c.id)}>
                 <span>{c.name}</span>
                 <span className="text-xs text-muted">{c.count}</span>
               </Link>
             </li>
           ))}
           <li>
-            <Link
-              href="/supplier/deals"
-              className={item(pathname === "/supplier/deals")}
-            >
+            <Link href="/supplier/deals" className={item(pathname === "/supplier/deals")}>
               מבצעים
             </Link>
           </li>
@@ -74,28 +68,19 @@ export function SupplierSidebar({
         <p className="px-3 pb-1 text-xs font-medium text-muted">לקוחות</p>
         <ul className="flex flex-col gap-0.5">
           <li>
-            <Link
-              href="/supplier/market"
-              className={item(pathname === "/supplier/market")}
-            >
+            <Link href="/supplier/market" className={item(pathname === "/supplier/market")}>
               מיקום מול השוק
             </Link>
           </li>
           <li>
-            <Link
-              href="/supplier/demand"
-              className={item(pathname === "/supplier/demand")}
-            >
+            <Link href="/supplier/demand" className={item(pathname === "/supplier/demand")}>
               ביקוש באזור
             </Link>
           </li>
           <li>
             <Link
               href="/supplier/inquiries"
-              className={item(
-                pathname.startsWith("/supplier/inquiries") ||
-                  pathname.startsWith("/supplier/matches"),
-              )}
+              className={item(pathname.startsWith("/supplier/inquiries") || pathname.startsWith("/supplier/matches"))}
             >
               <span>פניות</span>
               {newInquiries > 0 && (
@@ -109,28 +94,17 @@ export function SupplierSidebar({
             </Link>
           </li>
           <li>
-            <Link
-              href="/supplier/agreements"
-              className={item(pathname.startsWith("/supplier/agreements"))}
-            >
+            <Link href="/supplier/agreements" className={item(pathname.startsWith("/supplier/agreements"))}>
               <span>עסקאות</span>
-              {agreements > 0 && (
-                <span className="text-xs text-muted">{agreements} בתוקף</span>
-              )}
+              {agreements > 0 && <span className="text-xs text-muted">{agreements} בתוקף</span>}
             </Link>
           </li>
           {rating !== undefined && (
             <li>
-              <Link
-                href="/supplier/reviews"
-                className={item(pathname === "/supplier/reviews")}
-              >
+              <Link href="/supplier/reviews" className={item(pathname === "/supplier/reviews")}>
                 <span>דירוגים</span>
                 {rating && (
-                  <span
-                    className="text-xs text-muted"
-                    aria-label={`ממוצע ${rating.average.toFixed(1)}`}
-                  >
+                  <span className="text-xs text-muted" aria-label={`ממוצע ${rating.average.toFixed(1)}`}>
                     ★ {rating.average.toFixed(1)}
                   </span>
                 )}
@@ -143,42 +117,27 @@ export function SupplierSidebar({
         <p className="px-3 pb-1 text-xs font-medium text-muted">החשבון שלי</p>
         <ul className="flex flex-col gap-0.5">
           <li>
-            <Link
-              href="/supplier/profile"
-              className={item(pathname === "/supplier/profile")}
-            >
+            <Link href="/supplier/profile" className={item(pathname === "/supplier/profile")}>
               פרטי פרופיל
             </Link>
           </li>
           <li>
-            <Link
-              href="/account/security"
-              className={item(pathname === "/account/security")}
-            >
+            <Link href="/account/security" className={item(pathname === "/account/security")}>
               אבטחת החשבון
             </Link>
           </li>
           <li>
-            <Link
-              href="/supplier/verification"
-              className={item(pathname === "/supplier/verification")}
-            >
+            <Link href="/supplier/verification" className={item(pathname === "/supplier/verification")}>
               אימות החשבון
             </Link>
           </li>
           <li>
-            <Link
-              href="/supplier/team"
-              className={item(pathname === "/supplier/team")}
-            >
+            <Link href="/supplier/team" className={item(pathname === "/supplier/team")}>
               משתמשים
             </Link>
           </li>
           <li>
-            <Link
-              href="/supplier/buying"
-              className={item(pathname === "/supplier/buying")}
-            >
+            <Link href="/supplier/buying" className={item(pathname === "/supplier/buying")}>
               קנייה מספקים
             </Link>
           </li>

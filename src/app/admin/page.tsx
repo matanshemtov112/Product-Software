@@ -7,21 +7,9 @@ import { offeredPrice } from "@/lib/matches";
 
 const DAY = 86_400_000;
 
-function Stat({
-  label,
-  value,
-  note,
-  href,
-}: {
-  label: string;
-  value: string | number;
-  note?: string;
-  href?: string;
-}) {
+function Stat({ label, value, note, href }: { label: string; value: string | number; note?: string; href?: string }) {
   const body = (
-    <div
-      className={`h-full rounded-lg border border-border bg-surface p-4 ${href ? "hover:border-accent" : ""}`}
-    >
+    <div className={`h-full rounded-lg border border-border bg-surface p-4 ${href ? "hover:border-accent" : ""}`}>
       <p className="text-sm text-muted">{label}</p>
       <p className="text-2xl font-bold">{value}</p>
       {note && <p className="text-xs text-muted">{note}</p>}
@@ -83,80 +71,40 @@ export default async function AdminHome() {
   ]);
   const saved = accepted.reduce((sum, l) => {
     const price = offeredPrice(l);
-    return price === null
-      ? sum
-      : sum +
-          Math.max(
-            0,
-            Math.round((l.currentPriceAgorot - price) * l.monthlyQuantity),
-          );
+    return price === null ? sum : sum + Math.max(0, Math.round((l.currentPriceAgorot - price) * l.monthlyQuantity));
   }, 0);
   const waiting =
-    pendingSuppliers +
-    pendingPrices +
-    pendingProducts +
-    newFeedback +
-    openReports +
-    openViolations +
-    pendingDocuments;
+    pendingSuppliers + pendingPrices + pendingProducts + newFeedback + openReports + openViolations + pendingDocuments;
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold">ניהול הפלטפורמה</h1>
         <p className="text-sm text-muted">
-          {waiting > 0
-            ? `${waiting} דברים ממתינים לטיפול שלכם.`
-            : "אין שום דבר שממתין לטיפול."}
+          {waiting > 0 ? `${waiting} דברים ממתינים לטיפול שלכם.` : "אין שום דבר שממתין לטיפול."}
         </p>
       </div>
 
       <section className="flex flex-col gap-3">
         <h2 className="font-semibold">ממתין לטיפול</h2>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-          <Stat
-            label="ספקים לאישור"
-            value={pendingSuppliers}
-            href="/admin/suppliers"
-          />
-          <Stat
-            label="מסמכי אימות לבדיקה"
-            value={pendingDocuments}
-            href="/admin/verification"
-          />
-          <Stat
-            label="שינויי מחיר לאישור"
-            value={pendingPrices}
-            note="שינוי של יותר מ-30%"
-            href="/admin/prices"
-          />
+          <Stat label="ספקים לאישור" value={pendingSuppliers} href="/admin/suppliers" />
+          <Stat label="מסמכי אימות לבדיקה" value={pendingDocuments} href="/admin/verification" />
+          <Stat label="שינויי מחיר לאישור" value={pendingPrices} note="שינוי של יותר מ-30%" href="/admin/prices" />
           <Stat
             label="מוצרים חדשים לבדיקה"
             value={pendingProducts}
             note="לא מוצגים ללקוחות עד הבדיקה"
             href="/admin/products?pending=1"
           />
-          <Stat
-            label="משוב חדש מלקוחות"
-            value={newFeedback}
-            note="אחרי הזמנה ראשונה"
-            href="/admin/feedback"
-          />
+          <Stat label="משוב חדש מלקוחות" value={newFeedback} note="אחרי הזמנה ראשונה" href="/admin/feedback" />
           <Stat
             label="דיווחי הפרת מחיר חדשים"
             value={openViolations}
-            note={
-              flaggedSuppliers
-                ? `${flaggedSuppliers} ספקים עברו 7 דיווחים`
-                : undefined
-            }
+            note={flaggedSuppliers ? `${flaggedSuppliers} ספקים עברו 7 דיווחים` : undefined}
             href="/admin/violations"
           />
-          <Stat
-            label="דיווחים פתוחים"
-            value={openReports}
-            href="/admin/reports"
-          />
+          <Stat label="דיווחים פתוחים" value={openReports} href="/admin/reports" />
           <Stat
             label="התראות אבטחה (7 ימים)"
             value={await db.auditLog.count({
@@ -174,18 +122,10 @@ export default async function AdminHome() {
       <section className="flex flex-col gap-3">
         <h2 className="font-semibold">הפלטפורמה</h2>
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Stat
-            label="לקוחות"
-            value={customers}
-            note={`${newCustomers} חדשים ב-30 הימים האחרונים`}
-          />
+          <Stat label="לקוחות" value={customers} note={`${newCustomers} חדשים ב-30 הימים האחרונים`} />
           <Stat label="ספקים מאושרים" value={suppliers} />
           <Stat label="מוצרים בקטלוג" value={products} />
-          <Stat
-            label="לקוחות פעילים"
-            value={activeCustomers.length}
-            note="הריצו בדיקה ב-30 הימים האחרונים"
-          />
+          <Stat label="לקוחות פעילים" value={activeCustomers.length} note="הריצו בדיקה ב-30 הימים האחרונים" />
         </div>
       </section>
 
@@ -197,11 +137,7 @@ export default async function AdminHome() {
           <Stat label="חשבוניות שהועלו" value={invoices} />
           <Stat label="פניות לספקים" value={inquiries} />
           <Stat label="בקשות השוואה" value={matches} />
-          <Stat
-            label="חיסכון שלקוחות אישרו"
-            value={shekels(saved)}
-            note="בחודש, ממחירים שספקים השוו"
-          />
+          <Stat label="חיסכון שלקוחות אישרו" value={shekels(saved)} note="בחודש, ממחירים שספקים השוו" />
         </div>
       </section>
     </div>

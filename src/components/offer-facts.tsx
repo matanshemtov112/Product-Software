@@ -1,10 +1,6 @@
 import { VerifiedBadge } from "@/components/verified-badge";
 import { TrustSignals } from "@/components/trust-signals";
-import {
-  minOrderText,
-  supplierFacts,
-  validityText,
-} from "@/lib/customer/offer-facts";
+import { minOrderText, supplierFacts, validityText } from "@/lib/customer/offer-facts";
 import { shekels } from "@/lib/format";
 import { getSession } from "@/lib/auth/current";
 import { deliveryFrequencyFor } from "@/lib/coverage";
@@ -16,9 +12,7 @@ async function frequencyFor(supplierId: string) {
   const session = await getSession();
   if (session?.role !== "CUSTOMER") return null;
   const customer = await customerForUser(session.userId);
-  return deliveryFrequencyText(
-    await deliveryFrequencyFor(supplierId, customer),
-  );
+  return deliveryFrequencyText(await deliveryFrequencyFor(supplierId, customer));
 }
 
 /**
@@ -36,17 +30,10 @@ export async function OfferFacts({
   totalAgorot: number;
   lines: { priceKind?: string; priceValidTo?: string | null }[];
 }) {
-  const [facts, frequency] = await Promise.all([
-    supplierFacts(supplierId),
-    frequencyFor(supplierId),
-  ]);
+  const [facts, frequency] = await Promise.all([supplierFacts(supplierId), frequencyFor(supplierId)]);
   return (
     <div className="rounded-md border border-border bg-background p-2 text-xs">
-      {supplierName && (
-        <p className="mb-1 text-sm font-medium text-foreground">
-          {supplierName}
-        </p>
-      )}
+      {supplierName && <p className="mb-1 text-sm font-medium text-foreground">{supplierName}</p>}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
         <dt className="text-muted">מחיר כולל</dt>
         <dd className="font-medium">{shekels(totalAgorot)} לחודש, ללא מע״מ</dd>

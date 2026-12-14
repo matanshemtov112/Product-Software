@@ -37,9 +37,7 @@ export default async function SupplierReviews() {
   ]);
 
   const avg = (pick: (r: (typeof reviews)[number]) => number) =>
-    reviews.length
-      ? reviews.reduce((s, r) => s + pick(r), 0) / reviews.length
-      : 0;
+    reviews.length ? reviews.reduce((s, r) => s + pick(r), 0) / reviews.length : 0;
   const overall = avg((r) => r.overall);
   const distribution = [5, 4, 3, 2, 1].map((n) => ({
     n,
@@ -81,16 +79,13 @@ export default async function SupplierReviews() {
                         style={{ width: `${(count / reviews.length) * 100}%` }}
                       />
                     </span>
-                    <span className="w-6 shrink-0 text-start text-muted">
-                      {count}
-                    </span>
+                    <span className="w-6 shrink-0 text-start text-muted">{count}</span>
                   </li>
                 ))}
               </ul>
               {reviews.length < MIN_REVIEWS_FOR_RATING && (
                 <p className="mt-3 text-xs text-muted">
-                  הדירוג ייכנס לחישוב ההמלצות מ-{MIN_REVIEWS_FOR_RATING}{" "}
-                  דירוגים. עד אז נעשה שימוש בדירוג ניטרלי.
+                  הדירוג ייכנס לחישוב ההמלצות מ-{MIN_REVIEWS_FOR_RATING} דירוגים. עד אז נעשה שימוש בדירוג ניטרלי.
                 </p>
               )}
             </Card>
@@ -99,16 +94,11 @@ export default async function SupplierReviews() {
                 {DIMENSIONS.map(([key, label]) => {
                   const value = avg((r) => r[key]);
                   return (
-                    <li
-                      key={key}
-                      className="flex items-center justify-between gap-2"
-                    >
+                    <li key={key} className="flex items-center justify-between gap-2">
                       <span>{label}</span>
                       <span className="flex items-center gap-2">
                         <Stars value={value} size={14} />
-                        <span className="w-7 text-muted">
-                          {value.toFixed(1)}
-                        </span>
+                        <span className="w-7 text-muted">{value.toFixed(1)}</span>
                       </span>
                     </li>
                   );
@@ -119,10 +109,7 @@ export default async function SupplierReviews() {
 
           <ul className="flex flex-col gap-3">
             {reviews.map((r) => (
-              <li
-                key={r.id}
-                className="rounded-lg border border-border bg-surface p-4"
-              >
+              <li key={r.id} className="rounded-lg border border-border bg-surface p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-medium">{r.customer.businessName}</p>
@@ -132,9 +119,7 @@ export default async function SupplierReviews() {
                   </div>
                   <div className="flex flex-col items-end gap-0.5">
                     <Stars value={r.overall} />
-                    <span className="text-xs text-muted">
-                      {r.createdAt.toLocaleDateString("he-IL")}
-                    </span>
+                    <span className="text-xs text-muted">{r.createdAt.toLocaleDateString("he-IL")}</span>
                   </div>
                 </div>
                 {r.text ? (

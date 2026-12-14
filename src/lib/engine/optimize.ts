@@ -11,12 +11,10 @@ import type {
   TierPrice,
 } from "./types";
 import { applyQuantityDeal } from "./quantity-deal";
+import { promiseFactor } from "@/lib/ratings/promises";
 
 /** השוואת מותגים בלי רווחים, גרשיים ואותיות גדולות: "סוגת" = " סוגת " */
-export function sameBrand(
-  a: string | undefined | null,
-  b: string | undefined | null,
-): boolean {
+export function sameBrand(a: string | undefined | null, b: string | undefined | null): boolean {
   const key = (x: string) =>
     x
       .toLowerCase()
@@ -26,10 +24,7 @@ export function sameBrand(
   return Boolean(a && b && key(a) === key(b));
 }
 
-export const PREFERENCE_WEIGHTS: Record<
-  Preference,
-  { price: number; service: number; reliability: number }
-> = {
+export const PREFERENCE_WEIGHTS: Record<Preference, { price: number; service: number; reliability: number }> = {
   PRICE: { price: 1, service: 0, reliability: 0 },
   BALANCED: { price: 0.6, service: 0.2, reliability: 0.2 },
   SERVICE: { price: 0.4, service: 0.3, reliability: 0.3 },
@@ -52,11 +47,7 @@ export function billedQuantity(offer: Offer, quantity: number): number {
 }
 
 /** המחיר במדרגה, או במדרגה הנמוכה הקרובה שיש לה מחיר */
-export function priceAtTier(
-  supplier: SupplierInput,
-  offer: Offer,
-  tierIndex: number,
-): TierPrice | null {
+export function priceAtTier(supplier: SupplierInput, offer: Offer, tierIndex: number): TierPrice | null {
   for (let i = tierIndex; i >= 0; i--) {
     const price = offer.prices[supplier.tiers[i].id];
     if (price) return price;
@@ -75,9 +66,7 @@ interface Prepared {
 }
 
 function prepare(supplier: SupplierInput, deliveries = 1): Prepared {
-  const tiers = [...supplier.tiers].sort(
-    (a, b) => a.minMonthlyAgorot - b.minMonthlyAgorot,
-  );
+  const tiers = [...supplier.tiers].sort((a, b) => a.minMonthlyAgorot - b.minMonthlyAgorot);
   const sorted = { ...supplier, tiers };
   return {
     supplier: sorted,
@@ -90,11 +79,7 @@ function prepare(supplier: SupplierInput, deliveries = 1): Prepared {
   };
 }
 
-function lineAt(
-  p: Prepared,
-  line: BasketLine,
-  tierIndex: number,
-): PricedLine | null {
+function lineAt(p: Prepared, line: BasketLine, tierIndex: number): PricedLine | null {
   let perTier = p.cache.get(line.productId);
   if (!perTier) {
     perTier = p.supplier.tiers.map((_, t) => priceLine(p, line, t));
@@ -103,11 +88,7 @@ function lineAt(
   return perTier[tierIndex] ?? null;
 }
 
-function priceLine(
-  p: Prepared,
-  line: BasketLine,
-  tierIndex: number,
-): PricedLine | null {
+function priceLine(p: Prepared, line: BasketLine, tierIndex: number): PricedLine | null {
   if (line.excludedSupplierIds?.includes(p.supplier.id)) return null;
   // לקוח שביקש מותג מסוים: רק האריזות של אותו מותג נחשבות כאותו מוצר
   const packs = (p.offers.get(line.productId) ?? [])
@@ -117,9 +98,7 @@ function priceLine(
   if (packs.length === 0) return null;
   // כמה אריזות לאותו מוצר: האריזה שיוצאת הכי זולה לכמות של הלקוח (אחרי עיגול לאריזות ומבצעים)
   const [best, ...rest] = [...packs].sort(
-    (a, b) =>
-      a.lineTotalAgorot - b.lineTotalAgorot ||
-      a.unitPriceAgorot - b.unitPriceAgorot,
+    (a, b) => a.lineTotalAgorot - b.lineTotalAgorot || a.unitPriceAgorot - b.unitPriceAgorot,
   );
   if (rest.length === 0) return best;
   return {
@@ -133,34 +112,18 @@ function priceLine(
   };
 }
 
-function packLine(
-  p: Prepared,
-  line: BasketLine,
-  offer: Offer,
-  tierIndex: number,
-): PricedLine | null {
+function packLine(p: Prepared, line: BasketLine, offer: Offer, tierIndex: number): PricedLine | null {
   const price = priceAtTier(p.supplier, offer, tierIndex);
   if (!price) return null;
   const billed = billedQuantity(offer, line.quantity);
-  const deal = applyQuantityDeal(
-    price.unitPriceAgorot,
-    offer.quantityDeal,
-    billed,
-    p.deliveries,
-  );
+  const deal = applyQuantityDeal(price.unitPriceAgorot, offer.quantityDeal, billed, p.deliveries);
   const unitPriceAgorot = deal?.unitPriceAgorot ?? price.unitPriceAgorot;
   // רק מחיר רגיל אמיתי שהספק מגדיר, אף פעם לא מחיר "מקורי" מומצא
-  const regular =
-    price.regularAgorot ?? (deal?.applied ? price.unitPriceAgorot : undefined);
+  const regular = price.regularAgorot ?? (deal?.applied ? price.unitPriceAgorot : undefined);
   // מחיר לאריזה כפי שהספק הזין: הסכום הוא מספר האריזות כפול המחיר לאריזה, בלי סטייה של עיגול המחיר ליחידה
-  const exactPack =
-    !deal?.applied && price.packAgorot != null && offer.packSize > 0
-      ? price.packAgorot
-      : undefined;
+  const exactPack = !deal?.applied && price.packAgorot != null && offer.packSize > 0 ? price.packAgorot : undefined;
   const lineTotalAgorot =
-    exactPack !== undefined
-      ? Math.round((billed / offer.packSize) * exactPack)
-      : Math.round(billed * unitPriceAgorot);
+    exactPack !== undefined ? Math.round((billed / offer.packSize) * exactPack) : Math.round(billed * unitPriceAgorot);
   return {
     productId: line.productId,
     productName: line.productName,
@@ -187,9 +150,7 @@ function packLine(
     priceKind: price.kind,
     priceUpdatedAt: price.updatedAt,
     priceValidTo: price.validTo,
-    ...(regular !== undefined && regular > unitPriceAgorot
-      ? { regularUnitAgorot: regular }
-      : {}),
+    ...(regular !== undefined && regular > unitPriceAgorot ? { regularUnitAgorot: regular } : {}),
   };
 }
 
@@ -236,9 +197,7 @@ function assign(
   tiers: Map<string, number>,
   forced: Map<string, string>,
 ): Assignment {
-  const bySupplier = new Map<string, BasketLine[]>(
-    subset.map((p) => [p.supplier.id, []]),
-  );
+  const bySupplier = new Map<string, BasketLine[]>(subset.map((p) => [p.supplier.id, []]));
   const missing: string[] = [];
   for (const line of lines) {
     const forcedId = forced.get(line.productId);
@@ -257,11 +216,7 @@ function assign(
 }
 
 /** מחשב את התוכנית לצירוף ספקים אחד, או null אם הצירוף לא אפשרי */
-function evaluateSubset(
-  subset: Prepared[],
-  lines: BasketLine[],
-  opts: EngineOptions,
-): Plan | null {
+function evaluateSubset(subset: Prepared[], lines: BasketLine[], opts: EngineOptions): Plan | null {
   const deliveries = Math.max(1, opts.deliveriesPerMonth);
   const scale = Math.max(1, opts.volumeScale ?? 1);
   const forced = new Map<string, string>();
@@ -272,10 +227,7 @@ function evaluateSubset(
     let assignment = assign(subset, lines, tiers, forced);
     for (let i = 0; i < MAX_TIER_ITERATIONS; i++) {
       const next = new Map(
-        subset.map((p) => [
-          p.supplier.id,
-          tierFor(p, assignment.bySupplier.get(p.supplier.id)!, scale),
-        ]),
+        subset.map((p) => [p.supplier.id, tierFor(p, assignment.bySupplier.get(p.supplier.id)!, scale)]),
       );
       if ([...next].every(([id, t]) => tiers.get(id) === t)) break;
       tiers = next;
@@ -284,10 +236,7 @@ function evaluateSubset(
     // שיבוץ מחדש יכול להוריד ספק מתחת לסף המדרגה שלו; מורידים מדרגה עד שזה תקין
     for (const p of subset) {
       const own = assignment.bySupplier.get(p.supplier.id)!;
-      tiers.set(
-        p.supplier.id,
-        Math.min(tiers.get(p.supplier.id)!, tierFor(p, own, scale)),
-      );
+      tiers.set(p.supplier.id, Math.min(tiers.get(p.supplier.id)!, tierFor(p, own, scale)));
     }
 
     const shares: SupplierShare[] = [];
@@ -342,8 +291,7 @@ function evaluateSubset(
         const there = lineAt(p, line, tiers.get(p.supplier.id)!);
         if (!here || !there) continue;
         const delta = here.lineTotalAgorot - there.lineTotalAgorot;
-        if (!cheapest || delta < cheapest.delta)
-          cheapest = { productId: line.productId, delta };
+        if (!cheapest || delta < cheapest.delta) cheapest = { productId: line.productId, delta };
       }
     }
     if (!cheapest) return null;
@@ -356,11 +304,7 @@ function evaluateSubset(
  * מדרג ספקים לפי כמה מהסל הם מכסים ובאיזה מחיר יחסית לזול ביותר,
  * ומשאיר את המובילים. ספק שמכסה פריט שאיש אחר לא מכסה נשאר תמיד.
  */
-function shortlist(
-  candidates: Prepared[],
-  lines: BasketLine[],
-  limit: number,
-): Prepared[] {
+function shortlist(candidates: Prepared[], lines: BasketLine[], limit: number): Prepared[] {
   if (candidates.length <= limit) return candidates;
   const top = (p: Prepared) => p.supplier.tiers.length - 1;
   const best = new Map<string, number>();
@@ -371,8 +315,7 @@ function shortlist(
       if (!priced) continue;
       sellers.set(line.productId, (sellers.get(line.productId) ?? 0) + 1);
       const b = best.get(line.productId);
-      if (b === undefined || priced.lineTotalAgorot < b)
-        best.set(line.productId, priced.lineTotalAgorot);
+      if (b === undefined || priced.lineTotalAgorot < b) best.set(line.productId, priced.lineTotalAgorot);
     }
   }
   const ranked = candidates.map((p) => {
@@ -386,59 +329,41 @@ function shortlist(
     }
     return { p, value, unique };
   });
-  ranked.sort(
-    (a, b) => Number(b.unique) - Number(a.unique) || b.value - a.value,
-  );
-  return ranked
-    .slice(0, Math.max(limit, ranked.filter((r) => r.unique).length))
-    .map((r) => r.p);
+  ranked.sort((a, b) => Number(b.unique) - Number(a.unique) || b.value - a.value);
+  return ranked.slice(0, Math.max(limit, ranked.filter((r) => r.unique).length)).map((r) => r.p);
 }
 
-function* combinations<T>(
-  items: T[],
-  size: number,
-  start = 0,
-  acc: T[] = [],
-): Generator<T[]> {
+function* combinations<T>(items: T[], size: number, start = 0, acc: T[] = []): Generator<T[]> {
   if (acc.length === size) {
     yield acc;
     return;
   }
-  for (let i = start; i < items.length; i++)
-    yield* combinations(items, size, i + 1, [...acc, items[i]]);
+  for (let i = start; i < items.length; i++) yield* combinations(items, size, i + 1, [...acc, items[i]]);
 }
 
-function weighted(
-  plan: Plan,
-  value: (s: SupplierInput) => number,
-  byId: Map<string, SupplierInput>,
-): number {
+function weighted(plan: Plan, value: (s: SupplierInput) => number, byId: Map<string, SupplierInput>): number {
   const total = plan.productsAgorot || 1;
-  return plan.suppliers.reduce(
-    (sum, s) =>
-      sum + value(byId.get(s.supplierId)!) * (s.productsAgorot / total),
-    0,
-  );
+  return plan.suppliers.reduce((sum, s) => sum + value(byId.get(s.supplierId)!) * (s.productsAgorot / total), 0);
 }
 
-const shekel = (agorot: number) =>
-  `₪${(agorot / 100).toLocaleString("he-IL", { maximumFractionDigits: 0 })}`;
+const shekel = (agorot: number) => `₪${(agorot / 100).toLocaleString("he-IL", { maximumFractionDigits: 0 })}`;
 
-function scoreAndExplain(
-  plan: Plan,
-  minCost: number,
-  opts: EngineOptions,
-  byId: Map<string, SupplierInput>,
-): void {
+/** הציון של כל צירוף בלי תשובות הלקוחות, כדי לדעת אם הן שינו את ההמלצה ולומר את זה ללקוח */
+const scoreWithoutPromises = new WeakMap<Plan, number>();
+
+function scoreAndExplain(plan: Plan, minCost: number, opts: EngineOptions, byId: Map<string, SupplierInput>): void {
   const w = PREFERENCE_WEIGHTS[opts.preference];
   const neutral = opts.neutralRating ?? 4;
   const rating = weighted(plan, (s) => s.rating ?? neutral, byId);
-  const reliability = weighted(plan, (s) => s.reliability, byId);
-  plan.score =
+  // תשובות "הספק עמד במה שהבטיח?" מורידות מעט את האמינות, רק מ-5 תשובות (promiseFactor)
+  const reliability = weighted(plan, (s) => s.reliability * promiseFactor(s.promises), byId);
+  const plainReliability = weighted(plan, (s) => s.reliability, byId);
+  const base =
     w.price * (minCost / plan.totalAgorot) +
-    w.service * (rating / 5) +
-    w.reliability * reliability -
+    w.service * (rating / 5) -
     EXTRA_SUPPLIER_PENALTY * (plan.suppliers.length - 1);
+  plan.score = base + w.reliability * reliability;
+  scoreWithoutPromises.set(plan, base + w.reliability * plainReliability);
 
   const names = plan.suppliers.map((s) => s.supplierName).join(", ");
   plan.explanation = [
@@ -452,30 +377,19 @@ function scoreAndExplain(
       : `אמינות ${Math.round(reliability * 100)}%`,
   ];
   const gap = plan.totalAgorot - minCost;
-  if (gap > 0)
-    plan.explanation.push(`יקר ב-${shekel(gap)} מהאפשרות הזולה ביותר`);
-  const promos = plan.suppliers
-    .flatMap((s) => s.lines)
-    .filter((l) => l.priceKind === "PROMOTION").length;
+  if (gap > 0) plan.explanation.push(`יקר ב-${shekel(gap)} מהאפשרות הזולה ביותר`);
+  const promos = plan.suppliers.flatMap((s) => s.lines).filter((l) => l.priceKind === "PROMOTION").length;
   if (promos > 0) plan.explanation.push(`${promos} פריטים במחיר מבצע`);
-  if (plan.missingProductIds.length > 0)
-    plan.explanation.push(`חסרים ${plan.missingProductIds.length} פריטים`);
+  if (plan.missingProductIds.length > 0) plan.explanation.push(`חסרים ${plan.missingProductIds.length} פריטים`);
 }
 
-function pickBest(
-  plans: Plan[],
-  better: (a: Plan, b: Plan) => boolean,
-): Plan | null {
+function pickBest(plans: Plan[], better: (a: Plan, b: Plan) => boolean): Plan | null {
   let best: Plan | null = null;
   for (const p of plans) if (!best || better(p, best)) best = p;
   return best;
 }
 
-export function optimizeBasket(
-  lines: BasketLine[],
-  suppliers: SupplierInput[],
-  opts: EngineOptions,
-): EngineResult {
+export function optimizeBasket(lines: BasketLine[], suppliers: SupplierInput[], opts: EngineOptions): EngineResult {
   const empty: EngineResult = {
     lowestCost: null,
     singleSupplier: null,
@@ -510,37 +424,30 @@ export function optimizeBasket(
   if (plans.length === 0) return { ...empty, evaluatedCombinations: evaluated };
 
   // משווים קודם תוכניות שמכסות את כל הסל; אם אין כאלה, את אלה שחסר בהן הכי מעט
-  const fewestMissing = Math.min(
-    ...plans.map((p) => p.missingProductIds.length),
-  );
-  const comparable = plans.filter(
-    (p) => p.missingProductIds.length === fewestMissing,
-  );
-  const lowestCost = pickBest(
-    comparable,
-    (a, b) => a.totalAgorot < b.totalAgorot,
-  )!;
+  const fewestMissing = Math.min(...plans.map((p) => p.missingProductIds.length));
+  const comparable = plans.filter((p) => p.missingProductIds.length === fewestMissing);
+  const lowestCost = pickBest(comparable, (a, b) => a.totalAgorot < b.totalAgorot)!;
   for (const p of plans) scoreAndExplain(p, lowestCost.totalAgorot, opts, byId);
 
   // "מחיר קודם" פירושו תמיד הזול ביותר (סעיף 12 באפיון)
-  const recommended =
-    opts.preference === "PRICE"
-      ? lowestCost
-      : pickBest(comparable, (a, b) => a.score > b.score)!;
+  const recommended = opts.preference === "PRICE" ? lowestCost : pickBest(comparable, (a, b) => a.score > b.score)!;
+  if (opts.preference !== "PRICE") {
+    const plain = pickBest(comparable, (a, b) => scoreWithoutPromises.get(a)! > scoreWithoutPromises.get(b)!)!;
+    if (plain !== recommended) {
+      recommended.explanation.push(
+        `ההמלצה הושפעה מתשובות לקוחות לשאלה "הספק עמד במה שהבטיח?". בלעדיהן הייתה ההמלצה: ${plain.suppliers.map((s) => s.supplierName).join(", ")}`,
+      );
+    }
+  }
   const singles = plans.filter((p) => p.suppliers.length === 1);
-  const singleFewest = singles.length
-    ? Math.min(...singles.map((p) => p.missingProductIds.length))
-    : 0;
+  const singleFewest = singles.length ? Math.min(...singles.map((p) => p.missingProductIds.length)) : 0;
   const singleSupplier = pickBest(
     singles.filter((p) => p.missingProductIds.length === singleFewest),
     (a, b) => a.score > b.score,
   );
 
   const current = opts.currentCostAgorot ?? null;
-  const monthly =
-    current !== null && fewestMissing === 0
-      ? current - recommended.totalAgorot
-      : null;
+  const monthly = current !== null && fewestMissing === 0 ? current - recommended.totalAgorot : null;
   return {
     lowestCost,
     singleSupplier,
@@ -557,11 +464,7 @@ export function optimizeBasket(
  * וזה מה שקובע את מדרגת המחיר אצלו. שווי הסל מוערך לפי המחיר הזול ביותר במדרגה הבסיסית.
  * מחזיר 1 כשאין הצהרה או כשההצהרה קטנה מהסל.
  */
-export function volumeScale(
-  lines: BasketLine[],
-  suppliers: SupplierInput[],
-  declaredAgorot: number | null,
-): number {
+export function volumeScale(lines: BasketLine[], suppliers: SupplierInput[], declaredAgorot: number | null): number {
   if (!declaredAgorot) return 1;
   const prepared = suppliers.map(prepare);
   let value = 0;
@@ -570,8 +473,7 @@ export function volumeScale(
     let cheapest: number | null = null;
     for (const p of prepared) {
       const priced = lineAt(p, line, 0);
-      if (priced && (cheapest === null || priced.lineTotalAgorot < cheapest))
-        cheapest = priced.lineTotalAgorot;
+      if (priced && (cheapest === null || priced.lineTotalAgorot < cheapest)) cheapest = priced.lineTotalAgorot;
     }
     value += cheapest ?? 0;
   }

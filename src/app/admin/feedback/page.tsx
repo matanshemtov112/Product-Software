@@ -14,11 +14,7 @@ const TONE = {
  * משוב של לקוחות אחרי הזמנה ראשונה: "הספק עמד במה שהבטיח?". התשובה נספרת באותות שלקוחות רואים;
  * ההערות, הכוכבים והתגיות מוצגים רק כאן ולא מתפרסמים.
  */
-export default async function AdminFeedback({
-  searchParams,
-}: {
-  searchParams: Promise<{ all?: string }>;
-}) {
+export default async function AdminFeedback({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
   await requireAdmin();
   const all = (await searchParams).all === "1";
   const [items, bySupplier] = await Promise.all([
@@ -43,29 +39,23 @@ export default async function AdminFeedback({
       })
     ).map((s) => [s.id, s.companyName]),
   );
-  const summary = new Map<
-    string,
-    { YES: number; PARTIAL: number; NO: number }
-  >();
+  const summary = new Map<string, { YES: number; PARTIAL: number; NO: number }>();
   for (const r of bySupplier) {
     const s = summary.get(r.supplierId) ?? { YES: 0, PARTIAL: 0, NO: 0 };
     s[r.answer] += r._count;
     summary.set(r.supplierId, s);
   }
-  const rows = [...summary].sort(
-    (a, b) => b[1].NO + b[1].PARTIAL - (a[1].NO + a[1].PARTIAL),
-  );
+  const rows = [...summary].sort((a, b) => b[1].NO + b[1].PARTIAL - (a[1].NO + a[1].PARTIAL));
 
   return (
     <div className="flex flex-col gap-4">
       <div>
         <h1 className="text-2xl font-bold">משוב מלקוחות</h1>
         <p className="text-sm text-muted">
-          אחרי שספק מסמן שההזמנה הראשונה סופקה, הלקוח נשאל &quot;הספק עמד במה
-          שהבטיח?&quot;. ללקוחות אחרים מוצג רק הסיכום (מ-3 תשובות). ההערות
+          אחרי שספק מסמן שההזמנה הראשונה סופקה, הלקוח נשאל &quot;הספק עמד במה שהבטיח?&quot;. ללקוחות אחרים מוצג רק
+          הסיכום (מ-3 תשובות). ההערות
           {starRatingsEnabled() ? ", הכוכבים והתגיות" : ""} מגיעים רק אליכם.
-          {!starRatingsEnabled() &&
-            " דירוג הכוכבים מוכן אבל כבוי (STAR_RATINGS=1 מפעיל אותו)."}
+          {!starRatingsEnabled() && " דירוג הכוכבים מוכן אבל כבוי (STAR_RATINGS=1 מפעיל אותו)."}
         </p>
       </div>
 
@@ -87,11 +77,7 @@ export default async function AdminFeedback({
                   <td className="py-1">{names.get(id)}</td>
                   <td className="text-center">{s.YES}</td>
                   <td className="text-center">{s.PARTIAL}</td>
-                  <td
-                    className={`text-center ${s.NO ? "font-semibold text-danger" : ""}`}
-                  >
-                    {s.NO}
-                  </td>
+                  <td className={`text-center ${s.NO ? "font-semibold text-danger" : ""}`}>{s.NO}</td>
                 </tr>
               ))}
             </tbody>
@@ -116,54 +102,29 @@ export default async function AdminFeedback({
       </nav>
 
       {items.length === 0 ? (
-        <p className="rounded-lg border border-border bg-surface p-5 text-sm text-muted">
-          אין משוב חדש.
-        </p>
+        <p className="rounded-lg border border-border bg-surface p-5 text-sm text-muted">אין משוב חדש.</p>
       ) : (
         <ul className="flex flex-col gap-3">
           {items.map((f) => (
-            <li
-              key={f.id}
-              className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4"
-            >
+            <li key={f.id} className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4">
               <p className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="font-medium">{f.customer.businessName}</span>{" "}
-                על
+                <span className="font-medium">{f.customer.businessName}</span> על
                 <span className="font-medium">{f.supplier.companyName}</span>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-medium ${TONE[f.answer]}`}
-                >
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${TONE[f.answer]}`}>
                   עמד במה שהבטיח: {PROMISE_LABEL[f.answer]}
                 </span>
-                {f.stars && (
-                  <span aria-label={`${f.stars} מתוך 5`}>
-                    {"★".repeat(f.stars)}
-                  </span>
-                )}
-                <span className="text-muted">
-                  {f.createdAt.toLocaleDateString("he-IL")}
-                </span>
+                {f.stars && <span aria-label={`${f.stars} מתוך 5`}>{"★".repeat(f.stars)}</span>}
+                <span className="text-muted">{f.createdAt.toLocaleDateString("he-IL")}</span>
               </p>
-              {f.tags.length > 0 && (
-                <p className="text-xs text-muted">{f.tags.join(" · ")}</p>
-              )}
-              {f.note && (
-                <p className="whitespace-pre-line text-sm">{f.note}</p>
-              )}
+              {f.tags.length > 0 && <p className="text-xs text-muted">{f.tags.join(" · ")}</p>}
+              {f.note && <p className="whitespace-pre-line text-sm">{f.note}</p>}
               <div className="flex gap-3 text-sm">
-                <Link
-                  href={`/admin/audit?q=${f.inquiryId}`}
-                  className="text-accent hover:underline"
-                >
+                <Link href={`/admin/audit?q=${f.inquiryId}`} className="text-accent hover:underline">
                   הפנייה ביומן
                 </Link>
                 <form action={markFeedbackSeen}>
                   <input type="hidden" name="feedbackId" value={f.id} />
-                  <input
-                    type="hidden"
-                    name="seen"
-                    value={f.adminSeenAt ? "0" : "1"}
-                  />
+                  <input type="hidden" name="seen" value={f.adminSeenAt ? "0" : "1"} />
                   <button className="rounded-full border border-border px-3 py-0.5">
                     {f.adminSeenAt ? "החזרה לחדשים" : "סימון שטופל"}
                   </button>

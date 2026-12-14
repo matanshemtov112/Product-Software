@@ -36,7 +36,11 @@ const SOURCE_LABEL = {
   CURRENT_SUPPLIER: "לפי הספק הנוכחי",
 } as const;
 
-const PREFERENCE_LABEL = { PRICE: "מחיר קודם", BALANCED: "מאוזן", SERVICE: "שירות קודם" } as const;
+const PREFERENCE_LABEL = {
+  PRICE: "מחיר קודם",
+  BALANCED: "מאוזן",
+  SERVICE: "שירות קודם",
+} as const;
 
 const date = (d: Date) => d.toLocaleDateString("he-IL");
 
@@ -65,7 +69,10 @@ export default async function BasketPage({
   const [basket, analysis, invoice] = await Promise.all([
     getBasket(customer.id, id),
     analyzeBasket(id).catch(() => null),
-    db.invoice.findFirst({ where: { basketId: id, customerId: customer.id }, select: { id: true, createdAt: true } }),
+    db.invoice.findFirst({
+      where: { basketId: id, customerId: customer.id },
+      select: { id: true, createdAt: true },
+    }),
   ]);
   if (!basket || !analysis) notFound();
   const restricted = await restrictedProductIds(customer.id);
@@ -110,7 +117,10 @@ export default async function BasketPage({
   const ranked = rankSuppliers(
     rows.map((r) => ({
       response: responses.has(r.supplierId)
-        ? { ...responses.get(r.supplierId)!, text: responseText(responses.get(r.supplierId)) }
+        ? {
+            ...responses.get(r.supplierId)!,
+            text: responseText(responses.get(r.supplierId)),
+          }
         : undefined,
       supplierId: r.supplierId,
       supplierName: r.supplierName,
@@ -160,12 +170,22 @@ export default async function BasketPage({
   const categoryOf = new Map(basket.items.map((i) => [i.productId, i.product.category.name]));
   const groups = new Map<
     string,
-    { category: string; suppliers: Set<string>; products: string[]; totalAgorot: number }
+    {
+      category: string;
+      suppliers: Set<string>;
+      products: string[];
+      totalAgorot: number;
+    }
   >();
   for (const share of (result.recommended ?? result.lowestCost)?.suppliers ?? []) {
     for (const line of share.lines) {
       const category = categoryOf.get(line.productId) ?? "אחר";
-      const g = groups.get(category) ?? { category, suppliers: new Set(), products: [], totalAgorot: 0 };
+      const g = groups.get(category) ?? {
+        category,
+        suppliers: new Set(),
+        products: [],
+        totalAgorot: 0,
+      };
       g.suppliers.add(share.supplierName);
       g.products.push(line.productName);
       g.totalAgorot += line.lineTotalAgorot;
@@ -182,7 +202,10 @@ export default async function BasketPage({
     paid.monthlySavingAgorot > 0
       ? { agorot: paid.monthlySavingAgorot, against: "מול המחירים שמילאתם" }
       : current && current.quote.gapAgorot > 0
-        ? { agorot: current.quote.gapAgorot, against: `מול ${current.supplierName}` }
+        ? {
+            agorot: current.quote.gapAgorot,
+            against: `מול ${current.supplierName}`,
+          }
         : null;
   const sections = [
     comparison && lastRun ? { id: "changes", label: "מה השתנה" } : null,
@@ -428,8 +451,10 @@ export default async function BasketPage({
             {paid.monthlySavingAgorot > 0 ? (
               <div className="rounded-lg bg-accent-soft p-4">
                 <p className="text-sm">
-                  מצאנו מחיר טוב יותר ל-{paid.suppliers.reduce((n, s) => n + s.products.length, 0)} מתוך{" "}
-                  {paid.lines.length} המוצרים שמילאתם להם מחיר{yourSupplier ? ` (מול ${yourSupplier})` : ""}
+                  מצאנו מחיר טוב יותר ל-
+                  {paid.suppliers.reduce((n, s) => n + s.products.length, 0)} מתוך {paid.lines.length} המוצרים שמילאתם
+                  להם מחיר
+                  {yourSupplier ? ` (מול ${yourSupplier})` : ""}
                 </p>
                 <p className="text-3xl font-bold text-good">חיסכון של עד {shekels(paid.monthlySavingAgorot)} בחודש</p>
                 <p className="text-sm text-muted">
@@ -510,8 +535,15 @@ export default async function BasketPage({
         <Card id="suppliers" title="לאיזה ספקים הסל שלכם מכוון">
           <p className="mb-3 text-sm text-muted">
             הספקים שמתאימים לסל שסימנתם, מהמתאים ביותר: לפי כמה מהסל כל ספק מכסה, כמה הוא יקר מהחלופה הזולה לאותם
-            מוצרים, ודירוג ואמינות לפי ההעדפה שלכם ({PREFERENCE_LABEL[customer.preference]}).
+            מוצרים, ואמינות לפי ההעדפה שלכם ({PREFERENCE_LABEL[customer.preference]}). המחיר הוא השיקול העיקרי; תשובות
+            לקוחות לשאלה &quot;הספק עמד במה שהבטיח?&quot; משפיעות במשקל קטן, ורק מ-5 תשובות.
           </p>
+          {ranked.some((r) => r.movedByPromises) && (
+            <p role="note" className="mb-3 rounded-md bg-accent-soft px-3 py-2 text-sm">
+              שימו לב: תשובות של לקוחות אחרים לשאלה &quot;הספק עמד במה שהבטיח?&quot; שינו את הסדר ברשימה הזו לעומת חישוב
+              בלעדיהן. הסיבה מופיעה ליד כל ספק שזז.
+            </p>
+          )}
           <ol className="flex flex-col gap-3">
             {ranked.map((r, i) => (
               <li
@@ -527,6 +559,11 @@ export default async function BasketPage({
                       <p className="font-medium">
                         {r.supplierName}
                         <VerifiedBadge supplierId={r.supplierId} />
+                        {r.promiseBadge && (
+                          <span className="ms-2 rounded bg-good-soft px-2 py-0.5 text-xs text-good">
+                            {r.promiseBadge}
+                          </span>
+                        )}
                         {r.supplierId === basket.currentSupplierId && (
                           <span className="ms-2 rounded bg-background px-2 py-0.5 text-xs text-muted">הספק שלכם</span>
                         )}

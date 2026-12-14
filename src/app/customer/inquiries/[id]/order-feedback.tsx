@@ -28,10 +28,7 @@ export function OrderFeedbackForm({
 
   if (state.sent) {
     return (
-      <p
-        role="status"
-        className="rounded-md bg-good-soft px-4 py-3 text-sm text-good"
-      >
+      <p role="status" className="rounded-md bg-good-soft px-4 py-3 text-sm text-good">
         תודה! התשובה נשמרה ותעזור לעסקים אחרים לבחור ספק.
       </p>
     );
@@ -40,17 +37,13 @@ export function OrderFeedbackForm({
     <ActionForm action={action} className="flex flex-col gap-3">
       <input type="hidden" name="inquiryId" value={inquiryId} />
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-medium">
-          {supplierName} עמדו במה שהבטיחו?
-        </legend>
+        <legend className="mb-2 font-medium">{supplierName} עמדו במה שהבטיחו?</legend>
         <div className="flex flex-wrap gap-2">
           {ANSWERS.map(([value, label]) => (
             <label
               key={value}
               className={`cursor-pointer rounded-full border px-5 py-2 text-sm ${
-                answer === value
-                  ? "border-accent bg-accent text-white"
-                  : "border-border bg-surface hover:border-accent"
+                answer === value ? "border-accent bg-accent text-white" : "border-border bg-surface hover:border-accent"
               }`}
             >
               <input
@@ -73,36 +66,17 @@ export function OrderFeedbackForm({
             <legend className="mb-1 text-sm text-muted">דירוג (לא חובה)</legend>
             <div className="flex gap-1" dir="ltr">
               {[1, 2, 3, 4, 5].map((n) => (
-                <label
-                  key={n}
-                  className="cursor-pointer text-2xl leading-none"
-                  aria-label={`${n} מתוך 5`}
-                >
-                  <input
-                    type="radio"
-                    name="stars"
-                    value={n}
-                    className="sr-only"
-                    onChange={() => setStars(n)}
-                  />
-                  <span
-                    className={n <= stars ? "text-[#f2a50c]" : "text-border"}
-                  >
-                    ★
-                  </span>
+                <label key={n} className="cursor-pointer text-2xl leading-none" aria-label={`${n} מתוך 5`}>
+                  <input type="radio" name="stars" value={n} className="sr-only" onChange={() => setStars(n)} />
+                  <span className={n <= stars ? "text-[#f2a50c]" : "text-border"}>★</span>
                 </label>
               ))}
             </div>
           </fieldset>
           <fieldset className="flex flex-wrap gap-2">
-            <legend className="mb-1 text-sm text-muted">
-              מה בלט? (לא חובה)
-            </legend>
+            <legend className="mb-1 text-sm text-muted">מה בלט? (לא חובה)</legend>
             {tags.map((t) => (
-              <label
-                key={t}
-                className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-sm"
-              >
+              <label key={t} className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-sm">
                 <input type="checkbox" name="tags" value={t} />
                 {t}
               </label>
@@ -112,10 +86,7 @@ export function OrderFeedbackForm({
       )}
 
       <label className="flex flex-col gap-1 text-sm">
-        <span className="text-muted">
-          הערה קצרה (לא חובה). מגיעה רק לצוות הפלטפורמה, לא לספק ולא לעסקים
-          אחרים
-        </span>
+        <span className="text-muted">הערה קצרה (לא חובה). מגיעה רק לצוות הפלטפורמה, לא לספק ולא לעסקים אחרים</span>
         <textarea
           name="note"
           maxLength={500}

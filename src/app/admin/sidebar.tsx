@@ -41,10 +41,7 @@ export function AdminSidebar({ pending }: { pending: Pending }) {
       <p className="px-3 pt-2 pb-1 font-semibold">ניהול הפלטפורמה</p>
       <ul className="flex flex-col gap-0.5">
         {ITEMS.map((i) => {
-          const active =
-            i.href === "/admin"
-              ? pathname === "/admin"
-              : pathname.startsWith(i.href);
+          const active = i.href === "/admin" ? pathname === "/admin" : pathname.startsWith(i.href);
           const count = i.pending ? pending[i.pending] : 0;
           return (
             <li key={i.href}>
@@ -52,9 +49,7 @@ export function AdminSidebar({ pending }: { pending: Pending }) {
                 href={i.href}
                 aria-current={active ? "page" : undefined}
                 className={`flex items-center justify-between rounded-2xl px-3 py-2 text-sm ${
-                  active
-                    ? "bg-ink font-medium text-ink-foreground [&_.text-muted]:text-ink-muted"
-                    : "hover:bg-sand"
+                  active ? "bg-ink font-medium text-ink-foreground [&_.text-muted]:text-ink-muted" : "hover:bg-sand"
                 }`}
               >
                 <span>{i.label}</span>

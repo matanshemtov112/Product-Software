@@ -5,23 +5,11 @@ import { AdminSidebar } from "./sidebar";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   // מנהל מערכת רואה הכול: requireAdmin בודק במסד תפקיד ADMIN ואימות דו-שלבי פעיל (כמו בכל דף ופעולה)
   await requireAdmin();
   kickNotificationJobs();
-  const [
-    suppliers,
-    prices,
-    products,
-    feedback,
-    reports,
-    violations,
-    documents,
-  ] = await Promise.all([
+  const [suppliers, prices, products, feedback, reports, violations, documents] = await Promise.all([
     db.supplier.count({ where: { status: "PENDING" } }),
     Promise.all([
       db.offerPrice.count({ where: { status: "PENDING_APPROVAL" } }),

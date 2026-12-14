@@ -1,3 +1,4 @@
+import type { PromiseCounts } from "@/lib/ratings/promises";
 import type { QuantityDealInput } from "./quantity-deal";
 // טיפוסי הקלט והפלט של מנוע אופטימיזציית הסל.
 // המנוע טהור: אין בו גישה למסד נתונים, כך שאפשר לבדוק אותו בבדיקות יחידה.
@@ -69,6 +70,8 @@ export interface SupplierInput {
   rating: number | null;
   /** אמינות 0 עד 1 */
   reliability: number;
+  /** תשובות ל"הספק עמד במה שהבטיח?"; משפיעות על המיקום רק מ-5 תשובות ובמשקל קטן */
+  promises?: PromiseCounts;
   delivery: { feeAgorot: number; freeAboveAgorot: number | null };
   tiers: Tier[];
   offers: Offer[];
@@ -104,7 +107,12 @@ export interface PricedLine {
   /** סימון על שינוי אחרון במוצר (אריזה שהשתנתה, מוצר חלופי) */
   changeNote?: string;
   /** אריזות אחרות של אותו ספק לאותו מוצר, שיצאו יקרות יותר לכמות של הלקוח */
-  otherPacks?: { offerId?: string; packLabel?: string; packSize: number; unitPriceAgorot: number }[];
+  otherPacks?: {
+    offerId?: string;
+    packLabel?: string;
+    packSize: number;
+    unitPriceAgorot: number;
+  }[];
   quantity: number;
   billedQuantity: number;
   unitPriceAgorot: number;
@@ -120,7 +128,11 @@ export interface PricedLine {
    */
   regularUnitAgorot?: number;
   /** מבצע כמות של הספק למוצר: האם חל על הלקוח, ומה חסר כדי שיחול */
-  deal?: QuantityDealInput & { applied: boolean; perOrder: number; missingPerOrder: number };
+  deal?: QuantityDealInput & {
+    applied: boolean;
+    perOrder: number;
+    missingPerOrder: number;
+  };
 }
 
 export interface SupplierShare {

@@ -3,13 +3,7 @@ import { restrictedProductIds } from "@/lib/buying-account";
 import { servingSupplierIds } from "@/lib/coverage";
 import { db } from "@/lib/db";
 import { kosherOfferWhere } from "@/lib/kosher";
-import {
-  exactPackAgorot,
-  minBaseQuantity,
-  minOrderLabel,
-  nominalPackSize,
-  packLabel,
-} from "@/lib/pack";
+import { exactPackAgorot, minBaseQuantity, minOrderLabel, nominalPackSize, packLabel } from "@/lib/pack";
 import { volumeScale } from "./optimize";
 import { offerChangeNote } from "@/lib/supplier/offer-changes";
 import type { BasketLine, SupplierInput } from "./types";
@@ -31,9 +25,7 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
   });
   // חשבון קנייה של ספק: בלי מחירי מתחרים על מוצרים שהספק עצמו מוכר (המוצר יופיע כלא זמין)
   const restricted = await restrictedProductIds(basket.customerId);
-  const productIds = basket.items
-    .map((i) => i.productId)
-    .filter((id) => !restricted.has(id));
+  const productIds = basket.items.map((i) => i.productId).filter((id) => !restricted.has(id));
   const serving = await servingSupplierIds(basket.customer);
   // עסק שדורש כשרות: רק מוצרים שעונים על הדרישה (לפי המוצר, או ברירת המחדל של הספק)
   const kosher = kosherOfferWhere(basket.customer.kosherRequired);
@@ -81,6 +73,22 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
     ...(i.preferredBrand ? { brand: i.preferredBrand } : {}),
   }));
 
+  // תשובות "הספק עמד במה שהבטיח?" בשנה האחרונה
+  const answers = await db.orderFeedback.groupBy({
+    by: ["supplierId", "answer"],
+    where: {
+      supplierId: { in: suppliers.map((s) => s.id) },
+      createdAt: { gte: new Date(now.getTime() - 365 * 86_400_000) },
+    },
+    _count: true,
+  });
+  const promisesOf = (id: string) => {
+    const mine = answers.filter((a) => a.supplierId === id);
+    if (!mine.length) return undefined;
+    const count = (k: "YES" | "PARTIAL" | "NO") => mine.find((a) => a.answer === k)?._count ?? 0;
+    return { yes: count("YES"), partial: count("PARTIAL"), no: count("NO") };
+  };
+
   const supplierInputs: SupplierInput[] = suppliers.map((s) => {
     const zone = s.deliveryZones[0];
     const rating =
@@ -93,6 +101,7 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
       minOrderAgorot: s.minOrderAgorot,
       rating,
       reliability: s.reliability,
+      promises: promisesOf(s.id),
       // ספק שמגיע לפי אזור על המפה אולי בלי אזור כללי; המשלוח חינם בכל מקרה
       delivery: {
         feeAgorot: zone?.feeAgorot ?? 0,
@@ -151,8 +160,7 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
           },
           prices,
           quantityDeal:
-            o.quantityDeal &&
-            (!o.quantityDeal.validTo || o.quantityDeal.validTo > now)
+            o.quantityDeal && (!o.quantityDeal.validTo || o.quantityDeal.validTo > now)
               ? {
                   minPerOrder: o.quantityDeal.minPerOrder,
                   minPacks: o.quantityDeal.minPacks,
@@ -166,15 +174,8 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
     };
   });
 
-  const currentCostAgorot = basket.items.every(
-    (i) => i.currentUnitPriceAgorot !== null,
-  )
-    ? Math.round(
-        basket.items.reduce(
-          (sum, i) => sum + i.monthlyQuantity * (i.currentUnitPriceAgorot ?? 0),
-          0,
-        ),
-      )
+  const currentCostAgorot = basket.items.every((i) => i.currentUnitPriceAgorot !== null)
+    ? Math.round(basket.items.reduce((sum, i) => sum + i.monthlyQuantity * (i.currentUnitPriceAgorot ?? 0), 0))
     : null;
 
   return {
@@ -185,11 +186,7 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
       preference: basket.customer.preference,
       deliveriesPerMonth: basket.deliveriesPerMonth,
       // לפי הגבול התחתון של הטווח, כדי לא להבטיח מחירים שהלקוח לא בטוח זכאי להם
-      volumeScale: volumeScale(
-        lines,
-        supplierInputs,
-        basket.monthlyVolumeMinAgorot,
-      ),
+      volumeScale: volumeScale(lines, supplierInputs, basket.monthlyVolumeMinAgorot),
       currentCostAgorot,
     },
   };

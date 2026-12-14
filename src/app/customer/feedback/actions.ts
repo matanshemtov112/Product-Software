@@ -19,10 +19,7 @@ const ANSWERS = ["YES", "PARTIAL", "NO"] as const;
  * "הספק עמד במה שהבטיח?" אחרי שהספק סימן שההזמנה הראשונה סופקה. תשובה אחת לכל פנייה.
  * ההערה (וכשהשלב השלישי דולק: כוכבים ותגיות) נשמרת רק לצוות הפלטפורמה.
  */
-export async function sendOrderFeedback(
-  _: FeedbackFormState,
-  form: FormData,
-): Promise<FeedbackFormState> {
+export async function sendOrderFeedback(_: FeedbackFormState, form: FormData): Promise<FeedbackFormState> {
   const session = await requireRole("CUSTOMER");
   await requirePermission("report", session.userId);
   const customer = await customerForUser(session.userId);
@@ -37,8 +34,7 @@ export async function sendOrderFeedback(
     },
     select: { id: true, supplierId: true },
   });
-  if (!inquiry)
-    return { error: "אפשר לענות רק אחרי שהספק סימן שההזמנה הראשונה סופקה" };
+  if (!inquiry) return { error: "אפשר לענות רק אחרי שהספק סימן שההזמנה הראשונה סופקה" };
 
   const note =
     String(form.get("note") ?? "")
@@ -49,9 +45,7 @@ export async function sendOrderFeedback(
     ? form
         .getAll("tags")
         .map(String)
-        .filter((t): t is (typeof FEEDBACK_TAGS)[number] =>
-          (FEEDBACK_TAGS as readonly string[]).includes(t),
-        )
+        .filter((t): t is (typeof FEEDBACK_TAGS)[number] => (FEEDBACK_TAGS as readonly string[]).includes(t))
     : [];
 
   // createMany + skipDuplicates: שליחה כפולה לא נכשלת ולא משנה את התשובה הראשונה

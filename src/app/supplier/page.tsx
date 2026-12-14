@@ -48,29 +48,13 @@ function Stat({
   );
 }
 
-function Badges({
-  offer,
-  pending,
-}: {
-  offer: OfferWithPrices;
-  pending: boolean;
-}) {
+function Badges({ offer, pending }: { offer: OfferWithPrices; pending: boolean }) {
   return (
     <div className="flex flex-wrap gap-1">
-      {!offer.available && (
-        <span className="rounded bg-background px-2 py-0.5 text-xs text-muted">
-          לא זמין
-        </span>
-      )}
-      {pending && (
-        <span className="rounded bg-accent-soft px-2 py-0.5 text-xs">
-          מחיר ממתין לאישור
-        </span>
-      )}
+      {!offer.available && <span className="rounded bg-background px-2 py-0.5 text-xs text-muted">לא זמין</span>}
+      {pending && <span className="rounded bg-accent-soft px-2 py-0.5 text-xs">מחיר ממתין לאישור</span>}
       {offer.product.pendingReview && (
-        <span className="rounded bg-background px-2 py-0.5 text-xs text-muted">
-          מוצר חדש בבדיקה
-        </span>
+        <span className="rounded bg-background px-2 py-0.5 text-xs text-muted">מוצר חדש בבדיקה</span>
       )}
     </div>
   );
@@ -85,11 +69,7 @@ function Actions({ offer, back }: { offer: OfferWithPrices; back: string }) {
       >
         עריכה
       </Link>
-      <DeleteOfferButton
-        offerId={offer.id}
-        productName={offer.product.name}
-        stay
-      />
+      <DeleteOfferButton offerId={offer.id} productName={offer.product.name} stay />
       <Link href={`/supplier/products/${offer.id}`} className="hover:underline">
         פרטים נוספים
       </Link>
@@ -102,8 +82,7 @@ function basePrice(offer: OfferWithPrices, firstTierId: string | undefined) {
   const byTier = pricesByTier(offer);
   const entry = firstTierId ? byTier.get(firstTierId) : undefined;
   const pending = [...byTier.values()].some((p) => p.pending !== null);
-  const promo =
-    entry?.promo != null && entry.live != null && entry.promo < entry.live;
+  const promo = entry?.promo != null && entry.live != null && entry.promo < entry.live;
   return {
     live: promo ? entry!.promo : (entry?.live ?? null),
     livePack: promo ? (entry?.promoPack ?? null) : (entry?.livePack ?? null),
@@ -132,10 +111,7 @@ function Deal({ offer }: { offer: OfferWithPrices }) {
   if (!d || (d.validTo && d.validTo <= new Date())) return null;
   return (
     <span className="mt-1 block">
-      <DealBadge
-        deal={dealInput(d)}
-        unitLabel={UNIT_LABEL[offer.product.unit]}
-      />
+      <DealBadge deal={dealInput(d)} unitLabel={UNIT_LABEL[offer.product.unit]} />
     </span>
   );
 }
@@ -145,8 +121,7 @@ function PriceType({ price }: { price: ReturnType<typeof basePrice> }) {
   if (price.expired)
     return (
       <span className="text-xs text-danger">
-        התוקף פג ב-{shortDate(lastValidDay(price.expired.validTo))}. עדכנו מחיר
-        כדי לחזור להשוואות
+        התוקף פג ב-{shortDate(lastValidDay(price.expired.validTo))}. עדכנו מחיר כדי לחזור להשוואות
       </span>
     );
   return null;
@@ -161,31 +136,14 @@ function ViewToggle({ view, params }: { view: View; params: URLSearchParams }) {
   const cls = (on: boolean) =>
     `flex items-center gap-1.5 px-3 py-2 text-sm ${on ? "bg-accent-soft font-medium text-accent" : "hover:bg-background"}`;
   return (
-    <div
-      role="group"
-      aria-label="תצוגה"
-      className="flex overflow-hidden rounded-md border border-border bg-surface"
-    >
-      <Link
-        href={link("list")}
-        aria-current={view === "list"}
-        className={cls(view === "list")}
-      >
+    <div role="group" aria-label="תצוגה" className="flex overflow-hidden rounded-md border border-border bg-surface">
+      <Link href={link("list")} aria-current={view === "list"} className={cls(view === "list")}>
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-          <path
-            d="M2 3h12M2 8h12M2 13h12"
-            stroke="currentColor"
-            strokeWidth="1.6"
-            strokeLinecap="round"
-          />
+          <path d="M2 3h12M2 8h12M2 13h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
         </svg>
         רשימה
       </Link>
-      <Link
-        href={link("grid")}
-        aria-current={view === "grid"}
-        className={cls(view === "grid")}
-      >
+      <Link href={link("grid")} aria-current={view === "grid"} className={cls(view === "grid")}>
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
           <rect x="2" y="2" width="5" height="5" rx="1" fill="currentColor" />
           <rect x="9" y="2" width="5" height="5" rx="1" fill="currentColor" />
@@ -226,9 +184,7 @@ export default async function SupplierProducts({
     view: view === "grid" ? "grid" : undefined,
   });
   const stats = filtered ? null : await supplierStats(supplier.id, offers);
-  const response = stats
-    ? responseText((await responseStats([supplier.id])).get(supplier.id))
-    : null;
+  const response = stats ? responseText((await responseStats([supplier.id])).get(supplier.id)) : null;
   const archivedCount = await db.supplierOffer.count({
     where: { supplierId: supplier.id, archivedAt: { not: null } },
   });
@@ -246,10 +202,7 @@ export default async function SupplierProducts({
             {archivedCount > 0 && (
               <>
                 {" · "}
-                <Link
-                  href="/supplier/archive"
-                  className="text-accent hover:underline"
-                >
+                <Link href="/supplier/archive" className="text-accent hover:underline">
                   ארכיון ({archivedCount})
                 </Link>
               </>
@@ -276,31 +229,19 @@ export default async function SupplierProducts({
 
       {stats && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Stat
-            label="הופעות בהשוואות"
-            value={stats.views}
-            note={`${stats.customers} לקוחות שונים · 30 יום אחרונים`}
-          />
+          <Stat label="הופעות בהשוואות" value={stats.views} note={`${stats.customers} לקוחות שונים · 30 יום אחרונים`} />
           <Link href="/supplier/inquiries" className="contents">
             <Stat
               label="פניות מלקוחות"
               value={stats.leads}
-              note={
-                response
-                  ? `30 יום · ${response}`
-                  : "פניות ובקשות השוואה · 30 יום"
-              }
+              note={response ? `30 יום · ${response}` : "פניות ובקשות השוואה · 30 יום"}
               link
             />
           </Link>
           <Stat
             label="מוצרים ללא מחיר"
             value={stats.withoutPrice}
-            note={
-              stats.pendingPrice
-                ? `ועוד ${stats.pendingPrice} עם מחיר שממתין לאישור`
-                : "לא מופיעים בהשוואות"
-            }
+            note={stats.pendingPrice ? `ועוד ${stats.pendingPrice} עם מחיר שממתין לאישור` : "לא מופיעים בהשוואות"}
             warn={stats.withoutPrice > 0}
           />
           <Stat
@@ -313,13 +254,10 @@ export default async function SupplierProducts({
       )}
       {stats && (
         <details className="rounded-lg border border-border bg-surface p-3 text-sm">
-          <summary className="cursor-pointer font-medium">
-            מה לקוחות רואים עליכם (אמינות)
-          </summary>
+          <summary className="cursor-pointer font-medium">מה לקוחות רואים עליכם (אמינות)</summary>
           <p className="mt-1 text-xs text-muted">
-            נמדד אוטומטית: תגובה לפניות, תשובות הלקוחות לשאלה &quot;הספק עמד במה
-            שהבטיח?&quot; אחרי הזמנה ראשונה, שמירה על מחיר מובטח, ודיווחים
-            מאושרים על חיוב יתר.
+            נמדד אוטומטית: תגובה לפניות, תשובות הלקוחות לשאלה &quot;הספק עמד במה שהבטיח?&quot; אחרי הזמנה ראשונה, שמירה
+            על מחיר מובטח, ודיווחים מאושרים על חיוב יתר.
           </p>
           <TrustSignals supplierId={supplier.id} className="mt-2" />
         </details>
@@ -337,9 +275,7 @@ export default async function SupplierProducts({
           />
           {category && <input type="hidden" name="category" value={category} />}
           <input type="hidden" name="view" value={view} />
-          <button className="rounded-full border border-border bg-surface px-4 py-2 text-sm">
-            חיפוש
-          </button>
+          <button className="rounded-full border border-border bg-surface px-4 py-2 text-sm">חיפוש</button>
         </form>
         <ViewToggle view={view} params={params} />
       </div>
@@ -362,23 +298,15 @@ export default async function SupplierProducts({
                 className="flex scroll-mt-24 flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <OfferImage
-                    offerId={offer.id}
-                    src={offerImageUrl(offer)}
-                    name={offer.product.name}
-                    variant="thumb"
-                  />
+                  <OfferImage offerId={offer.id} src={offerImageUrl(offer)} name={offer.product.name} variant="thumb" />
                   <div className="flex min-w-0 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{offer.product.name}</span>
                       <Badges offer={offer} pending={price.pending} />
                     </div>
                     <span className="text-sm text-muted">
-                      {offer.supplierProductName
-                        ? `"${offer.supplierProductName}" · `
-                        : ""}
-                      {offer.product.category.name} ·{" "}
-                      {packLabel({ ...offer, unit: offer.product.unit })}
+                      {offer.supplierProductName ? `"${offer.supplierProductName}" · ` : ""}
+                      {offer.product.category.name} · {packLabel({ ...offer, unit: offer.product.unit })}
                       {offer.brand ? ` · ${offer.brand}` : ""}
                     </span>
                   </div>
@@ -391,17 +319,11 @@ export default async function SupplierProducts({
                         : "אין מחיר"}
                     </span>
                     {price.regular !== null && (
-                      <span className="block text-xs text-muted line-through">
-                        {shekels(price.regular, 2)}
-                      </span>
+                      <span className="block text-xs text-muted line-through">{shekels(price.regular, 2)}</span>
                     )}
                     {price.live !== null && pricedPerPack(offer) && (
                       <span className="block text-xs text-muted">
-                        {packPriceLabel(
-                          price.live,
-                          { ...offer, unit: offer.product.unit },
-                          price.livePack,
-                        )}
+                        {packPriceLabel(price.live, { ...offer, unit: offer.product.unit }, price.livePack)}
                       </span>
                     )}
                     <span className="mt-1 block">
@@ -425,16 +347,9 @@ export default async function SupplierProducts({
                 id={`offer-${offer.id}`}
                 className="flex scroll-mt-24 flex-col gap-3 rounded-lg border border-border bg-surface p-4"
               >
-                <OfferImage
-                  offerId={offer.id}
-                  src={offerImageUrl(offer)}
-                  name={offer.product.name}
-                  variant="card"
-                />
+                <OfferImage offerId={offer.id} src={offerImageUrl(offer)} name={offer.product.name} variant="card" />
                 <div className="flex flex-col gap-1">
-                  <span className="text-xs text-muted">
-                    {offer.product.category.name}
-                  </span>
+                  <span className="text-xs text-muted">{offer.product.category.name}</span>
                   <span className="font-medium">{offer.product.name}</span>
                   <Badges offer={offer} pending={price.pending} />
                 </div>

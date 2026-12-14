@@ -11,12 +11,7 @@ import { isDealSnapshot } from "@/lib/customer/deals";
 import { requireRole } from "@/lib/auth/current";
 import { db } from "@/lib/db";
 import { shekels } from "@/lib/format";
-import {
-  CONTACT_HIDDEN_NOTE,
-  isCustomerProfile,
-  isQuoteSnapshot,
-  profileRows,
-} from "@/lib/inquiries";
+import { CONTACT_HIDDEN_NOTE, isCustomerProfile, isQuoteSnapshot, profileRows } from "@/lib/inquiries";
 import { canCancel, inquiryStage, offerStageNote } from "@/lib/offer-status";
 import { OfferReasonAction, OfferStatus } from "@/components/offer-actions";
 import { confirmFirstOrder, withdrawOffer } from "../../actions";
@@ -26,11 +21,7 @@ import { supplierForUser } from "@/lib/supplier/catalog";
 import { ReplyForm } from "./reply-form";
 import { GuaranteeBanner } from "@/components/guarantee-banner";
 
-export default async function SupplierInquiry({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function SupplierInquiry({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await requireRole("SUPPLIER");
   const supplier = await supplierForUser(session.userId);
@@ -61,9 +52,7 @@ export default async function SupplierInquiry({
   const { customer } = inquiry;
   const stage = inquiryStage(inquiry);
   // איש הקשר כפי שנשלח עם הפנייה; לפניות ישנות בלי פרטים שמורים, מנהל העסק
-  const sent = isCustomerProfile(inquiry.customerProfile)
-    ? inquiry.customerProfile
-    : null;
+  const sent = isCustomerProfile(inquiry.customerProfile) ? inquiry.customerProfile : null;
   // פרטי הקשר נחשפים לספק רק אחרי שהלקוח קיבל את ההצעה
   const revealed = inquiry.outcome === "ACCEPTED";
   const contact = !revealed
@@ -82,17 +71,12 @@ export default async function SupplierInquiry({
       })
     : null;
   const holdNow = hold ? holdState(hold) : null;
-  const gapPct = inquiry.gapAgorot
-    ? (inquiry.gapAgorot / (inquiry.totalAgorot - inquiry.gapAgorot)) * 100
-    : 0;
+  const gapPct = inquiry.gapAgorot ? (inquiry.gapAgorot / (inquiry.totalAgorot - inquiry.gapAgorot)) * 100 : 0;
 
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link
-          href="/supplier/inquiries"
-          className="text-sm text-muted hover:text-foreground"
-        >
+        <Link href="/supplier/inquiries" className="text-sm text-muted hover:text-foreground">
           → כל הפניות
         </Link>
         <h1 className="text-2xl font-bold">פנייה מ{customer.businessName}</h1>
@@ -103,10 +87,7 @@ export default async function SupplierInquiry({
       </div>
       <GuaranteeBanner side="SUPPLIER" inquiryId={inquiry.id} />
 
-      <OfferStatus
-        stage={stage}
-        note={offerStageNote(stage, "SUPPLIER", inquiry)}
-      >
+      <OfferStatus stage={stage} note={offerStageNote(stage, "SUPPLIER", inquiry)}>
         {canCancel(stage, "SUPPLIER") && (
           <OfferReasonAction
             needs="reply"
@@ -124,8 +105,7 @@ export default async function SupplierInquiry({
           <p>
             {hold && (
               <>
-                <strong>הלקוח אישר את ההזמנה הראשונה באשראי ✓</strong> מסגרת של{" "}
-                {shekels(hold.amountAgorot)} כולל מע״מ
+                <strong>הלקוח אישר את ההזמנה הראשונה באשראי ✓</strong> מסגרת של {shekels(hold.amountAgorot)} כולל מע״מ
                 {holdNow === "active"
                   ? `, תפוסה עד ${hold.expiresAt?.toLocaleDateString("he-IL")}`
                   : ` · ${HOLD_STATE_LABEL[holdNow!]}`}
@@ -165,18 +145,13 @@ export default async function SupplierInquiry({
             <p>{deal.dealText}</p>
             <p className="text-xs text-muted">
               {deal.pack}
-              {deal.regularAgorot !== null &&
-                ` · מחיר רגיל ${shekels(deal.regularAgorot, 2)} ל${deal.unitLabel}`}
+              {deal.regularAgorot !== null && ` · מחיר רגיל ${shekels(deal.regularAgorot, 2)} ל${deal.unitLabel}`}
             </p>
             {deal.quantityPerOrder !== null && (
               <p className="mt-1">
                 הלקוח מעוניין ב-
-                <strong>{deal.quantityPerOrder.toLocaleString("he-IL")}</strong>{" "}
-                {deal.unitLabel} בכל הזמנה
-                {deal.deliveriesPerMonth
-                  ? `, ${deal.deliveriesPerMonth} הזמנות בחודש`
-                  : ""}
-                .
+                <strong>{deal.quantityPerOrder.toLocaleString("he-IL")}</strong> {deal.unitLabel} בכל הזמנה
+                {deal.deliveriesPerMonth ? `, ${deal.deliveriesPerMonth} הזמנות בחודש` : ""}.
               </p>
             )}
           </div>
@@ -184,20 +159,14 @@ export default async function SupplierInquiry({
           <>
             <div className="rounded-lg border border-border bg-surface p-4">
               <p className="text-sm text-muted">ההצעה שלכם ללקוח</p>
-              <p className="text-2xl font-bold">
-                {shekels(inquiry.totalAgorot)}
-              </p>
+              <p className="text-2xl font-bold">{shekels(inquiry.totalAgorot)}</p>
               <p className="text-xs text-muted">לחודש, משלוח חינם, ללא מע״מ</p>
             </div>
             <div className="rounded-lg bg-accent-soft p-4">
               <p className="text-sm">הפער מול ספק מתחרה</p>
-              <p className="text-2xl font-bold text-good">
-                {inquiry.gapAgorot ? shekels(inquiry.gapAgorot) : "אין"}
-              </p>
+              <p className="text-2xl font-bold text-good">{inquiry.gapAgorot ? shekels(inquiry.gapAgorot) : "אין"}</p>
               <p className="text-xs text-muted">
-                {inquiry.gapAgorot
-                  ? `${gapPct.toFixed(1)}% בחודש. שם המתחרה לא נחשף.`
-                  : "אתם הזולים ביותר לסל הזה"}
+                {inquiry.gapAgorot ? `${gapPct.toFixed(1)}% בחודש. שם המתחרה לא נחשף.` : "אתם הזולים ביותר לסל הזה"}
               </p>
             </div>
           </>
@@ -208,19 +177,11 @@ export default async function SupplierInquiry({
             <>
               <p className="font-medium">{contact.name}</p>
               {contact.phone && (
-                <a
-                  href={`tel:${contact.phone}`}
-                  className="block text-accent"
-                  dir="ltr"
-                >
+                <a href={`tel:${contact.phone}`} className="block text-accent" dir="ltr">
                   {contact.phone}
                 </a>
               )}
-              <a
-                href={`mailto:${contact.email}`}
-                className="block text-accent"
-                dir="ltr"
-              >
+              <a href={`mailto:${contact.email}`} className="block text-accent" dir="ltr">
                 {contact.email}
               </a>
             </>
@@ -228,8 +189,7 @@ export default async function SupplierInquiry({
             <p>לא צוין</p>
           ) : (
             <p className="text-muted">
-              הטלפון והאימייל יוצגו אחרי שהלקוח יקבל את ההצעה שלכם. עד אז עונים
-              לו כאן, דרך המערכת.
+              הטלפון והאימייל יוצגו אחרי שהלקוח יקבל את ההצעה שלכם. עד אז עונים לו כאן, דרך המערכת.
             </p>
           )}
         </div>
@@ -238,10 +198,7 @@ export default async function SupplierInquiry({
       {isCustomerProfile(inquiry.customerProfile) && (
         <Card title="פרטי הלקוח">
           <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
-            {profileRows(
-              inquiry.customerProfile,
-              revealed ? "show" : "hide",
-            ).map(([label, value]) => (
+            {profileRows(inquiry.customerProfile, revealed ? "show" : "hide").map(([label, value]) => (
               <div key={label} className="flex gap-2">
                 <dt className="w-32 shrink-0 text-muted">{label}</dt>
                 <dd className="min-w-0 break-words">{value}</dd>
@@ -278,16 +235,13 @@ export default async function SupplierInquiry({
           <div className="mb-4 rounded-md bg-background px-3 py-2 text-sm">
             <p className="text-xs text-muted">
               נשלחה {inquiry.repliedAt?.toLocaleDateString("he-IL")}
-              {inquiry.validUntil &&
-                ` · בתוקף עד ${inquiry.validUntil.toLocaleDateString("he-IL")}`}
+              {inquiry.validUntil && ` · בתוקף עד ${inquiry.validUntil.toLocaleDateString("he-IL")}`}
             </p>
             <p className="whitespace-pre-line">{inquiry.reply}</p>
           </div>
         )}
         {inquiry.outcome ? (
-          <p className="text-sm text-muted">
-            הפנייה הסתיימה, ואי אפשר לשלוח עליה הצעה חדשה.
-          </p>
+          <p className="text-sm text-muted">הפנייה הסתיימה, ואי אפשר לשלוח עליה הצעה חדשה.</p>
         ) : (
           <Needs p="reply" note>
             <RepliesLeft used={inquiry.replyCount} />
@@ -300,8 +254,7 @@ export default async function SupplierInquiry({
           </Needs>
         )}
         <p className="mt-3 text-xs text-muted">
-          ההזמנה עצמה נעשית ישירות מולכם. אפשר גם לעדכן מחירים ברשימת המוצרים,
-          כך שההשוואות הבאות יציגו אותם.
+          ההזמנה עצמה נעשית ישירות מולכם. אפשר גם לעדכן מחירים ברשימת המוצרים, כך שההשוואות הבאות יציגו אותם.
         </p>
       </Card>
 
