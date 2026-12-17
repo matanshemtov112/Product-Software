@@ -109,11 +109,11 @@ export function RegisterForm({
 
       <p className="text-xs text-muted">
         לפני ההרשמה כדאי לקרוא{" "}
-        <Link href="/privacy" target="_blank" className="text-accent underline">
+        <Link href="/privacy" target="_blank" className="text-accent-text underline">
           איך אנחנו משתמשים במידע
         </Link>
         , כולל סטטיסטיקה מצטברת וחסויה לספקים על מוצרים מבוקשים, ואת{" "}
-        <Link href="/cookies" target="_blank" className="text-accent underline">
+        <Link href="/cookies" target="_blank" className="text-accent-text underline">
           מדיניות העוגיות
         </Link>
         .

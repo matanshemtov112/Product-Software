@@ -210,7 +210,7 @@ export default async function BasketPage({
           </p>
         </div>
         <div data-needs="buy" className="flex items-center gap-4 text-sm">
-          <Link href={`/customer/baskets/${basket.id}/edit`} className="text-accent hover:underline">
+          <Link href={`/customer/baskets/${basket.id}/edit`} className="text-accent-text hover:underline">
             עריכת הסל
           </Link>
           <DeleteBasketButton basketId={basket.id} name={basket.name} action={deleteBasket} />
@@ -225,7 +225,7 @@ export default async function BasketPage({
       {customer.kosherRequired !== "NONE" && (
         <p className="rounded-lg border border-border bg-surface px-4 py-3 text-sm text-muted">
           מוצגים רק מוצרים ש{customer.kosherRequired === "MEHADRIN" ? "הספק סימן ככשרים למהדרין" : "הספק סימן ככשרים"}.{" "}
-          <Link href="/customer/profile#kosher" className="text-accent underline">
+          <Link href="/customer/profile#kosher" className="text-accent-text underline">
             שינוי דרישת הכשרות
           </Link>
         </p>
@@ -313,7 +313,7 @@ export default async function BasketPage({
           <a
             key={x.id}
             href={`#${x.id}`}
-            className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-muted hover:border-accent hover:text-accent"
+            className="shrink-0 rounded-full border border-border bg-surface px-3 py-1 text-muted hover:border-accent hover:text-accent-text"
           >
             {x.label}
           </a>
@@ -347,7 +347,7 @@ export default async function BasketPage({
                           <Delta agorot={c.afterAgorot! - c.beforeAgorot!} />
                         </>
                       )}
-                      {c.kind === "new" && <span className="text-accent">הצעה חדשה: {shekels(c.afterAgorot!)}</span>}
+                      {c.kind === "new" && <span className="text-accent-text">הצעה חדשה: {shekels(c.afterAgorot!)}</span>}
                       {c.kind === "gone" && <span className="text-muted">כבר לא מציע את המוצרים האלה</span>}
                     </span>
                   </li>
@@ -356,7 +356,7 @@ export default async function BasketPage({
             )}
             <form action={recordCheck} data-needs="buy">
               <input type="hidden" name="basketId" value={basket.id} />
-              <button className="text-sm text-accent hover:underline">
+              <button className="text-sm text-accent-text hover:underline">
                 סימון כנבדק: ההשוואה הבאה תהיה מול המחירים של היום
               </button>
             </form>
@@ -368,7 +368,7 @@ export default async function BasketPage({
         <p className="rounded-md border border-border bg-surface px-4 py-3 text-sm">
           אף ספק או שילוב ספקים לא מתאים לסל כרגע. לרוב זה קורה כשההזמנה לכל אספקה קטנה ממינימום ההזמנה של הספקים: נסו
           פחות אספקות בחודש, כמויות גדולות יותר, או להוסיף מוצרים.{" "}
-          <Link href={`/customer/baskets/${basket.id}/edit`} className="text-accent">
+          <Link href={`/customer/baskets/${basket.id}/edit`} className="text-accent-text">
             עריכת הסל
           </Link>
         </p>
@@ -403,7 +403,7 @@ export default async function BasketPage({
           </div>
           <form action={recordCheck} data-needs="buy">
             <input type="hidden" name="basketId" value={basket.id} />
-            <button className="whitespace-nowrap rounded-full bg-accent px-4 py-2 text-sm font-medium text-white">
+            <button className="whitespace-nowrap rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink">
               שמירת הסל
             </button>
           </form>
@@ -533,7 +533,7 @@ export default async function BasketPage({
                       </p>
                       <div className="mt-1 flex flex-wrap gap-1">
                         {r.labels.map((l) => (
-                          <span key={l} className="rounded bg-accent px-2 py-0.5 text-xs text-white">
+                          <span key={l} className="rounded bg-accent px-2 py-0.5 text-xs text-accent-ink">
                             {l}
                           </span>
                         ))}

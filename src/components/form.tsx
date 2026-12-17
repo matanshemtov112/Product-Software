@@ -13,7 +13,7 @@ const control =
   "rounded-md border border-border bg-surface px-3 py-2 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft";
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...props} className={control} />;
+  return <input {...props} className={`${control} ${props.className ?? ""}`} />;
 }
 
 export function Select(props: SelectHTMLAttributes<HTMLSelectElement>) {
@@ -25,7 +25,7 @@ export function SubmitButton({ children, pending }: { children: ReactNode; pendi
     <button
       type="submit"
       disabled={pending}
-      className="rounded-full bg-accent px-4 py-2 font-medium text-white disabled:opacity-60"
+      className="rounded-full bg-accent px-4 py-2 font-medium text-accent-ink disabled:opacity-60"
     >
       {children}
     </button>

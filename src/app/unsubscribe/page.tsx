@@ -26,7 +26,7 @@ export default async function UnsubscribePage({
         <Card>
           <p>אולי הקישור נחתך בהעתקה. אפשר להתחבר ולשנות את ההגדרות בדף ״הגדרות התראות״.</p>
         </Card>
-        <Link href="/login" className="text-accent hover:underline">
+        <Link href="/login" className="text-accent-text hover:underline">
           כניסה למערכת
         </Link>
       </div>
@@ -52,14 +52,14 @@ export default async function UnsubscribePage({
             </p>
             <p className="text-sm text-muted">ההתראות ימשיכו להופיע בתוך המערכת. הודעות חשובות ימשיכו להישלח.</p>
             <div>
-              <button className="rounded-full bg-accent px-4 py-2 font-medium text-white">הסירו אותי</button>
+              <button className="rounded-full bg-accent px-4 py-2 font-medium text-accent-ink">הסירו אותי</button>
             </div>
           </form>
         )}
       </Card>
       <p className="text-sm text-muted">
         אפשר לשנות כל הגדרה אחרת אחרי{" "}
-        <Link href="/login" className="text-accent hover:underline">
+        <Link href="/login" className="text-accent-text hover:underline">
           כניסה למערכת
         </Link>
         , בדף ״הגדרות התראות״.

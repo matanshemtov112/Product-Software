@@ -25,6 +25,11 @@ export const LIMITS = {
   register: { max: 5, windowMs: 60 * 60_000 },
   /** קריאות ל-Claude (חשבוניות וצילומים) לכל עסק: עולות כסף */
   aiRequests: { max: 30, windowMs: 60 * 60_000 },
+  /** בדיקת חשבונית של אורח בלי חשבון (עולה כסף), לכל כתובת IP: בשעה וביום */
+  guestCheckHour: { max: 3, windowMs: 60 * 60_000 },
+  guestCheckDay: { max: 8, windowMs: 24 * 60 * 60_000 },
+  /** כל הבדיקות של אורחים יחד ביום, תקרה להוצאה על קריאת חשבוניות */
+  guestCheckAll: { max: 300, windowMs: 24 * 60 * 60_000 },
   /** פניות ובקשות השוואה לספקים, לכל עסק */
   inquiries: { max: 30, windowMs: 24 * 60 * 60_000 },
   /** דיווחים, לכל משתמש */

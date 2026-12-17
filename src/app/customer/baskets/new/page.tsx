@@ -27,7 +27,7 @@ function ModeCard({
       <h2 className="text-lg font-semibold">{title}</h2>
       <p className="flex-1 text-sm text-muted">{text}</p>
       {extra ?? (
-        <Link href={href} className="self-start rounded-full bg-accent px-4 py-2 text-sm font-medium text-white">
+        <Link href={href} className="self-start rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink">
           בחירה
         </Link>
       )}
@@ -75,7 +75,7 @@ export default async function NewBasket({
             text={`בוחרים מוצרים בעצמכם, או מקבלים רשימה סטנדרטית ל${customer.cuisine} ומעדכנים אותה.`}
             extra={
               <div className="flex flex-wrap gap-2">
-                <Link href="?mode=template" className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white">
+                <Link href="?mode=template" className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink">
                   רשימה סטנדרטית
                 </Link>
                 <Link
@@ -131,7 +131,7 @@ export default async function NewBasket({
         )}
         <p className="text-sm text-muted">
           הספק שלכם לא ברשימה?{" "}
-          <Link href="?mode=manual" className="text-accent">
+          <Link href="?mode=manual" className="text-accent-text">
             בנו את הרשימה בעצמכם
           </Link>{" "}
           ומלאו את המחיר שאתם משלמים היום.

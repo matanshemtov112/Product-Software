@@ -25,7 +25,7 @@ function Row({ id, name, count, sub }: { id: string; name: string; count: number
           aria-label={`שם הסוג ${name}`}
           className={`${input} ${sub ? "" : "font-medium"}`}
         />
-        <button className="shrink-0 text-sm text-accent">שמירה</button>
+        <button className="shrink-0 text-sm text-accent-text">שמירה</button>
       </form>
       <span className="shrink-0 text-xs text-muted">{count} מוצרים</span>
       <form action={deleteCategory}>
@@ -90,7 +90,7 @@ export default async function AdminCategories({
               </option>
             ))}
           </select>
-          <button className="rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-white">הוספה</button>
+          <button className="rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-accent-ink">הוספה</button>
         </form>
       </Card>
 

@@ -45,7 +45,7 @@ export default async function DeliveryAreasPage() {
         <p className="rounded-md bg-accent-soft px-4 py-2 text-sm">
           בחרתם להציג &quot;{timesPerWeekText(supplier.deliveriesPerWeek)}&quot; לכל האזורים, ולכן ימי האספקה שבוחרים
           כאן לא מוצגים ללקוחות.{" "}
-          <Link href="/supplier/profile#delivery-days" className="font-medium text-accent hover:underline">
+          <Link href="/supplier/profile#delivery-days" className="font-medium text-accent-text hover:underline">
             שינוי ימי החלוקה
           </Link>
         </p>

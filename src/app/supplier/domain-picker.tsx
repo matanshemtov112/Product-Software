@@ -42,7 +42,7 @@ export function DomainPicker({
     });
   const chip = (on: boolean, disabled = false) =>
     `flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${
-      on ? "border-accent bg-accent-soft font-medium text-accent" : "border-border bg-surface hover:bg-background"
+      on ? "border-accent bg-accent-soft font-medium text-accent-text" : "border-border bg-surface hover:bg-background"
     } ${disabled ? "cursor-not-allowed opacity-50" : ""}`;
 
   return (
@@ -83,7 +83,7 @@ export function DomainPicker({
                       className="size-4 accent-accent"
                     />
                     <span className="flex-1">{c.name}</span>
-                    {!whole && partial > 0 && <span className="text-xs text-accent">{partial} נבחרו</span>}
+                    {!whole && partial > 0 && <span className="text-xs text-accent-text">{partial} נבחרו</span>}
                     {whole && c.children.length > 0 && <span className="text-xs">התחום כולו</span>}
                   </label>
                   {c.children.length > 0 && (

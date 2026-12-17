@@ -38,7 +38,7 @@ export function SplitAdviceCard({
               <p className="mt-1 rounded-md bg-background px-3 py-2 text-xs">
                 שימו לב: גם עם כל מה שהוא מוכר מהסל, ההזמנה לכל אספקה קטנה מהמינימום שלו ({shekels(c.minOrderAgorot)}).
                 אפשר להגדיל כמויות או לעשות פחות אספקות בחודש{" "}
-                <a href={`/customer/baskets/${basketId}/edit`} className="text-accent hover:underline">
+                <a href={`/customer/baskets/${basketId}/edit`} className="text-accent-text hover:underline">
                   בעריכת הסל
                 </a>
                 .

@@ -23,11 +23,11 @@ export default async function MySuppliersPage() {
         <div className="rounded-lg border border-dashed border-border bg-surface p-6 text-sm text-muted">
           <p>עוד אין לנו ספקים שלכם להשוות.</p>
           <p className="mt-1">
-            <Link href="/customer/invoices/new" className="text-accent">
+            <Link href="/customer/invoices/new" className="text-accent-text">
               העלו חשבונית
             </Link>{" "}
             או{" "}
-            <Link href="/customer/baskets/new?mode=manual" className="text-accent">
+            <Link href="/customer/baskets/new?mode=manual" className="text-accent-text">
               בנו סל
             </Link>{" "}
             עם שם הספק והמחירים שאתם משלמים לו היום.

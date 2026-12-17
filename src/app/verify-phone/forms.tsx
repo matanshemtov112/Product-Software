@@ -38,7 +38,7 @@ export function PhoneVerifyForms({
         ) : (
           <p className="text-sm">
             המספר בחשבון: <span dir="ltr">{savedPhone}</span>{" "}
-            <button type="button" className="text-accent hover:underline" onClick={() => setChanging(true)}>
+            <button type="button" className="text-accent-text hover:underline" onClick={() => setChanging(true)}>
               מספר אחר
             </button>
           </p>

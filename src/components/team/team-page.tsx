@@ -86,7 +86,7 @@ export async function TeamPage({ orgName }: { orgName: string }) {
                         </option>
                       ))}
                     </select>
-                    <button className="text-accent hover:underline">שמירת תפקיד</button>
+                    <button className="text-accent-text hover:underline">שמירת תפקיד</button>
                   </form>
                   <form action={updateMember}>
                     <input type="hidden" name="userId" value={m.id} />

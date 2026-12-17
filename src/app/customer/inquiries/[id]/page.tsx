@@ -176,13 +176,13 @@ export default async function CustomerInquiry({
             <p className="mt-3 rounded-md bg-accent-soft px-3 py-2 text-sm">
               ליצירת קשר עם הספק:{" "}
               {inquiry.supplier.contactPhone && (
-                <a href={`tel:${inquiry.supplier.contactPhone}`} className="text-accent" dir="ltr">
+                <a href={`tel:${inquiry.supplier.contactPhone}`} className="text-accent-text" dir="ltr">
                   {inquiry.supplier.contactPhone}
                 </a>
               )}
               {inquiry.supplier.contactPhone && inquiry.supplier.contactEmail && " · "}
               {inquiry.supplier.contactEmail && (
-                <a href={`mailto:${inquiry.supplier.contactEmail}`} className="text-accent" dir="ltr">
+                <a href={`mailto:${inquiry.supplier.contactEmail}`} className="text-accent-text" dir="ltr">
                   {inquiry.supplier.contactEmail}
                 </a>
               )}

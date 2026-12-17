@@ -67,7 +67,7 @@ export default async function EditProductPage({
         <p role="note" className="rounded-md border border-good bg-good-soft px-4 py-3 text-sm">
           {guaranteed.customers === 1 ? "ללקוח אחד" : `ל-${guaranteed.customers} לקוחות`} יש מחיר מובטח על המוצר הזה, עד{" "}
           {dayText(guaranteed.until)}. שינוי המחיר כאן לא משנה את המחיר שהבטחתם להם.{" "}
-          <Link href="/supplier/agreements" className="text-accent underline">
+          <Link href="/supplier/agreements" className="text-accent-text underline">
             לעסקאות
           </Link>
         </p>

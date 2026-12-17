@@ -31,7 +31,7 @@ export function PlanCard({
             <p className="rounded-md bg-background px-2 py-1.5 text-xs">
               <span className="font-medium text-danger">לא כלול: </span>
               {plan.missingProductIds.map((id) => productName.get(id) ?? id).join(", ")}.{" "}
-              <a href="#split" className="text-accent hover:underline">
+              <a href="#split" className="text-accent-text hover:underline">
                 מה אפשר לעשות
               </a>
             </p>

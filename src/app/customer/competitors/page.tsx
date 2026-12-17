@@ -95,7 +95,7 @@ export default async function Competitors({ searchParams }: { searchParams: Prom
         <p>לחישוב מדויק לפי הכמויות וההיקף החודשי שלכם, כולל מינימום הזמנה:</p>
         <Link
           href={`/customer/baskets/new?mode=supplier&supplier=${current.id}`}
-          className="mt-2 inline-block rounded-full bg-accent px-4 py-2 font-medium text-white"
+          className="mt-2 inline-block rounded-full bg-accent px-4 py-2 font-medium text-accent-ink"
         >
           בניית סל מהמוצרים של {current.companyName}
         </Link>

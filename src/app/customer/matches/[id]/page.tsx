@@ -213,7 +213,7 @@ export default async function CustomerMatch({
                       <button
                         name="decision"
                         value="ACCEPTED"
-                        className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white"
+                        className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink"
                       >
                         אישור המחיר
                       </button>

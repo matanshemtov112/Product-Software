@@ -35,7 +35,7 @@ export default async function CustomerNotificationSettings() {
                 <form action={updateSupplierBlock} data-needs="buy">
                   <input type="hidden" name="supplierId" value={b.supplierId} />
                   <input type="hidden" name="back" value="/customer/notifications/settings" />
-                  <button name="mode" value="NONE" className="text-accent hover:underline">
+                  <button name="mode" value="NONE" className="text-accent-text hover:underline">
                     {b.mode === "BLOCK" ? "ביטול החסימה" : "ביטול ההשתקה"}
                   </button>
                 </form>

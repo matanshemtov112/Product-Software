@@ -19,6 +19,7 @@ import { supplierStats } from "@/lib/supplier/stats";
 import { DeleteOfferButton } from "./delete-button";
 import { ScrollToSaved } from "./scroll-to-saved";
 import { listQuery } from "@/lib/supplier/list-return";
+import { categoryTone } from "@/lib/category-tone";
 import { OfferImage } from "./offer-image";
 
 type View = "list" | "grid";
@@ -64,7 +65,7 @@ function Actions({ offer, back }: { offer: OfferWithPrices; back: string }) {
     <div data-needs="prices" className="flex items-center gap-3 text-sm">
       <Link
         href={`/supplier/products/${offer.id}/edit${back ? `?back=${encodeURIComponent(back)}` : ""}`}
-        className="text-accent hover:underline"
+        className="text-accent-text hover:underline"
       >
         עריכה
       </Link>
@@ -125,7 +126,7 @@ function ViewToggle({ view, params }: { view: View; params: URLSearchParams }) {
     return `/supplier?${next}`;
   };
   const cls = (on: boolean) =>
-    `flex items-center gap-1.5 px-3 py-2 text-sm ${on ? "bg-accent-soft font-medium text-accent" : "hover:bg-background"}`;
+    `flex items-center gap-1.5 px-3 py-2 text-sm ${on ? "bg-accent-soft font-medium text-accent-text" : "hover:bg-background"}`;
   return (
     <div role="group" aria-label="תצוגה" className="flex overflow-hidden rounded-md border border-border bg-surface">
       <Link href={link("list")} aria-current={view === "list"} className={cls(view === "list")}>
@@ -181,7 +182,7 @@ export default async function SupplierProducts({
             {archivedCount > 0 && (
               <>
                 {" · "}
-                <Link href="/supplier/archive" className="text-accent hover:underline">
+                <Link href="/supplier/archive" className="text-accent-text hover:underline">
                   ארכיון ({archivedCount})
                 </Link>
               </>
@@ -192,14 +193,14 @@ export default async function SupplierProducts({
           <Link
             href="/supplier/products/import"
             data-needs="prices"
-            className="rounded-full border border-accent px-4 py-2 text-sm font-medium text-accent hover:bg-accent-soft"
+            className="rounded-full border border-accent px-4 py-2 text-sm font-medium text-accent-text hover:bg-accent-soft"
           >
             עדכון מאקסל
           </Link>
           <Link
             href="/supplier/products/new"
             data-needs="prices"
-            className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white"
+            className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink"
           >
             + מוצר חדש
           </Link>
@@ -252,7 +253,7 @@ export default async function SupplierProducts({
       {offers.length === 0 ? (
         <div className="rounded-lg border border-dashed border-border bg-surface p-8 text-center text-sm text-muted">
           {q ? `לא נמצאו מוצרים עבור "${q}".` : "עדיין אין מוצרים ברשימה."}{" "}
-          <Link href="/supplier/products/new" className="text-accent">
+          <Link href="/supplier/products/new" className="text-accent-text">
             הוספת מוצר
           </Link>
         </div>
@@ -267,7 +268,7 @@ export default async function SupplierProducts({
                 className="flex scroll-mt-24 flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <OfferImage offerId={offer.id} src={offerImageUrl(offer)} name={offer.product.name} variant="thumb" />
+                  <OfferImage offerId={offer.id} src={offerImageUrl(offer)} name={offer.product.name} variant="thumb" tone={categoryTone(offer.product.category)} />
                   <div className="flex min-w-0 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{offer.product.name}</span>
@@ -316,7 +317,7 @@ export default async function SupplierProducts({
                 id={`offer-${offer.id}`}
                 className="flex scroll-mt-24 flex-col gap-3 rounded-lg border border-border bg-surface p-4"
               >
-                <OfferImage offerId={offer.id} src={offerImageUrl(offer)} name={offer.product.name} variant="card" />
+                <OfferImage offerId={offer.id} src={offerImageUrl(offer)} name={offer.product.name} variant="card" tone={categoryTone(offer.product.category)} />
                 <div className="flex flex-col gap-1">
                   <span className="text-xs text-muted">{offer.product.category.name}</span>
                   <span className="font-medium">{offer.product.name}</span>

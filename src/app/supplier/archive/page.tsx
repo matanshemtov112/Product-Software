@@ -54,7 +54,7 @@ export default async function OfferArchive({ searchParams }: { searchParams: Pro
               </div>
               <form action={restoreOffer} data-needs="prices">
                 <input type="hidden" name="offerId" value={o.id} />
-                <button className="text-sm text-accent hover:underline">החזרה לרשימה</button>
+                <button className="text-sm text-accent-text hover:underline">החזרה לרשימה</button>
               </form>
             </li>
           ))}

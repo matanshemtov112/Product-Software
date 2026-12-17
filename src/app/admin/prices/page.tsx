@@ -70,7 +70,7 @@ export default async function AdminPrices() {
                   <button
                     name="decision"
                     value="approve"
-                    className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white"
+                    className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink"
                   >
                     אישור: אותו מוצר
                   </button>
@@ -126,7 +126,7 @@ export default async function AdminPrices() {
                   <button
                     name="decision"
                     value="approve"
-                    className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white"
+                    className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink"
                   >
                     אישור
                   </button>

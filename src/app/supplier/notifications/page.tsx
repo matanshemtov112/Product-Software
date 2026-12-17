@@ -19,7 +19,7 @@ export default async function SupplierNotifications() {
       <div>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="text-2xl font-bold">התראות</h1>
-          <Link href="/supplier/notifications/settings" className="text-sm text-accent hover:underline">
+          <Link href="/supplier/notifications/settings" className="text-sm text-accent-text hover:underline">
             הגדרות התראות
           </Link>
         </div>

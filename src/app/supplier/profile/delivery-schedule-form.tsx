@@ -45,7 +45,7 @@ export function DeliveryScheduleForm({
               {areas.map((a) => (
                 <li key={a.label}>
                   <span className="font-medium">{a.label}:</span>{" "}
-                  {a.text ?? <span className="text-accent">לא נבחרו ימים</span>}
+                  {a.text ?? <span className="text-accent-text">לא נבחרו ימים</span>}
                 </li>
               ))}
             </ul>
@@ -53,7 +53,7 @@ export function DeliveryScheduleForm({
           {missing > 0 && (
             <p className="text-xs text-muted">באזור בלי ימים הלקוחות יראו &quot;הספק עוד לא ציין ימי חלוקה&quot;.</p>
           )}
-          <Link href="/supplier/areas" className="self-start font-medium text-accent hover:underline">
+          <Link href="/supplier/areas" className="self-start font-medium text-accent-text hover:underline">
             בחירת הימים לכל אזור במפה ←
           </Link>
         </div>

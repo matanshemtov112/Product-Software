@@ -38,7 +38,7 @@ function StatusButton({
         value={status}
         className={
           primary
-            ? "rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white"
+            ? "rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink"
             : "rounded-md border border-border bg-surface px-3 py-1.5 text-sm"
         }
       >

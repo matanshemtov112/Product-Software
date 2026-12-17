@@ -120,7 +120,7 @@ export default async function SupplierInquiry({
               action={confirmFirstOrder}
               fields={{ id: inquiry.id }}
               confirm="לאשר שההזמנה הראשונה סופקה? המסגרת של הלקוח תשתחרר."
-              className="shrink-0 rounded-md border border-accent bg-surface px-3 py-1.5 text-accent"
+              className="shrink-0 rounded-md border border-accent bg-surface px-3 py-1.5 text-accent-text"
             >
               ההזמנה הראשונה סופקה
             </ConfirmForm>
@@ -170,11 +170,11 @@ export default async function SupplierInquiry({
             <>
               <p className="font-medium">{contact.name}</p>
               {contact.phone && (
-                <a href={`tel:${contact.phone}`} className="block text-accent" dir="ltr">
+                <a href={`tel:${contact.phone}`} className="block text-accent-text" dir="ltr">
                   {contact.phone}
                 </a>
               )}
-              <a href={`mailto:${contact.email}`} className="block text-accent" dir="ltr">
+              <a href={`mailto:${contact.email}`} className="block text-accent-text" dir="ltr">
                 {contact.email}
               </a>
             </>

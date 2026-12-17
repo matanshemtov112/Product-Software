@@ -17,7 +17,7 @@ export default function PhoneLoginPage() {
       <Card>
         <PhoneLoginForm />
       </Card>
-      <Link href="/login" className="text-sm text-accent">
+      <Link href="/login" className="text-sm text-accent-text">
         חזרה לכניסה עם אימייל
       </Link>
     </div>

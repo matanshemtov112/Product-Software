@@ -35,7 +35,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
         <p className="rounded-lg border border-dashed border-border bg-surface p-6 text-sm text-muted">
           קריאת חשבוניות עוד לא הופעלה בשרת הזה. כדי להפעיל אותה צריך להגדיר מפתח API של Claude בהגדרות השרת. בינתיים
           אפשר{" "}
-          <Link href="/customer/baskets/new?mode=manual" className="text-accent">
+          <Link href="/customer/baskets/new?mode=manual" className="text-accent-text">
             לבנות את הרשימה בעצמכם
           </Link>
           .

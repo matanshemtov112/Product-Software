@@ -7,32 +7,24 @@ import { volumeScale } from "./optimize";
 import { offerChangeNote } from "@/lib/supplier/offer-changes";
 import type { BasketLine, SupplierInput } from "./types";
 
-/** מספר הביקורות המינימלי שממנו משתמשים בדירוג האמיתי של ספק */
-export const MIN_REVIEWS_FOR_RATING = 5;
-
 /**
- * טוען את הקלט למנוע עבור סל: הפריטים, והספקים המאושרים שמספקים לאזור של הלקוח,
- * עם המחיר העדכני לכל מדרגה. מחירים שממתינים לאישור או שתוקפם פג לא נכללים.
+ * הספקים שמגיעים ללקוח (או לאורח, לפי עיר ואזור) עם המחיר העדכני של כל מוצר מהרשימה, בפורמט של המנוע.
+ * משמש גם את הבדיקה של אורח בלי חשבון (src/lib/guest-check.ts)
  */
-export async function loadEngineInput(basketId: string, now = new Date()) {
-  const basket = await db.basket.findUniqueOrThrow({
-    where: { id: basketId },
-    include: { customer: true, items: { include: { product: { include: { category: true } } } } },
-  });
-  // חשבון קנייה של ספק: בלי מחירי מתחרים על מוצרים שהספק עצמו מוכר (המוצר יופיע כלא זמין)
-  const restricted = await restrictedProductIds(basket.customerId);
-  const productIds = basket.items.map((i) => i.productId).filter((id) => !restricted.has(id));
-  const serving = await servingSupplierIds(basket.customer);
-  // עסק שדורש כשרות: רק מוצרים שעונים על הדרישה (לפי המוצר, או ברירת המחדל של הספק)
-  const kosher = kosherOfferWhere(basket.customer.kosherRequired);
-
+export async function loadSupplierInputs(
+  productIds: string[],
+  where: { serving: string[]; regionId: string; kosherRequired: Parameters<typeof kosherOfferWhere>[0] },
+  now = new Date(),
+): Promise<SupplierInput[]> {
+  const serving = where.serving;
+  const kosher = kosherOfferWhere(where.kosherRequired);
   const suppliers = await db.supplier.findMany({
     where: {
       id: { in: serving },
       offers: { some: { productId: { in: productIds }, available: true, ...kosher } },
     },
     include: {
-      deliveryZones: { where: { regionId: basket.customer.regionId } },
+      deliveryZones: { where: { regionId: where.regionId } },
       priceTiers: true,
       offers: {
         where: { productId: { in: productIds }, available: true, ...kosher },
@@ -54,15 +46,7 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
     },
   });
 
-  const lines: BasketLine[] = basket.items.map((i) => ({
-    productId: i.productId,
-    productName: i.product.name,
-    quantity: i.monthlyQuantity,
-    excludedSupplierIds: i.excludedSupplierIds,
-    ...(i.preferredBrand ? { brand: i.preferredBrand } : {}),
-  }));
-
-  const supplierInputs: SupplierInput[] = suppliers.map((s) => {
+  return suppliers.map((s) => {
     const zone = s.deliveryZones[0];
     const rating =
       s.reviews.length >= MIN_REVIEWS_FOR_RATING
@@ -138,6 +122,39 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
       }),
     };
   });
+
+}
+
+/** מספר הביקורות המינימלי שממנו משתמשים בדירוג האמיתי של ספק */
+export const MIN_REVIEWS_FOR_RATING = 5;
+
+/**
+ * טוען את הקלט למנוע עבור סל: הפריטים, והספקים המאושרים שמספקים לאזור של הלקוח,
+ * עם המחיר העדכני לכל מדרגה. מחירים שממתינים לאישור או שתוקפם פג לא נכללים.
+ */
+export async function loadEngineInput(basketId: string, now = new Date()) {
+  const basket = await db.basket.findUniqueOrThrow({
+    where: { id: basketId },
+    include: { customer: true, items: { include: { product: { include: { category: true } } } } },
+  });
+  // חשבון קנייה של ספק: בלי מחירי מתחרים על מוצרים שהספק עצמו מוכר (המוצר יופיע כלא זמין)
+  const restricted = await restrictedProductIds(basket.customerId);
+  const productIds = basket.items.map((i) => i.productId).filter((id) => !restricted.has(id));
+  const serving = await servingSupplierIds(basket.customer);
+
+  const supplierInputs = await loadSupplierInputs(
+    productIds,
+    { serving, regionId: basket.customer.regionId, kosherRequired: basket.customer.kosherRequired },
+    now,
+  );
+
+  const lines: BasketLine[] = basket.items.map((i) => ({
+    productId: i.productId,
+    productName: i.product.name,
+    quantity: i.monthlyQuantity,
+    excludedSupplierIds: i.excludedSupplierIds,
+    ...(i.preferredBrand ? { brand: i.preferredBrand } : {}),
+  }));
 
   const currentCostAgorot = basket.items.every((i) => i.currentUnitPriceAgorot !== null)
     ? Math.round(basket.items.reduce((sum, i) => sum + i.monthlyQuantity * (i.currentUnitPriceAgorot ?? 0), 0))
