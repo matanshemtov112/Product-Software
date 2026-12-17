@@ -109,7 +109,7 @@ export default async function SupplierDealsPage({
               ))}
             </select>
           </label>
-          <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white">המשך להגדרת המבצע</button>
+          <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink">המשך להגדרת המבצע</button>
         </form>
         <p className="mt-2 text-xs text-muted">
           המוצרים שהכי הרבה לקוחות באזור שלכם שמים בסל מופיעים ראשונים. לא מוצגים שמות של לקוחות.
@@ -143,7 +143,7 @@ export default async function SupplierDealsPage({
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-4" data-needs="prices">
-                    <Link href={editUrl(o.id)} className="text-sm text-accent hover:underline">
+                    <Link href={editUrl(o.id)} className="text-sm text-accent-text hover:underline">
                       עריכה
                     </Link>
                     <ConfirmForm
@@ -173,7 +173,7 @@ export default async function SupplierDealsPage({
                     · {dealLabel(dealInput(o.quantityDeal!), UNIT_LABEL[o.product.unit])}
                   </span>
                 </span>
-                <Link href={editUrl(o.id)} className="text-accent hover:underline" data-needs="prices">
+                <Link href={editUrl(o.id)} className="text-accent-text hover:underline" data-needs="prices">
                   לחדש
                 </Link>
               </li>

@@ -1,8 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BrandLogo } from "@/components/brand-logo";
-import { HeroIllustration } from "@/components/landing/hero-illustration";
+import { NightVisual } from "@/components/landing/night-visual";
+import { ProductMarquee } from "@/components/landing/product-marquee";
+import {
+  GuestCta,
+  NightFooter,
+  NightHeader,
+  NightPage,
+  nightContainer as container,
+  pill,
+} from "@/components/landing/night-shell";
 import { StepTags } from "@/components/landing/step-tags";
+import { LoginForm } from "./login/login-form";
+import { settingOn } from "@/lib/site-settings";
 import { getSession } from "@/lib/auth/current";
 import { HOME_BY_ROLE } from "@/lib/auth/session";
 
@@ -36,107 +46,67 @@ const FAQ = [
   },
 ];
 
-const container = "mx-auto w-full max-w-[90rem] px-5 sm:px-10 xl:px-20";
-const pill = "inline-flex items-center justify-center rounded-full font-medium whitespace-nowrap transition-colors";
-
 export default async function Home() {
   const session = await getSession();
   const home = session ? HOME_BY_ROLE[session.role] : null;
+  const guest = await settingOn("guestInvoiceCheck");
   return (
-    <div className="overflow-x-clip">
-      <header className={`${container} relative z-10 flex items-center justify-between gap-3 py-[18px]`}>
-        <Link href={home ?? "/"} aria-label="השוואת ספקים, דף הבית">
-          <BrandLogo size="lg" />
-        </Link>
-        <nav aria-label="ניווט בדף" className="flex gap-8 text-sm font-medium text-muted max-lg:hidden">
-          <a href="#how" className="hover:text-foreground">
-            איך זה עובד
-          </a>
-          <a href="#suppliers" className="hover:text-foreground">
-            לספקים
-          </a>
-          <a href="#faq" className="hover:text-foreground">
-            שאלות נפוצות
-          </a>
-        </nav>
-        <div className="flex gap-2 text-sm">
-          {home ? (
-            <Link href={home} className={`${pill} bg-accent px-5 py-2.5 text-white`}>
-              לאזור שלי
-            </Link>
-          ) : (
-            <>
-              <Link
-                href="/login"
-                className={`${pill} border border-border bg-surface px-3.5 py-2 hover:bg-sand sm:px-5 sm:py-2.5`}
-              >
-                כניסה
-              </Link>
-              <Link
-                href="/register?kind=customer"
-                className={`${pill} bg-accent px-3.5 py-2 text-white sm:px-5 sm:py-2.5`}
-              >
-                הרשמה בחינם
-              </Link>
-            </>
-          )}
-        </div>
-      </header>
+    <NightPage>
+      <NightHeader home={home} />
 
-      {/* פתיחה */}
-      <section className="relative overflow-clip">
-        <div className="absolute top-[-220px] right-[-60px] size-[420px] rounded-full bg-sand max-sm:hidden" />
-        <div
-          className={`${container} relative flex flex-col items-center gap-12 pt-8 pb-16 lg:flex-row lg:items-center lg:gap-12 lg:pt-14 lg:pb-24`}
-        >
-          <div className="relative z-10 flex w-full max-w-[620px] flex-col items-start gap-6 lg:flex-1">
-            <span className="rounded-full bg-highlight px-3.5 py-1.5 text-xs font-medium text-[#2b2118]">
-              חינם בתקופת הפיילוט · לעסקי מזון
-            </span>
-            <h1 className="text-[44px] leading-[1.05] font-extrabold sm:text-[64px] xl:text-[76px]">
-              אותה סחורה.
-              <br />
-              <span className="text-accent">פחות כסף.</span>
-            </h1>
-            <p className="max-w-[560px] text-lg leading-[1.55] text-muted sm:text-xl">
-              מעלים חשבונית או בונים סל קניות, ותוך דקה רואים איזה ספק הכי משתלם לכם, לפי הכמויות שאתם באמת קונים וכולל
-              מינימום הזמנה.
-            </p>
-            <div className="flex flex-wrap gap-3 text-sm">
-              <Link href={home ?? "/register?kind=customer"} className={`${pill} bg-accent px-7 py-[15px] text-white`}>
-                {home ? "להמשיך לאזור שלי ←" : "להתחיל בדיקה בחינם ←"}
-              </Link>
-              {!home && (
-                <Link href="/login" className={`${pill} border border-border bg-surface px-7 py-[15px] hover:bg-sand`}>
-                  כבר יש לי חשבון
+      {/* פתיחה: טקסט, בדיקה בלי הרשמה וכניסה מימין; ארגז ירקות וכרטיסי דוגמה משמאל */}
+      <section className={`${container} grid items-start gap-8 pt-2 pb-10 lg:grid-cols-[470px_1fr] lg:gap-8 lg:pb-14`}>
+        <div className="relative z-10 flex flex-col">
+          {/* בטלפון: הארגז מעל הכותרת */}
+          <NightVisual className="mx-auto mb-1 h-[300px] w-[320px] [--nv-scale:0.5] sm:h-[420px] sm:w-[448px] sm:[--nv-scale:0.7] lg:hidden" />
+          <span className="w-fit rounded-full bg-[#ff7a5926] px-3.5 py-1.5 text-[13px] font-semibold text-[#ffb199]">
+            ספקים מאומתים · מחירים עדכניים · לפי הכמות שלכם
+          </span>
+          <h1 className="mt-3.5 mb-3 text-[44px] leading-[1.04] font-light sm:text-[60px]">
+            אותה סחורה.
+            <br />
+            <b className="font-bold text-[#ffb199]">פחות כסף.</b>
+          </h1>
+          <p className="mb-[18px] max-w-[440px] text-[17px] text-muted">
+            מעלים חשבונית או בונים סל, ורואים מיד איזה ספק נותן את המחיר הכי טוב לכל מוצר, לפי הכמויות של העסק.
+          </p>
+          {guest && !home && <GuestCta className="mb-3" />}
+          <div className="rounded-[22px] border-[1.5px] border-[#24494e] bg-surface p-[18px]">
+            {home ? (
+              <div className="flex flex-col gap-3">
+                <p className="font-medium">אתם מחוברים{session ? ` כ-${session.name}` : ""}.</p>
+                <Link href={home} className={`${pill} h-12 bg-accent text-accent-ink hover:bg-accent-strong`}>
+                  להמשיך לאזור שלי ←
                 </Link>
-              )}
-            </div>
-            <ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-              {["בלי התחייבות", "בלי כרטיס אשראי", "ספקים מאומתים"].map((t) => (
-                <li key={t} className="flex items-center gap-1.5">
-                  <span
-                    className="flex size-5 items-center justify-center rounded-full bg-good-soft text-xs text-good"
-                    aria-hidden="true"
-                  >
-                    ✓
-                  </span>
-                  {t}
-                </li>
-              ))}
-            </ul>
+              </div>
+            ) : (
+              <LoginForm initialKind="customer" compact />
+            )}
           </div>
-          <HeroIllustration />
+          <ul className="mt-3.5 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted">
+            {["בלי עלות למסעדות", "הספקים לא רואים מחירים של מתחרים", "מחירים לפני מע״מ"].map((t) => (
+              <li key={t}>
+                <span className="font-bold text-accent" aria-hidden="true">
+                  ✓{" "}
+                </span>
+                {t}
+              </li>
+            ))}
+          </ul>
         </div>
+        <NightVisual className="h-[540px] w-[576px] justify-self-center [--nv-scale:0.9] max-lg:hidden xl:h-[600px] xl:w-[640px] xl:[--nv-scale:1]" />
       </section>
 
+      <ProductMarquee title="כל מה שהמסעדה קונה, מכל הספקים באזור" />
+
+      <div className="pt-16">
       {/* פס יתרונות */}
       <section className={container} aria-label="למה להשוות כאן">
-        <ul className="grid gap-6 rounded-xl bg-ink px-8 py-8 sm:grid-cols-2 lg:px-10 xl:flex xl:justify-between">
+        <ul className="grid gap-6 rounded-xl border border-border bg-surface px-8 py-8 sm:grid-cols-2 lg:px-10 xl:flex xl:justify-between">
           {BENEFITS.map((b) => (
             <li key={b.title} className="flex flex-col gap-1">
               <p className="text-xl leading-[1.35] font-semibold text-highlight">{b.title}</p>
-              <p className="text-sm text-ink-muted">{b.body}</p>
+              <p className="text-sm text-muted">{b.body}</p>
             </li>
           ))}
         </ul>
@@ -153,7 +123,7 @@ export default async function Home() {
 
       {/* ספקים */}
       <section id="suppliers" className={`${container} scroll-mt-4 pb-16 lg:pb-24`}>
-        <div className="relative flex flex-col items-start gap-6 overflow-clip rounded-xl bg-sand px-8 py-10 lg:flex-row lg:items-center lg:justify-between lg:px-12">
+        <div className="relative flex flex-col items-start gap-6 overflow-clip rounded-xl border border-border bg-surface px-8 py-10 lg:flex-row lg:items-center lg:justify-between lg:px-12">
           <div
             className="absolute top-[-60px] left-[-60px] size-[240px] rounded-full bg-accent-soft"
             aria-hidden="true"
@@ -166,7 +136,7 @@ export default async function Home() {
           </div>
           <Link
             href="/register?kind=supplier"
-            className={`${pill} relative bg-ink px-7 py-[15px] text-sm text-ink-foreground hover:opacity-90`}
+            className={`${pill} relative bg-accent px-7 py-[15px] text-sm text-accent-ink hover:bg-accent-strong`}
           >
             הרשמה לספק
           </Link>
@@ -183,7 +153,7 @@ export default async function Home() {
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium [&::-webkit-details-marker]:hidden">
                   {f.q}
                   <span
-                    className="text-xl leading-none text-accent transition-transform group-open:rotate-45"
+                    className="text-xl leading-none text-accent-text transition-transform group-open:rotate-45"
                     aria-hidden="true"
                   >
                     +
@@ -196,22 +166,8 @@ export default async function Home() {
         </div>
       </section>
 
-      <footer className="border-t border-border">
-        <div className={`${container} flex flex-wrap items-center justify-between gap-4 py-7 text-xs text-muted`}>
-          <p>המחירים מוצגים ללא מע״מ</p>
-          <nav aria-label="מידע משפטי" className="flex flex-wrap gap-6">
-            <Link href="/privacy" className="hover:text-foreground hover:underline">
-              פרטיות
-            </Link>
-            <Link href="/cookies" className="hover:text-foreground hover:underline">
-              מדיניות עוגיות
-            </Link>
-            <Link href="/cookies#settings" className="hover:text-foreground hover:underline">
-              הגדרות עוגיות
-            </Link>
-          </nav>
-        </div>
-      </footer>
-    </div>
+      </div>
+      <NightFooter />
+    </NightPage>
   );
 }

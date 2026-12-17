@@ -87,7 +87,7 @@ export default async function CookiesPage() {
 
       <p className="text-sm">
         מידע נוסף על השימוש במידע:{" "}
-        <Link href="/privacy" className="text-accent underline">
+        <Link href="/privacy" className="text-accent-text underline">
           פרטיות ושימוש במידע
         </Link>
       </p>

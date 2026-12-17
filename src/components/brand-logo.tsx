@@ -1,7 +1,12 @@
-/** הלוגו: עיגול טרקוטה עם סל, ושם האתר. tone="light" לרקע כהה */
-export function BrandMark({ className = "size-9" }: { className?: string }) {
+/**
+ * הלוגו: עיגול עם סל, ושם האתר. על רקע בהיר: עיגול ירוק-כחול כהה עם סל קורל.
+ * tone="light" לרקע כהה: עיגול קורל עם סל כהה
+ */
+export function BrandMark({ className = "size-9", tone = "dark" }: { className?: string; tone?: "dark" | "light" }) {
   return (
-    <span className={`flex shrink-0 items-center justify-center rounded-full bg-accent text-white ${className}`}>
+    <span
+      className={`flex shrink-0 items-center justify-center rounded-full ${tone === "light" ? "bg-accent text-accent-ink" : "bg-ink text-accent"} ${className}`}
+    >
       <svg
         width="19"
         height="19"
@@ -23,9 +28,9 @@ export function BrandMark({ className = "size-9" }: { className?: string }) {
 export function BrandLogo({ tone = "dark", size = "md" }: { tone?: "dark" | "light"; size?: "md" | "lg" }) {
   return (
     <span className="flex items-center gap-2.5">
-      <BrandMark />
+      <BrandMark tone={tone} />
       <span
-        className={`font-bold whitespace-nowrap ${size === "lg" ? "text-lg sm:text-xl" : "text-lg"} ${tone === "light" ? "text-ink-foreground" : ""}`}
+        className={`font-bold whitespace-nowrap ${size === "lg" ? "text-lg sm:text-xl" : "text-lg"} ${tone === "light" ? "text-[#f4efe6]" : ""}`}
       >
         השוואת ספקים
       </span>

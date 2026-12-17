@@ -4,6 +4,7 @@ import { userMessage } from "@/lib/user-message";
 import { useRef, useState, useTransition } from "react";
 import { downscaleImage } from "@/lib/images/downscale";
 import { uploadOfferImage } from "./actions";
+import { toneStyle, type CategoryTone } from "@/lib/category-tone";
 
 function CameraIcon({ size = 20 }: { size?: number }) {
   return (
@@ -26,11 +27,14 @@ export function OfferImage({
   src,
   name,
   variant,
+  tone = "other",
 }: {
   offerId: string;
   src: string | null;
   name: string;
   variant: "thumb" | "card";
+  /** המחלקה של המוצר: קובעת את צבע הרקע מאחורי התמונה */
+  tone?: CategoryTone;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
@@ -63,13 +67,16 @@ export function OfferImage({
         disabled={pending}
         title={src ? "החלפת תמונה" : "הוספת תמונה"}
         aria-label={src ? `החלפת התמונה של ${name}` : `הוספת תמונה ל${name}`}
-        className={`${box} group relative flex items-center justify-center overflow-hidden border ${
-          src ? "border-border" : "border-dashed border-border text-muted hover:border-accent hover:text-accent"
-        } bg-background`}
+        style={src ? toneStyle(tone) : undefined}
+        className={`${box} group relative flex items-center justify-center overflow-hidden ${
+          src
+            ? "product-tile"
+            : "border border-dashed border-border bg-background text-muted hover:border-accent hover:text-accent-text"
+        }`}
       >
         {src ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} alt={name} className="size-full object-cover" />
+          <img src={src} alt={name} className={`size-full object-contain ${variant === "card" ? "p-3" : "p-1.5"}`} />
         ) : (
           <span className="flex flex-col items-center gap-0.5 text-xs">
             <CameraIcon size={variant === "card" ? 28 : 20} />

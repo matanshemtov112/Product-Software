@@ -169,10 +169,10 @@ export function ImageField({
           {chosen && (
             <p className="text-sm">
               נבחרה תמונה. היא תישמר יחד עם המוצר כשתלחצו על שמירה.{" "}
-              <a href={chosen.pageUrl} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+              <a href={chosen.pageUrl} target="_blank" rel="noopener noreferrer" className="text-accent-text underline">
                 לדף התמונה במאגר
               </a>{" "}
-              <button type="button" onClick={() => setChosen(null)} className="text-accent underline">
+              <button type="button" onClick={() => setChosen(null)} className="text-accent-text underline">
                 ביטול הבחירה
               </button>
             </p>

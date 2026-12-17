@@ -24,13 +24,13 @@ export default async function CustomerAgreement({ params }: { params: Promise<{ 
       : null;
   return (
     <div className="flex flex-col gap-4">
-      <Link href="/customer/agreements" className="text-sm text-accent hover:underline">
+      <Link href="/customer/agreements" className="text-sm text-accent-text hover:underline">
         → כל המחירים המובטחים
       </Link>
       <GuaranteeHeader g={g} other={g.supplier.companyName}>
         {whatsapp && <WhatsAppButton href={whatsapp} />}
         {source && (
-          <Link href={source.href} className="text-sm text-accent hover:underline">
+          <Link href={source.href} className="text-sm text-accent-text hover:underline">
             {source.label}
           </Link>
         )}
@@ -57,7 +57,7 @@ export default async function CustomerAgreement({ params }: { params: Promise<{ 
                 ? `/customer/inquiries/${g.inquiry.id}`
                 : `/customer/suppliers/${encodeURIComponent(g.supplier.companyName)}`
             }
-            className="mt-2 inline-block text-sm text-accent hover:underline"
+            className="mt-2 inline-block text-sm text-accent-text hover:underline"
           >
             דיווח על הפרת מחיר
           </Link>
@@ -79,7 +79,7 @@ export default async function CustomerAgreement({ params }: { params: Promise<{ 
                 </span>
                 <form action={decideGuaranteeChange} className="flex gap-2" data-needs="buy">
                   <input type="hidden" name="changeId" value={c.id} />
-                  <button name="decision" value="APPROVED" className="rounded-full bg-accent px-4 py-1.5 text-white">
+                  <button name="decision" value="APPROVED" className="rounded-full bg-accent px-4 py-1.5 text-accent-ink">
                     לאשר
                   </button>
                   <button

@@ -73,7 +73,7 @@ export function ImportFlow({ multiTier }: { multiTier: boolean }) {
         </ul>
         <p className="text-sm">לקוחות שהמוצרים האלה בסל שלהם יקבלו התראה על השינוי, כמו בעדכון רגיל.</p>
         <div className="flex gap-3">
-          <Link href="/supplier" className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white">
+          <Link href="/supplier" className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink">
             לרשימת המוצרים
           </Link>
           <button
@@ -95,7 +95,7 @@ export function ImportFlow({ multiTier }: { multiTier: boolean }) {
           <h2 className="font-semibold">המחירון שלכם</h2>
           <a
             href="/api/supplier/price-list"
-            className="self-start rounded-full border border-accent px-4 py-2 text-sm font-medium text-accent hover:bg-accent-soft"
+            className="self-start rounded-full border border-accent px-4 py-2 text-sm font-medium text-accent-text hover:bg-accent-soft"
             download
           >
             ⬇ הורדת המחירון (אקסל / CSV)

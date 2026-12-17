@@ -38,7 +38,7 @@ export function CustomerSidebar({
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
   const item = (selected: boolean) =>
-    `flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-sm ${selected ? "bg-ink font-medium text-ink-foreground [&_.text-muted]:text-ink-muted" : "hover:bg-sand"}`;
+    `flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-sm ${selected ? "bg-ink font-medium text-highlight [&_.text-muted]:text-ink-muted" : "hover:bg-sand"}`;
 
   return (
     <nav aria-label="תפריט מסעדה" className="flex flex-col gap-4">
@@ -55,7 +55,7 @@ export function CustomerSidebar({
           className="flex shrink-0 items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm md:hidden"
         >
           {open ? "סגירת התפריט" : "תפריט"}
-          {!open && unread > 0 && <span className="rounded-full bg-accent px-1.5 text-xs text-white">{unread}</span>}
+          {!open && unread > 0 && <span className="rounded-full bg-accent px-1.5 text-xs text-accent-ink">{unread}</span>}
         </button>
       </div>
       <div id="customer-menu" className={`${open ? "flex" : "hidden"} flex-col gap-4 md:flex`}>
@@ -63,13 +63,13 @@ export function CustomerSidebar({
         <Needs p="buy">
           <Link
             href="/customer/baskets/new"
-            className="mx-1 rounded-full bg-accent px-3 py-2 text-center text-sm font-medium text-white"
+            className="mx-1 rounded-full bg-accent px-3 py-2 text-center text-sm font-medium text-accent-ink"
           >
             + בדיקת מחירים חדשה
           </Link>
           <Link
             href="/customer/invoices/new"
-            className={`mx-1 -mt-2 rounded-full border px-3 py-2 text-center text-sm font-medium ${pathname.startsWith("/customer/invoices") ? "border-accent bg-accent-soft text-accent-strong" : "border-accent text-accent hover:bg-accent-soft"}`}
+            className={`mx-1 -mt-2 rounded-full border px-3 py-2 text-center text-sm font-medium ${pathname.startsWith("/customer/invoices") ? "border-accent bg-accent-soft text-accent-text" : "border-accent text-accent-text hover:bg-accent-soft"}`}
           >
             העלאת חשבונית
           </Link>
@@ -90,7 +90,7 @@ export function CustomerSidebar({
                     >
                       <span className="min-w-0">
                         <span className="block truncate">{b.name}</span>
-                        <span className={`block text-xs ${stale ? "text-accent" : "text-muted"}`}>
+                        <span className={`block text-xs ${stale ? "text-accent-text" : "text-muted"}`}>
                           {since(b.checkedDaysAgo)}
                         </span>
                       </span>

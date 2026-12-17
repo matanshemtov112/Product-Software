@@ -21,12 +21,12 @@ export async function CookieBanner() {
           <p className="text-sm">
             🍪 האתר משתמש בעוגיות הכרחיות להתחברות ולאבטחה. בעוגיות נוספות (העדפות, סטטיסטיקה, שיווק) נשתמש רק אם
             תסכימו, ואפשר לשנות את הבחירה בכל עת.{" "}
-            <Link href="/cookies" className="text-accent underline">
+            <Link href="/cookies" className="text-accent-text underline">
               מדיניות העוגיות
             </Link>
           </p>
           <form action={saveCookieConsent} className="flex shrink-0 gap-2">
-            <button name="choice" value="accept" className={`${btn} bg-accent text-white hover:bg-accent-strong`}>
+            <button name="choice" value="accept" className={`${btn} bg-accent text-accent-ink hover:bg-accent-strong`}>
               אישור
             </button>
             <button name="choice" value="reject" className={`${btn} bg-ink text-ink-foreground`}>
@@ -35,7 +35,7 @@ export async function CookieBanner() {
           </form>
         </div>
         <details className="text-sm">
-          <summary className="cursor-pointer text-accent underline">הגדרות לפי סוג</summary>
+          <summary className="cursor-pointer text-accent-text underline">הגדרות לפי סוג</summary>
           <div className="mt-3">
             <ConsentForm current={null} />
           </div>

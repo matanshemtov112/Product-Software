@@ -249,7 +249,7 @@ export function AreaMap({
                   type="button"
                   onClick={finishDraw}
                   disabled={draft.length < MIN_POLYGON_POINTS}
-                  className="rounded-full bg-accent px-3 py-1 font-medium text-white disabled:opacity-50"
+                  className="rounded-full bg-accent px-3 py-1 font-medium text-accent-ink disabled:opacity-50"
                 >
                   סיום השרטוט
                 </button>

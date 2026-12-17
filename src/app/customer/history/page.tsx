@@ -148,7 +148,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
               .map((b) => (
                 <div key={b.id} className="rounded-lg border border-border p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Link href={`/customer/baskets/${b.id}`} className="font-medium text-accent hover:underline">
+                    <Link href={`/customer/baskets/${b.id}`} className="font-medium text-accent-text hover:underline">
                       {b.name}
                     </Link>
                     <ConfirmForm
@@ -233,7 +233,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                           <>
                             {" "}
                             · נוצר ממנה הסל{" "}
-                            <Link href={`/customer/baskets/${basket.id}`} className="text-accent hover:underline">
+                            <Link href={`/customer/baskets/${basket.id}`} className="text-accent-text hover:underline">
                               {basket.name}
                             </Link>
                           </>
@@ -241,7 +241,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
                           <>
                             {" "}
                             ·{" "}
-                            <Link href={`/customer/invoices/${inv.id}`} className="text-accent hover:underline">
+                            <Link href={`/customer/invoices/${inv.id}`} className="text-accent-text hover:underline">
                               להמשך בדיקת השורות
                             </Link>
                           </>
@@ -313,7 +313,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
               action={unhideOffers}
               fields={{ back: BACK }}
               confirm="להחזיר את כל הפניות המוסתרות לרשימה?"
-              className="text-sm text-accent hover:underline"
+              className="text-sm text-accent-text hover:underline"
             >
               החזרה לרשימה
             </ConfirmForm>

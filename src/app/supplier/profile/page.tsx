@@ -142,7 +142,7 @@ export default async function SupplierProfile() {
           )}
           <Link
             href="/supplier/areas"
-            className="mt-3 inline-block rounded-full bg-accent px-4 py-2 text-sm text-white"
+            className="mt-3 inline-block rounded-full bg-accent px-4 py-2 text-sm text-accent-ink"
           >
             {supplier.deliveryAreas.length > 0 ? "עריכת האזורים על המפה" : "סימון האזורים על המפה"}
           </Link>

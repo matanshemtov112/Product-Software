@@ -69,7 +69,7 @@ export default async function AdminReports({ searchParams }: { searchParams: Pro
               {r.text && <p className="text-sm whitespace-pre-line">{r.text}</p>}
               {r.path &&
                 (r.path.startsWith("/admin/") ? (
-                  <a href={r.path} className="text-xs text-accent hover:underline">
+                  <a href={r.path} className="text-xs text-accent-text hover:underline">
                     פתיחה לבדיקה
                   </a>
                 ) : (
@@ -90,7 +90,7 @@ export default async function AdminReports({ searchParams }: { searchParams: Pro
                     <button
                       name="status"
                       value="RESOLVED"
-                      className="rounded-full bg-accent px-3 py-1.5 text-sm font-medium text-white"
+                      className="rounded-full bg-accent px-3 py-1.5 text-sm font-medium text-accent-ink"
                     >
                       טופל
                     </button>

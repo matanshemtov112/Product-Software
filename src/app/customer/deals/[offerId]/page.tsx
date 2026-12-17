@@ -81,7 +81,7 @@ export default async function DealPage({ params }: { params: Promise<{ offerId: 
           {open ? (
             <p className="text-sm">
               כבר יש לכם פנייה פתוחה לספק הזה.{" "}
-              <Link href="/customer/inquiries" className="text-accent">
+              <Link href="/customer/inquiries" className="text-accent-text">
                 לפניות שלי
               </Link>
             </p>

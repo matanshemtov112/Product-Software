@@ -33,7 +33,7 @@ export default async function SecurityPage({
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-5">
       <div>
-        <Link href={HOME_BY_ROLE[session.role]} className="text-sm text-accent">
+        <Link href={HOME_BY_ROLE[session.role]} className="text-sm text-accent-text">
           → חזרה
         </Link>
         <h1 className="mt-1 text-2xl font-bold">אבטחת החשבון</h1>

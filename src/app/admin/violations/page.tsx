@@ -200,7 +200,7 @@ export default async function AdminViolations({
                     <button
                       name="status"
                       value="CONFIRMED"
-                      className="rounded-full bg-accent px-4 py-2 font-medium text-white"
+                      className="rounded-full bg-accent px-4 py-2 font-medium text-accent-ink"
                     >
                       מוצדק
                     </button>

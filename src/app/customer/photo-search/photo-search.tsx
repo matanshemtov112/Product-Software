@@ -165,7 +165,7 @@ export function PhotoSearch() {
           {!nothing && (
             <p className="text-xs text-muted">
               המחירים הם במדרגה הבסיסית, ללא מע״מ. להשוואה לפי הכמויות שלכם{" "}
-              <Link href="/customer/baskets/new?mode=manual" className="text-accent">
+              <Link href="/customer/baskets/new?mode=manual" className="text-accent-text">
                 בנו סל עם המוצר
               </Link>
               .

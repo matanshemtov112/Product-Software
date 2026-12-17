@@ -27,7 +27,7 @@ export default async function SupplierAgreement({ params }: { params: Promise<{ 
       : null;
   return (
     <div className="flex flex-col gap-4">
-      <Link href="/supplier/agreements" className="text-sm text-accent hover:underline">
+      <Link href="/supplier/agreements" className="text-sm text-accent-text hover:underline">
         → כל העסקאות
       </Link>
       <GuaranteeHeader g={g} other={`${g.customer.businessName} · ${g.customer.city}`}>
@@ -38,7 +38,7 @@ export default async function SupplierAgreement({ params }: { params: Promise<{ 
           </Link>
         )}
         {source && (
-          <Link href={source.href} className="text-sm text-accent hover:underline">
+          <Link href={source.href} className="text-sm text-accent-text hover:underline">
             {source.label}
           </Link>
         )}
@@ -55,7 +55,7 @@ export default async function SupplierAgreement({ params }: { params: Promise<{ 
                 </span>
                 <form action={withdrawGuaranteeChange} data-needs="prices">
                   <input type="hidden" name="changeId" value={c.id} />
-                  <button className="text-xs text-accent hover:underline">ביטול הבקשה</button>
+                  <button className="text-xs text-accent-text hover:underline">ביטול הבקשה</button>
                 </form>
               </li>
             ))}

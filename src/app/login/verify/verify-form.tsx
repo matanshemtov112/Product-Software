@@ -30,7 +30,7 @@ export function VerifyForm() {
       )}
       <FormError message={state.error} />
       <SubmitButton pending={pending}>אישור וכניסה</SubmitButton>
-      <button type="button" className="text-sm text-accent hover:underline" onClick={() => setRecovery((r) => !r)}>
+      <button type="button" className="text-sm text-accent-text hover:underline" onClick={() => setRecovery((r) => !r)}>
         {recovery ? "חזרה לקוד מהאפליקציה" : "אין לי גישה לטלפון: כניסה עם קוד גיבוי"}
       </button>
     </ActionForm>

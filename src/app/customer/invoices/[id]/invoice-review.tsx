@@ -371,7 +371,7 @@ export function InvoiceReview({
                       onChange={(e) => update(i, { price: e.target.value })}
                     />
                     {pct > 0 && Number(l.price) > 0 && (
-                      <span className="text-xs text-accent">
+                      <span className="text-xs text-accent-text">
                         אחרי ההנחה: {shekels(Math.round(net(l.price) * 100), 2)}
                       </span>
                     )}

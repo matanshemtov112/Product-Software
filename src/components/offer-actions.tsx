@@ -37,7 +37,7 @@ export function OfferButton({
   return (
     <form action={action} data-needs={needs}>
       {hiddenInputs(fields)}
-      <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white">{label}</button>
+      <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink">{label}</button>
     </form>
   );
 }

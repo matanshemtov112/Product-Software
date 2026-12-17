@@ -10,7 +10,7 @@ const STEPS = [
     title: "מצלמים חשבונית",
     body: "או בוחרים מוצרים מהרשימה",
     icon: { src: "/landing/step-invoice.svg", w: 71, h: 92 },
-    card: "bg-accent text-white",
+    card: "bg-accent text-accent-ink",
     tilt: "-rotate-3",
     iconTilt: "rotate-3",
     drop: "lg:mt-[13px]",

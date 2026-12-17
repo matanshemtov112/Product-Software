@@ -9,7 +9,7 @@ export function BellLink({ href, unread }: { href: string; unread: number }) {
   return (
     <Link
       href={href}
-      className={`mx-1 flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-sm ${active ? "bg-ink font-medium text-ink-foreground" : "hover:bg-sand"}`}
+      className={`mx-1 flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-sm ${active ? "bg-ink font-medium text-highlight" : "hover:bg-sand"}`}
     >
       <span className="flex items-center gap-2">
         <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -24,7 +24,7 @@ export function BellLink({ href, unread }: { href: string; unread: number }) {
         התראות
       </span>
       {unread > 0 && (
-        <span className="min-w-5 rounded-full bg-accent px-1.5 text-center text-xs font-medium text-white">
+        <span className="min-w-5 rounded-full bg-accent px-1.5 text-center text-xs font-medium text-accent-ink">
           {unread}
           <span className="sr-only"> חדשות</span>
         </span>

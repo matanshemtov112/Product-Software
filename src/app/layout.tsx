@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#faf6ef",
+  themeColor: "#0d2b2f",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -64,7 +64,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                     </Link>
                     <Link
                       href="/register"
-                      className="rounded-full bg-accent px-4 py-2 font-medium text-white hover:bg-accent-strong"
+                      className="rounded-full bg-accent px-4 py-2 font-medium text-accent-ink hover:bg-accent-strong"
                     >
                       הרשמה
                     </Link>

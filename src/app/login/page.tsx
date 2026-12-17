@@ -43,7 +43,7 @@ export default async function LoginPage({
             {otherSide &&
               ` הדף שפתחתם שייך לחשבון ${SIDE[otherSide]}. כדי להיכנס אליו, התחברו כאן עם חשבון ה${SIDE[otherSide]}.`}
           </p>
-          <Link href={HOME_BY_ROLE[session.role]} className="font-medium text-accent">
+          <Link href={HOME_BY_ROLE[session.role]} className="font-medium text-accent-text">
             חזרה לחשבון שלי
           </Link>
         </div>

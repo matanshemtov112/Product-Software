@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 /** דפים עם עיצוב מלא משלהם (דף הנחיתה ודפי הכניסה): בלי הכותרת והתחתית הכלליות ובלי מסגרת הרוחב */
 function isFullBleed(path: string) {
-  return path === "/" || path === "/login" || path.startsWith("/login/");
+  return path === "/" || path === "/login" || path.startsWith("/login/") || path === "/try" || path.startsWith("/try/");
 }
 
 export function SiteChrome({

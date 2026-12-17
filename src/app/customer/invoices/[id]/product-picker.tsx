@@ -109,7 +109,7 @@ export function ProductPicker({
           ))}
         </ul>
       )}
-      <button type="button" onClick={() => setShowAll((v) => !v)} className="self-start text-xs text-accent underline">
+      <button type="button" onClick={() => setShowAll((v) => !v)} className="self-start text-xs text-accent-text underline">
         {showAll ? "סגירת הרשימה" : "או בחירה מכל הקטלוג"}
       </button>
       {showAll && (
