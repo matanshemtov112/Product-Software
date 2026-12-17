@@ -34,7 +34,7 @@ export interface Area extends Circle {
 const AREA = "#3f6212";
 /** כמו בשרת (actions.ts) */
 const MAX_AREAS = 30;
-const SELECTED = "#c2410c";
+const SELECTED = "#ff7a59";
 
 type Mode = "circle" | "draw";
 
@@ -115,7 +115,7 @@ export function AreaMap({
         add({ label: "אזור על המפה", lat: e.latlng.lat, lng: e.latlng.lng, radiusKm: DEFAULT_RADIUS_KM });
       });
       if (home) {
-        L.marker([home.lat, home.lng], { icon: pinIcon(L, "#2b2118"), interactive: false, keyboard: false })
+        L.marker([home.lat, home.lng], { icon: pinIcon(L, "#0d2b2f"), interactive: false, keyboard: false })
           .addTo(m)
           .bindTooltip("המיקום שלכם");
       }

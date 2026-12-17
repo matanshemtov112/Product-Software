@@ -74,7 +74,7 @@ function busyPage(seconds: number): string {
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#faf6ef;color:#2b2118;font-family:Heebo,system-ui,sans-serif;padding:16px}
 .c{max-width:26rem;background:#fff;border-radius:1.25rem;padding:2rem;text-align:center;box-shadow:0 1px 3px rgba(43,33,24,.12)}
 h1{font-size:1.4rem;margin:0 0 .5rem}p{margin:.25rem 0;line-height:1.6}
-a{display:inline-block;margin-top:1rem;background:#c2410c;color:#fff;border-radius:999px;padding:.6rem 1.4rem;text-decoration:none}
+a{display:inline-block;margin-top:1rem;background:#ff7a59;color:#2a0d05;border-radius:999px;padding:.6rem 1.4rem;text-decoration:none}
 </style></head><body><div class="c"><h1>רגע אחד…</h1>
 <p>התקבלו הרבה בקשות מהרשת שלכם בדקה האחרונה.</p>
 <p>הדף ייטען שוב לבד בעוד ${wait} שניות.</p><a href="">לנסות עכשיו</a></div></body></html>`;

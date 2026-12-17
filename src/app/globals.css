@@ -235,3 +235,10 @@ input[type="number"] {
     animation: none;
   }
 }
+
+/* Map controls and attribution use the site font */
+.leaflet-container.leaflet-container,
+.leaflet-container.leaflet-container .leaflet-control a,
+.leaflet-container.leaflet-container .leaflet-control button {
+  font-family: inherit;
+}
