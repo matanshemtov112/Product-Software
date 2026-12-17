@@ -29,7 +29,6 @@ export const MARQUEE_PRODUCTS: { file: string; name: string }[] = [
   { file: "salt", name: "מלח" },
   { file: "gin", name: "ג׳ין" },
   { file: "chicken-breast", name: "חזה עוף" },
-  { file: "broccoli", name: "ברוקולי קפוא" },
   { file: "dish-paste", name: "משחת כלים" },
   { file: "demerara-sugar", name: "סוכר חום דמררה" },
   { file: "white-box", name: "קופסת טייק אווי לבנה" },
