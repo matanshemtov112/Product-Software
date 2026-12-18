@@ -17,7 +17,7 @@ import { getSession } from "@/lib/auth/current";
 import { HOME_BY_ROLE } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
-  title: "השוואת ספקים · אותה סחורה, פחות כסף",
+  title: "Supplier Trade · אותה סחורה, פחות כסף",
   description:
     "מעלים חשבונית או בונים סל קניות, ותוך דקה רואים איזה ספק הכי משתלם לעסק המזון שלכם, לפי הכמויות שאתם קונים וכולל מינימום הזמנה.",
 };
