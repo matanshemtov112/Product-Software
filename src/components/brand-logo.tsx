@@ -1,28 +1,10 @@
+/* eslint-disable @next/next/no-img-element -- לוגו SVG סטטי (והאנימציה שבתוכו) */
 /**
- * הלוגו: עיגול עם סל, ושם האתר. על רקע בהיר: עיגול ירוק-כחול כהה עם סל קורל.
- * tone="light" לרקע כהה: עיגול קורל עם סל כהה
+ * הלוגו: ST (ה-S בקרם, ה-T כהה) בריבוע מעוגל אלמוגי, ושם האתר.
+ * tone="light" לרקע כהה: שם האתר בקרם
  */
-export function BrandMark({ className = "size-9", tone = "dark" }: { className?: string; tone?: "dark" | "light" }) {
-  return (
-    <span
-      className={`flex shrink-0 items-center justify-center rounded-full ${tone === "light" ? "bg-accent text-accent-ink" : "bg-ink text-accent"} ${className}`}
-    >
-      <svg
-        width="19"
-        height="19"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M5 11h14l-1.5 8.5a2 2 0 0 1-2 1.5h-7a2 2 0 0 1-2-1.5z" />
-        <path d="M8 11l4-7 4 7" />
-      </svg>
-    </span>
-  );
+export function BrandMark({ className = "size-9" }: { className?: string; tone?: "dark" | "light" }) {
+  return <img src="/brand/st-mark.svg" alt="" width={36} height={36} className={`shrink-0 ${className}`} />;
 }
 
 export function BrandLogo({ tone = "dark", size = "md" }: { tone?: "dark" | "light"; size?: "md" | "lg" }) {
@@ -35,5 +17,15 @@ export function BrandLogo({ tone = "dark", size = "md" }: { tone?: "dark" | "lig
         השוואת ספקים
       </span>
     </span>
+  );
+}
+
+/** מסך טעינה בין מסכים: הלוגו המלא, והחץ הירוק רץ על ה-S והגג וממשיך בעיגול סביב ה-ST */
+export function BrandLoader({ label = "טוען…" }: { label?: string }) {
+  return (
+    <div className="flex min-h-[55vh] flex-col items-center justify-center gap-3" role="status" aria-live="polite">
+      <img src="/brand/st-loader-full.svg" alt="" width={200} height={209} className="h-auto w-[200px]" />
+      <span className="text-sm text-muted">{label}</span>
+    </div>
   );
 }
