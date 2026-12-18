@@ -93,6 +93,22 @@ export default async function Home() {
               </li>
             ))}
           </ul>
+          {/* ספקים: בלי כפתור, כי ההרשמה לספק כבר בטופס הכניסה */}
+          <div
+            id="suppliers"
+            className="relative mt-5 scroll-mt-4 overflow-clip rounded-[22px] border-[1.5px] border-[#24494e] bg-surface px-[18px] py-4"
+          >
+            <div
+              className="absolute top-[-40px] left-[-40px] size-[110px] rounded-full bg-accent-soft"
+              aria-hidden="true"
+            />
+            <div className="relative flex flex-col gap-1">
+              <h2 className="text-lg leading-[1.3] font-bold">ספקים? לקוחות חדשים מחכים באזור שלכם</h2>
+              <p className="text-sm leading-[1.55] text-muted">
+                רואים מה עסקים באזור מחפשים, עונים לפניות ומעדכנים מחירון מאקסל.
+              </p>
+            </div>
+          </div>
         </div>
         <NightVisual className="h-[540px] w-[576px] justify-self-center [--nv-scale:0.9] max-lg:hidden xl:h-[600px] xl:w-[640px] xl:[--nv-scale:1]" />
       </section>
@@ -119,28 +135,6 @@ export default async function Home() {
           <p className="text-lg opacity-70">מהחשבונית הראשונה ועד הזמנה ישירה מהספק, בלי טלפונים ובלי עמלות.</p>
         </div>
         <StepTags />
-      </section>
-
-      {/* ספקים */}
-      <section id="suppliers" className={`${container} scroll-mt-4 pb-16 lg:pb-24`}>
-        <div className="relative flex flex-col items-start gap-6 overflow-clip rounded-xl border border-border bg-surface px-8 py-10 lg:flex-row lg:items-center lg:justify-between lg:px-12">
-          <div
-            className="absolute top-[-60px] left-[-60px] size-[240px] rounded-full bg-accent-soft"
-            aria-hidden="true"
-          />
-          <div className="relative flex flex-col gap-2">
-            <h2 className="text-2xl leading-[1.25] font-bold sm:text-[30px]">ספקים? לקוחות חדשים מחכים באזור שלכם</h2>
-            <p className="text-lg leading-[1.55] text-muted">
-              רואים מה עסקים באזור מחפשים, עונים לפניות ומעדכנים מחירון מאקסל.
-            </p>
-          </div>
-          <Link
-            href="/register?kind=supplier"
-            className={`${pill} relative bg-accent px-7 py-[15px] text-sm text-accent-ink hover:bg-accent-strong`}
-          >
-            הרשמה לספק
-          </Link>
-        </div>
       </section>
 
       {/* שאלות נפוצות */}
