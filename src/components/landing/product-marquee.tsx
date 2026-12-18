@@ -7,7 +7,7 @@
 export const MARQUEE_PRODUCTS: { file: string; name: string }[] = [
   { file: "soy-oil", name: "שמן סויה, ג׳ריקן" },
   { file: "sugar", name: "סוכר לבן" },
-  { file: "kraft-box", name: "קופסת טייק אווי מקרטון חום" },
+  { file: "kraft-box", name: "קופסת טייק אווי חומה" },
   { file: "steak", name: "סטייק" },
   { file: "vodka", name: "וודקה" },
   { file: "plum-sauce", name: "רוטב שזיפים" },
@@ -35,25 +35,31 @@ export const MARQUEE_PRODUCTS: { file: string; name: string }[] = [
 ];
 
 export function ProductMarquee({ size = "lg", title }: { size?: "sm" | "lg"; title: string }) {
-  const tile =
-    size === "sm" ? "size-[72px] rounded-xl p-[7px]" : "size-[88px] rounded-2xl p-2.5 sm:size-[104px]";
+  const item = size === "sm" ? "w-[72px]" : "w-[88px] sm:w-[104px]";
+  const tile = size === "sm" ? "size-[72px] rounded-xl p-[7px]" : "size-[88px] rounded-2xl p-2.5 sm:size-[104px]";
+  const label = size === "sm" ? "text-[11px]" : "text-xs sm:text-[13px]";
   return (
     <section className="border-t border-[#24494e] bg-[#0a2226] pt-4 pb-[22px]" aria-label={title}>
       <p className="mx-5 mb-3 text-[15px] text-[#a9c0bd] sm:mx-10 xl:mx-20">{title}</p>
       <div className="marquee overflow-hidden">
-        <ul className="marquee-track flex w-max gap-3" dir="ltr">
+        <ul className="marquee-track flex w-max items-start gap-3" dir="ltr">
           {[...MARQUEE_PRODUCTS, ...MARQUEE_PRODUCTS].map((p, i) => (
             <li
               key={i}
               aria-hidden={i >= MARQUEE_PRODUCTS.length || undefined}
-              className={`${tile} flex-none border-2 border-[#2f5f64] bg-[#143a3f]`}
+              className={`${item} flex flex-none flex-col items-center gap-1.5`}
             >
-              <img
-                src={`/landing/products/${p.file}.webp`}
-                alt={p.name}
-                loading="lazy"
-                className="size-full object-contain drop-shadow-[0_6px_8px_rgba(0,0,0,0.35)]"
-              />
+              <div className={`${tile} border-2 border-[#2f5f64] bg-[#143a3f]`}>
+                <img
+                  src={`/landing/products/${p.file}.webp`}
+                  alt=""
+                  loading="lazy"
+                  className="size-full object-contain drop-shadow-[0_6px_8px_rgba(0,0,0,0.35)]"
+                />
+              </div>
+              <span dir="rtl" className={`${label} line-clamp-2 text-center leading-tight text-[#e8e1d4]`}>
+                {p.name}
+              </span>
             </li>
           ))}
         </ul>
