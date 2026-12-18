@@ -84,7 +84,7 @@ export default async function Home() {
             )}
           </div>
           <ul className="mt-3.5 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted">
-            {["בלי עלות למסעדות", "הספקים לא רואים מחירים של מתחרים", "מחירים לפני מע״מ"].map((t) => (
+            {["הספקים לא רואים מחירים של מתחרים", "מחירים לפני מע״מ"].map((t) => (
               <li key={t}>
                 <span className="font-bold text-accent" aria-hidden="true">
                   ✓{" "}
