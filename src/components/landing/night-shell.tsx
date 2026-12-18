@@ -9,7 +9,7 @@ export const pill = "inline-flex items-center justify-center rounded-full font-b
 export function NightHeader({ home, nav = true }: { home: string | null; nav?: boolean }) {
   return (
     <header className={`${nightContainer} relative z-10 flex items-center gap-7 py-[18px]`}>
-      <Link href={home ?? "/"} aria-label="השוואת ספקים, דף הבית">
+      <Link href={home ?? "/"} aria-label="Supplier Trade, דף הבית">
         <BrandLogo tone="light" size="lg" />
       </Link>
       {nav && (

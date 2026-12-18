@@ -10,10 +10,10 @@ import { BrandLogo } from "@/components/brand-logo";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "השוואת ספקים",
+  title: "Supplier Trade",
   description: "השוואת ספקים וסלי רכש לעסקי מזון",
-  applicationName: "השוואת ספקים",
-  appleWebApp: { capable: true, title: "השוואת ספקים", statusBarStyle: "default" },
+  applicationName: "Supplier Trade",
+  appleWebApp: { capable: true, title: "Supplier Trade", statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
 

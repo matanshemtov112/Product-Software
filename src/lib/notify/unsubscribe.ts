@@ -37,7 +37,7 @@ export function unsubscribeUrl(userId: string, category: NotificationCategory) {
 
 /** פרטי השולח שחייבים להופיע בדבר פרסומת: שם, כתובת ודרך ליצור קשר */
 export function senderDetails() {
-  const name = process.env.SENDER_NAME || "השוואת ספקים";
+  const name = process.env.SENDER_NAME || "Supplier Trade";
   const address = process.env.SENDER_ADDRESS || "";
   const contact = process.env.SENDER_CONTACT || process.env.EMAIL_FROM || "";
   return [name, address, contact].filter(Boolean).join(" · ");

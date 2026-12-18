@@ -12,7 +12,7 @@ import { settingOn } from "@/lib/site-settings";
 import { guestCheck } from "./actions";
 
 export const metadata: Metadata = {
-  title: "בדיקת חשבונית בלי הרשמה · השוואת ספקים",
+  title: "בדיקת חשבונית בלי הרשמה · Supplier Trade",
   description: "צלמו חשבונית של ספק ותראו כמה הייתם חוסכים אצל ספקים אחרים באזור.",
 };
 

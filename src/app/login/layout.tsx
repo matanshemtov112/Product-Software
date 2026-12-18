@@ -20,12 +20,12 @@ export default async function LoginLayout({ children }: { children: ReactNode })
           {/* צד הטופס */}
           <div className="relative z-10 flex flex-col items-center px-5 pt-5 pb-8 lg:w-[470px] lg:shrink-0 lg:px-0 lg:py-8">
             <div className="flex w-full max-w-[440px] flex-col gap-5">
-              <Link href="/" className="w-fit max-lg:hidden" aria-label="השוואת ספקים, דף הבית">
+              <Link href="/" className="w-fit max-lg:hidden" aria-label="Supplier Trade, דף הבית">
                 <BrandLogo tone="light" size="lg" />
               </Link>
               {/* בטלפון: לוגו וארגז קטן */}
               <div className="flex items-end justify-between gap-3 lg:hidden">
-                <Link href="/" className="w-fit pb-2" aria-label="השוואת ספקים, דף הבית">
+                <Link href="/" className="w-fit pb-2" aria-label="Supplier Trade, דף הבית">
                   <BrandLogo tone="light" size="lg" />
                 </Link>
                 <img src="/landing/crate.svg" alt="" width={134} height={115} className="h-[96px] w-[112px] shrink-0" />

@@ -8,7 +8,7 @@ import { shekels } from "@/lib/format";
 import type { GuestSummary } from "@/lib/guest-check";
 import { pendingGuestCheck } from "@/lib/guest/claim";
 
-export const metadata: Metadata = { title: "כמה הייתם חוסכים · השוואת ספקים" };
+export const metadata: Metadata = { title: "כמה הייתם חוסכים · Supplier Trade" };
 
 /** התוצאה של בדיקת האורח: סכום החיסכון ומחיר לכל מוצר, בלי שמות הספקים */
 export default async function TryResultPage() {
