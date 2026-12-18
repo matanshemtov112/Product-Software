@@ -11,7 +11,7 @@ const AREA_ROLE: [string, Role][] = [
   ["/admin", "ADMIN"],
 ];
 
-export const metadata = { title: "כניסה · השוואת ספקים" };
+export const metadata = { title: "כניסה · Supplier Trade" };
 
 export default async function LoginPage({
   searchParams,

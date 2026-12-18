@@ -12,9 +12,10 @@ export function BrandLogo({ tone = "dark", size = "md" }: { tone?: "dark" | "lig
     <span className="flex items-center gap-2.5">
       <BrandMark tone={tone} />
       <span
+        dir="ltr"
         className={`font-bold whitespace-nowrap ${size === "lg" ? "text-lg sm:text-xl" : "text-lg"} ${tone === "light" ? "text-[#f4efe6]" : ""}`}
       >
-        השוואת ספקים
+        Supplier Trade
       </span>
     </span>
   );

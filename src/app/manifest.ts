@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 // Lets "Add to Home Screen" open the site full-screen with its own icon.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "השוואת ספקים",
-    short_name: "השוואת ספקים",
+    name: "Supplier Trade",
+    short_name: "Supplier Trade",
     description: "השוואת ספקים וסלי רכש לעסקי מזון",
     start_url: "/",
     scope: "/",

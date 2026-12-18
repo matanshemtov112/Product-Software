@@ -8,7 +8,7 @@ import { hostCookieName } from "./cookie-policy";
  * אימות דו-שלבי (TOTP, תקן RFC 6238) עם אפליקציית אימות כמו Google Authenticator או Microsoft Authenticator.
  * הסוד נשמר במסד מוצפן (AES-256-GCM), כך שגם מי שמשיג עותק של המסד לא יכול לייצר קודים.
  */
-const ISSUER = "השוואת ספקים";
+const ISSUER = "Supplier Trade";
 export const MFA_COOKIE = hostCookieName("mfa_pending");
 export const MFA_MINUTES = 5;
 export const RECOVERY_CODES = 8;
