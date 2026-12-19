@@ -218,16 +218,19 @@ input[type="number"] {
 }
 .marquee-track {
   animation: marquee 70s linear infinite;
+  /* own GPU layer: images and shadows are drawn once, then only moved */
+  will-change: transform;
+  backface-visibility: hidden;
 }
 .marquee:hover .marquee-track {
   animation-play-state: paused;
 }
 @keyframes marquee {
   from {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
   to {
-    transform: translateX(calc(-50% - 6px));
+    transform: translate3d(calc(-50% - 6px), 0, 0);
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -29,7 +29,8 @@ const BENEFITS = [
   { title: "בלי משלוחים נסתרים", body: "רק מינימום הזמנה של הספק" },
 ];
 
-const FAQ = [
+/** שאלות נפוצות לעסקים (מסעדות וקונים) */
+const FAQ_BUSINESS = [
   { q: "כמה זה עולה?", a: "בתקופת ההשקה השימוש ללא תשלום. בהמשך השירות יהיה בתשלום, ונעדכן מראש לפני כל שינוי." },
   { q: "המחירים כוללים מע״מ?", a: "לא. כל המחירים באתר מוצגים ללא מע״מ, כמו שספקים מתמחרים לעסקים." },
   {
@@ -37,12 +38,33 @@ const FAQ = [
     a: "לא מוסיפים דמי משלוח. ההשוואה כוללת את מינימום ההזמנה של כל ספק, כך שרואים מראש כמה באמת תשלמו.",
   },
   {
-    q: "הספקים רואים את המחירים של המתחרים או את הפרטים שלי?",
-    a: "לא. ספק רואה רק את המחירים שלו. את פרטי הקשר שלכם הוא מקבל רק אחרי שאישרתם הצעה שלו.",
+    q: "מה הספק רואה עליי?",
+    a: "כשאתם שולחים פנייה, הספק רואה את שם העסק, סוג העסק, העיר והמוצרים שביקשתם. את פרטי הקשר שלכם (שם, טלפון ואימייל) הוא מקבל רק אחרי שאישרתם הצעה שלו.",
   },
   {
     q: "מי בודק את הספקים?",
     a: 'כל ספק מעלה רישיון עסק (ויצרן גם רישיון יצרן ותעודת בריאות). רק אחרי שבדקנו את המסמכים הוא מקבל את התג "ספק מאומת".',
+  },
+];
+
+/** שאלות נפוצות לספקים */
+const FAQ_SUPPLIER = [
+  { q: "כמה זה עולה לספק?", a: "בתקופת ההשקה השימוש ללא תשלום. בהמשך השירות יהיה בתשלום, ונעדכן מראש לפני כל שינוי." },
+  {
+    q: "מה אני רואה על הלקוח?",
+    a: "בפנייה מלקוח רואים את שם העסק, סוג העסק, העיר והמוצרים והכמויות שהוא מבקש. את פרטי הקשר שלו מקבלים אחרי שהוא מאשר את ההצעה שלכם.",
+  },
+  {
+    q: "ספקים אחרים רואים את המחירים שלי?",
+    a: "לא. כל ספק רואה רק את המחירים שלו. כשיש לפחות 3 ספקים לאותו מוצר, תראו איפה המחיר שלכם עומד ביחס לשוק, בלי שמות ובלי מחירים של אחרים.",
+  },
+  {
+    q: "מי רואה את המחירים שלי?",
+    a: "עסקים שנמצאים באזורי החלוקה שסימנתם במפה, כשהם משווים מחירים למוצרים שאתם מוכרים.",
+  },
+  {
+    q: "איך מעדכנים מחירון?",
+    a: "אפשר לעדכן מוצר אחד בכל פעם, או להוריד את המחירון לאקסל, לעדכן ולהעלות אותו בחזרה.",
   },
 ];
 
@@ -145,22 +167,30 @@ export default async function Home() {
 
       {/* שאלות נפוצות */}
       <section id="faq" className={`${container} scroll-mt-4 pb-16 lg:pb-24`}>
-        <div className="mx-auto flex max-w-3xl flex-col gap-6">
+        <div className="mx-auto flex max-w-5xl flex-col gap-6">
           <h2 className="text-center text-[30px] leading-[1.15] font-bold">שאלות נפוצות</h2>
-          <div className="flex flex-col gap-3">
-            {FAQ.map((f) => (
-              <details key={f.q} className="group rounded-lg border border-border bg-surface px-5 py-4">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium [&::-webkit-details-marker]:hidden">
-                  {f.q}
-                  <span
-                    className="text-xl leading-none text-accent-text transition-transform group-open:rotate-45"
-                    aria-hidden="true"
-                  >
-                    +
-                  </span>
-                </summary>
-                <p className="mt-2 leading-[1.55] text-muted">{f.a}</p>
-              </details>
+          <div className="grid gap-8 md:grid-cols-2">
+            {[
+              { title: "לעסקים", items: FAQ_BUSINESS },
+              { title: "לספקים", items: FAQ_SUPPLIER },
+            ].map((group) => (
+              <div key={group.title} className="flex flex-col gap-3">
+                <h3 className="text-lg font-semibold text-highlight">{group.title}</h3>
+                {group.items.map((f) => (
+                  <details key={f.q} className="group rounded-lg border border-border bg-surface px-5 py-4">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium [&::-webkit-details-marker]:hidden">
+                      {f.q}
+                      <span
+                        className="text-xl leading-none text-accent-text transition-transform group-open:rotate-45"
+                        aria-hidden="true"
+                      >
+                        +
+                      </span>
+                    </summary>
+                    <p className="mt-2 leading-[1.55] text-muted">{f.a}</p>
+                  </details>
+                ))}
+              </div>
             ))}
           </div>
         </div>
