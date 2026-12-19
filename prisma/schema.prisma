@@ -501,6 +501,9 @@ model OfferImage {
   // תמונה שנבחרה ממאגר פתוח ברשת: הדף שלה במאגר והקרדיט שהרישיון דורש
   sourceUrl   String?
   credit      String?
+  // הספק אישר להשתמש בתמונה גם בפס המוצרים במסך הכניסה של האתר (רק לתמונה שהוא העלה בעצמו)
+  landingConsent   Boolean   @default(false)
+  landingConsentAt DateTime?
   updatedAt   DateTime      @updatedAt
 }
 

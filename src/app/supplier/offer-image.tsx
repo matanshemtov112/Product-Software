@@ -39,14 +39,22 @@ export function OfferImage({
   const input = useRef<HTMLInputElement>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // הקובץ שנבחר מחכה לתשובה על השאלה "מאשרים שימוש במסך הכניסה?"
+  const [asking, setAsking] = useState<File | null>(null);
 
   const onFile = (file: File | undefined) => {
     if (!file) return;
     setError(null);
+    setAsking(file);
+  };
+
+  const upload = (file: File, landingConsent: boolean) => {
+    setAsking(null);
     startTransition(async () => {
       try {
         const form = new FormData();
         form.set("offerId", offerId);
+        form.set("landingConsent", landingConsent ? "1" : "0");
         form.set("image", await downscaleImage(file));
         const result = await uploadOfferImage(form);
         if (result.error) setError(result.error);
@@ -60,7 +68,7 @@ export function OfferImage({
   const box = variant === "thumb" ? "size-16 shrink-0 rounded-md" : "aspect-[4/3] w-full rounded-md";
 
   return (
-    <div className={variant === "card" ? "flex flex-col gap-1" : "flex flex-col items-center gap-1"}>
+    <div className={`relative ${variant === "card" ? "flex flex-col gap-1" : "flex flex-col items-center gap-1"}`}>
       <button
         type="button"
         onClick={() => input.current?.click()}
@@ -99,11 +107,57 @@ export function OfferImage({
         className="hidden"
         onChange={(e) => onFile(e.target.files?.[0])}
       />
+      {asking && (
+        <LandingConsentQuestion
+          onAnswer={(yes) => upload(asking, yes)}
+          onCancel={() => {
+            setAsking(null);
+            if (input.current) input.current.value = "";
+          }}
+        />
+      )}
       {error && (
         <p role="alert" className="max-w-40 text-xs text-danger">
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+/** השאלה שמופיעה אחרי בחירת תמונה: האם מותר להציג אותה גם בפס המוצרים במסך הכניסה של האתר */
+export function LandingConsentQuestion({
+  onAnswer,
+  onCancel,
+}: {
+  onAnswer: (yes: boolean) => void;
+  onCancel: () => void;
+}) {
+  return (
+    <div role="dialog" aria-label="שימוש בתמונה במסך הכניסה" className="absolute top-full right-0 z-30 mt-1 flex w-64 flex-col gap-2 rounded-lg border border-border bg-surface p-3 text-sm shadow-lg">
+      <p className="font-medium">מאשרים שנציג את התמונה גם במסך הכניסה של האתר?</p>
+      <p className="text-xs text-muted">
+        בפס המוצרים שבמסך הכניסה, בלי שם הספק ובלי מחיר. אפשר לבטל את האישור בכל רגע בעמוד המוצר.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => onAnswer(true)}
+          className="rounded-full bg-accent px-3 py-1.5 text-xs font-medium text-accent-ink hover:bg-accent-strong"
+        >
+          כן, מאשרים
+        </button>
+        <button
+          type="button"
+          onClick={() => onAnswer(false)}
+          className="rounded-full border border-border px-3 py-1.5 text-xs hover:bg-background"
+        >
+          לא, רק למוצר
+        </button>
+        <button type="button" onClick={onCancel} className="px-1 text-xs text-muted underline">
+          ביטול
+        </button>
+      </div>
     </div>
   );
 }

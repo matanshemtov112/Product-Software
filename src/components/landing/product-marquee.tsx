@@ -41,7 +41,7 @@ export function ProductMarquee({ size = "lg", title }: { size?: "sm" | "lg"; tit
   return (
     <section className="border-t border-[#24494e] bg-[#0a2226] pt-4 pb-[22px]" aria-label={title}>
       <p className="mx-5 mb-3 text-[15px] text-[#a9c0bd] sm:mx-10 xl:mx-20">{title}</p>
-      <div className="marquee overflow-hidden">
+      <div className="marquee overflow-hidden" dir="ltr">
         <ul className="marquee-track flex w-max items-start gap-3" dir="ltr">
           {[...MARQUEE_PRODUCTS, ...MARQUEE_PRODUCTS].map((p, i) => (
             <li
