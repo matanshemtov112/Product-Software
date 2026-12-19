@@ -3,7 +3,7 @@
 export type AccountKind = "customer" | "supplier";
 
 const LABELS: Record<AccountKind, string> = { customer: "מסעדה / עסק", supplier: "ספק" };
-const PILL_LABELS: Record<AccountKind, string> = { customer: "אני עסק / מסעדה", supplier: "אני ספק" };
+const PILL_LABELS: Record<AccountKind, string> = { customer: "אני עסק", supplier: "אני ספק" };
 
 /**
  * בחירה בין חשבון מסעדה לחשבון ספק; שולחת את הבחירה בשדה kind.
