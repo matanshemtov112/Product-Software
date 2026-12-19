@@ -29,6 +29,39 @@ export function ImageField({
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState<Search>({ state: "idle", items: [] });
   const [chosen, setChosen] = useState<ImageSuggestion | null>(null);
+  // תשובת הספק לשאלה על מסך הכניסה, לתמונה החדשה שבחר. null = עוד לא נשאל
+  const [consent, setConsent] = useState<boolean | null>(null);
+  const [asking, setAsking] = useState<{ submitter: HTMLElement | null } | null>(null);
+
+  // לחיצה על שמירה עם תמונה חדשה: קודם שואלים אם מותר להציג אותה במסך הכניסה, ורק אז שולחים
+  useEffect(() => {
+    const form = root.current?.closest("form");
+    if (!form || !preview || consent !== null) return;
+    const onSubmit = (e: SubmitEvent) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setAsking({ submitter: e.submitter });
+    };
+    form.addEventListener("submit", onSubmit, true);
+    return () => form.removeEventListener("submit", onSubmit, true);
+  }, [preview, consent]);
+
+  // אחרי התשובה: השדה הנסתר מתעדכן ברינדור הבא, ואז שולחים את הטופס עם אותו כפתור
+  const [resubmit, setResubmit] = useState<HTMLElement | null | undefined>(undefined);
+  useEffect(() => {
+    if (resubmit === undefined) return;
+    const form = root.current?.closest("form");
+    setResubmit(undefined);
+    if (!form) return;
+    const btn = resubmit && form.contains(resubmit) ? resubmit : undefined;
+    form.requestSubmit(btn as HTMLButtonElement | undefined);
+  }, [resubmit]);
+
+  const answer = (yes: boolean) => {
+    setConsent(yes);
+    setResubmit(asking?.submitter ?? null);
+    setAsking(null);
+  };
 
   const findImages = async () => {
     const form = root.current?.closest("form");
@@ -78,6 +111,7 @@ export function ImageField({
       files.items.add(small);
       payload.current.files = files.files;
       setPreview(URL.createObjectURL(small));
+      setConsent(null);
       setChosen(null);
     } catch (e) {
       setError(userMessage(e, "לא הצלחנו לעבד את התמונה"));
@@ -121,16 +155,47 @@ export function ImageField({
         />
         <input ref={payload} type="file" name="image" className="hidden" tabIndex={-1} aria-hidden="true" />
       </div>
-      {preview && (
-        <label className="flex items-start gap-2 rounded-md border border-border bg-background p-3 text-sm">
-          <input type="checkbox" name="landingConsent" value="1" className="mt-1" />
-          <span className="flex flex-col gap-0.5">
-            <span className="font-medium">מאשרים שנציג את התמונה גם במסך הכניסה של האתר?</span>
-            <span className="text-xs text-muted">
+      <input type="hidden" name="landingConsent" value={consent === true ? "1" : ""} />
+      {asking && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="landing-consent-title"
+            className="flex w-full max-w-md flex-col gap-3 rounded-2xl bg-surface p-5 shadow-xl"
+          >
+            <div className="flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {preview && <img src={preview} alt="" className="size-16 shrink-0 rounded-md border border-border object-contain" />}
+              <p id="landing-consent-title" className="font-semibold">
+                מאשרים שנציג את התמונה גם במסך הכניסה של האתר?
+              </p>
+            </div>
+            <p className="text-sm text-muted">
               בפס המוצרים שבמסך הכניסה, בלי שם הספק ובלי מחיר. אפשר לבטל את האישור בכל רגע בעמוד המוצר.
-            </span>
-          </span>
-        </label>
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => answer(true)}
+                className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:bg-accent-strong"
+              >
+                כן, מאשרים
+              </button>
+              <button
+                type="button"
+                onClick={() => answer(false)}
+                className="rounded-full border border-border px-4 py-2 text-sm hover:bg-background"
+              >
+                לא, רק למוצר
+              </button>
+              <button type="button" onClick={() => setAsking(null)} className="px-2 text-sm text-muted underline">
+                חזרה לטופס
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {allowSuggestions && (
         <div className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
