@@ -1,19 +1,30 @@
+import { notFound } from "next/navigation";
+import { legacyReviewsEnabled } from "@/lib/ratings/flags";
 import type { ReviewStatus } from "@prisma/client";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
 import { setReviewStatus } from "../actions";
 
-const LABEL: Record<ReviewStatus, string> = { PENDING: "ממתינות", PUBLISHED: "פורסמו", REJECTED: "נדחו" };
+const LABEL: Record<ReviewStatus, string> = {
+  PENDING: "ממתינות",
+  PUBLISHED: "פורסמו",
+  REJECTED: "נדחו",
+};
 const FILTERS: ReviewStatus[] = ["PENDING", "PUBLISHED", "REJECTED"];
 
 export default async function AdminReviews({ searchParams }: { searchParams: Promise<{ status?: string }> }) {
   await requireAdmin();
+  // מערכת הביקורות הישנה מוסתרת (LEGACY_REVIEWS=1 מחזיר אותה)
+  if (!legacyReviewsEnabled()) notFound();
   const { status } = await searchParams;
   const filter = FILTERS.includes(status as ReviewStatus) ? (status as ReviewStatus) : "PENDING";
   const reviews = await db.review.findMany({
     where: { status: filter },
-    include: { customer: { select: { businessName: true } }, supplier: { select: { companyName: true } } },
+    include: {
+      customer: { select: { businessName: true } },
+      supplier: { select: { companyName: true } },
+    },
     orderBy: { createdAt: "desc" },
     take: 100,
   });

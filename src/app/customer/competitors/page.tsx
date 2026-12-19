@@ -1,13 +1,12 @@
 import { VerifiedBadge } from "@/components/verified-badge";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Stars } from "@/components/stars";
+import { TrustList } from "@/components/trust-signals";
+import { trustData } from "@/lib/ratings/trust";
 import { requireRole } from "@/lib/auth/current";
 import { supplierPriceList, suppliersServing } from "@/lib/customer/catalog";
 import { findCompetitors } from "@/lib/customer/competitors";
 import { customerForUser } from "@/lib/customer/quotes";
-import { db } from "@/lib/db";
-import { MIN_REVIEWS_FOR_RATING } from "@/lib/engine/load";
 import { shekels, UNIT_LABEL } from "@/lib/format";
 
 const domains = (s: { allCategories: boolean; categories: { category: { name: string } }[] }) =>
@@ -61,21 +60,15 @@ export default async function Competitors({ searchParams }: { searchParams: Prom
   const mine = current && (await supplierPriceList(current.id, customer.id));
   if (!current || !mine) notFound();
   const others = suppliers.filter((s) => s.id !== current.id);
-  const [lists, ratings] = await Promise.all([
+  const [lists, trust] = await Promise.all([
     Promise.all(others.map((s) => supplierPriceList(s.id, customer.id))),
-    db.review.groupBy({
-      by: ["supplierId"],
-      where: { status: "PUBLISHED", supplierId: { in: others.map((s) => s.id) } },
-      _avg: { overall: true },
-      _count: true,
-    }),
+    trustData(others.map((s) => s.id)),
   ]);
   const competitors = findCompetitors(
     mine,
     lists.filter((l) => l !== null),
   );
   const info = new Map(others.map((s) => [s.id, s]));
-  const rating = new Map(ratings.map((r) => [r.supplierId, r]));
 
   return (
     <div className="flex flex-col gap-4">
@@ -104,8 +97,6 @@ export default async function Competitors({ searchParams }: { searchParams: Prom
       <ol className="flex flex-col gap-3">
         {competitors.map((c, index) => {
           const s = info.get(c.supplierId)!;
-          const r = rating.get(c.supplierId);
-          const avg = r && r._count >= MIN_REVIEWS_FOR_RATING ? r._avg.overall : null;
           return (
             <li key={c.supplierId} className="rounded-lg border border-border bg-surface p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
@@ -115,18 +106,12 @@ export default async function Competitors({ searchParams }: { searchParams: Prom
                     <VerifiedBadge supplierId={c.supplierId} />
                   </p>
                   <p className="text-xs text-muted">{domains(s)}</p>
+                  <TrustList data={trust.get(c.supplierId)!} className="mt-1 text-xs text-muted" />
                 </div>
                 <div className="flex flex-col items-end gap-0.5 text-sm">
                   <span className={c.avgDiffPct < 0 ? "font-semibold text-good" : "text-muted"}>
                     {pct(c.avgDiffPct)}
                   </span>
-                  {avg ? (
-                    <span className="flex items-center gap-1 text-xs text-muted">
-                      <Stars value={avg} size={13} /> {avg.toFixed(1)}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-muted">עוד אין מספיק דירוגים</span>
-                  )}
                 </div>
               </div>
               <p className="mt-2 text-sm">

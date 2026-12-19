@@ -1,3 +1,4 @@
+import { legacyReviewsEnabled } from "@/lib/ratings/flags";
 import { closeUnanswered, remindUnanswered } from "@/lib/inquiry-deadlines";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -53,10 +54,18 @@ export default async function SupplierLayout({ children }: { children: React.Rea
 
   const [categories, newInquiries, newMatches, unread, ratingAgg, areaCount, agreements] = await Promise.all([
     categoryCounts(supplier.id),
-    db.negotiationRequest.count({ where: { supplierId: supplier.id, status: "SENT" } }),
-    db.matchRequest.count({ where: { supplierId: supplier.id, status: "SENT" } }),
+    db.negotiationRequest.count({
+      where: { supplierId: supplier.id, status: "SENT" },
+    }),
+    db.matchRequest.count({
+      where: { supplierId: supplier.id, status: "SENT" },
+    }),
     db.notification.count({
-      where: { supplierId: supplier.id, read: false, ...(await visibleFilter(session.userId)) },
+      where: {
+        supplierId: supplier.id,
+        read: false,
+        ...(await visibleFilter(session.userId)),
+      },
     }),
     db.review.aggregate({
       where: { supplierId: supplier.id, status: "PUBLISHED" },
@@ -64,9 +73,15 @@ export default async function SupplierLayout({ children }: { children: React.Rea
       _count: true,
     }),
     db.deliveryArea.count({ where: { supplierId: supplier.id } }),
-    db.priceGuarantee.count({ where: { supplierId: supplier.id, guaranteedUntil: { gt: new Date() } } }),
+    db.priceGuarantee.count({
+      where: { supplierId: supplier.id, guaranteedUntil: { gt: new Date() } },
+    }),
   ]);
-  const rating = ratingAgg._count ? { average: ratingAgg._avg.overall ?? 0, count: ratingAgg._count } : null;
+  const rating = !legacyReviewsEnabled()
+    ? undefined
+    : ratingAgg._count
+      ? { average: ratingAgg._avg.overall ?? 0, count: ratingAgg._count }
+      : null;
   const total = categories.reduce((s, c) => s + c.count, 0);
   const note = STATUS_NOTE[supplier.status];
 

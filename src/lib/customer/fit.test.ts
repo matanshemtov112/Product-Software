@@ -64,7 +64,30 @@ describe("rankSuppliers", () => {
     const [r] = rankSuppliers([row("a", 3, 1100, 1000)], 10, "BALANCED");
     expect(r.reasons[0]).toBe("מכסה 3 מתוך 10 מוצרים: ירקות");
     expect(r.reasons[1]).toContain("10.0%");
-    expect(r.reasons).toContain("עוד אין מספיק דירוגים");
+    expect(r.reasons.some((x) => x.includes("דירוג"))).toBe(false);
     expect(r.reasons).toContain("משלוח חינם");
+  });
+
+  it("says so when customer answers changed the order", () => {
+    const bad = { yes: 0, partial: 0, no: 6 };
+    const ranked = rankSuppliers(
+      [row("cheap", 10, 6000, 6000, { promises: bad, reliability: 1 }), row("close", 10, 6020, 6000, { reliability: 1 })],
+      10,
+      "SERVICE",
+    );
+    expect(ranked.map((r) => r.supplierId)).toEqual(["close", "cheap"]);
+    expect(ranked[1].promiseBadge).toBe("0 מתוך 6 לקוחות: כן");
+    expect(ranked.every((r) => r.movedByPromises)).toBe(true);
+    expect(ranked[1].reasons.join(" ")).toContain("הספק עמד במה שהבטיח");
+  });
+
+  it("doesn't let a few answers move a supplier", () => {
+    const ranked = rankSuppliers(
+      [row("cheap", 10, 6000, 6000, { promises: { yes: 0, partial: 0, no: 4 } }), row("close", 10, 6020, 6000)],
+      10,
+      "SERVICE",
+    );
+    expect(ranked[0].supplierId).toBe("cheap");
+    expect(ranked.some((r) => r.movedByPromises)).toBe(false);
   });
 });

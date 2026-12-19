@@ -55,21 +55,44 @@ export default async function CustomerLayout({ children }: { children: React.Rea
     ]);
   }
 
-  const [saved, inquiryReplies, matchReplies, reviewsAboutMe, unread, agreements] = await Promise.all([
+  const [saved, inquiryReplies, matchReplies, unread, agreements] = await Promise.all([
     db.basket.findMany({
       where: { customerId: customer.id, savedAt: { not: null } },
-      select: { id: true, name: true, runs: { select: { createdAt: true }, orderBy: { createdAt: "desc" }, take: 1 } },
+      select: {
+        id: true,
+        name: true,
+        runs: {
+          select: { createdAt: true },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
+      },
       orderBy: { savedAt: "asc" },
     }),
     db.negotiationRequest.count({
-      where: { customerId: customer.id, status: { in: ["OFFERED", "CLOSED"] }, customerHiddenAt: null },
+      where: {
+        customerId: customer.id,
+        status: { in: ["OFFERED", "CLOSED"] },
+        customerHiddenAt: null,
+      },
     }),
-    db.matchRequest.count({ where: { customerId: customer.id, status: "ANSWERED", customerHiddenAt: null } }),
-    db.customerReview.count({ where: { customerId: customer.id } }),
+    db.matchRequest.count({
+      where: {
+        customerId: customer.id,
+        status: "ANSWERED",
+        customerHiddenAt: null,
+      },
+    }),
     db.notification.count({
-      where: { customerId: customer.id, read: false, ...(await visibleFilter(session.userId)) },
+      where: {
+        customerId: customer.id,
+        read: false,
+        ...(await visibleFilter(session.userId)),
+      },
     }),
-    db.priceGuarantee.count({ where: { customerId: customer.id, guaranteedUntil: { gt: new Date() } } }),
+    db.priceGuarantee.count({
+      where: { customerId: customer.id, guaranteedUntil: { gt: new Date() } },
+    }),
   ]);
 
   const teamRole = await teamRoleOf(session.userId);
@@ -86,7 +109,6 @@ export default async function CustomerLayout({ children }: { children: React.Rea
             checkedDaysAgo: b.runs[0] ? Math.floor((Date.now() - b.runs[0].createdAt.getTime()) / 86_400_000) : null,
           }))}
           replies={inquiryReplies + matchReplies}
-          reviewsAboutMe={reviewsAboutMe}
           unread={unread}
           agreements={agreements}
         />

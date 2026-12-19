@@ -8,7 +8,7 @@ interface Pending {
   suppliers: number;
   prices: number;
   products: number;
-  reviews: number;
+  feedback: number;
   reports: number;
   violations: number;
   documents: number;
@@ -18,9 +18,13 @@ const ITEMS: { href: string; label: string; pending?: keyof Pending }[] = [
   { href: "/admin", label: "סקירה ודוחות" },
   { href: "/admin/suppliers", label: "ספקים", pending: "suppliers" },
   { href: "/admin/prices", label: "אישור מחירים ומותגים", pending: "prices" },
-  { href: "/admin/products", label: "מוצרים ושמות נרדפים", pending: "products" },
+  {
+    href: "/admin/products",
+    label: "מוצרים ושמות נרדפים",
+    pending: "products",
+  },
   { href: "/admin/categories", label: "קטגוריות" },
-  { href: "/admin/reviews", label: "ביקורות", pending: "reviews" },
+  { href: "/admin/feedback", label: "משוב מלקוחות", pending: "feedback" },
   { href: "/admin/verification", label: "אימות ספקים", pending: "documents" },
   { href: "/admin/violations", label: "הפרות מחיר", pending: "violations" },
   { href: "/admin/reports", label: "דיווחים", pending: "reports" },

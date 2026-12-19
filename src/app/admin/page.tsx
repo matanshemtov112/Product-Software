@@ -31,7 +31,7 @@ export default async function AdminHome() {
     products,
     pendingProducts,
     pendingPrices,
-    pendingReviews,
+    newFeedback,
     openReports,
     baskets,
     checks,
@@ -51,15 +51,20 @@ export default async function AdminHome() {
     db.product.count(),
     db.product.count({ where: { pendingReview: true } }),
     db.offerPrice.count({ where: { status: "PENDING_APPROVAL" } }),
-    db.review.count({ where: { status: "PENDING" } }),
+    db.orderFeedback.count({ where: { adminSeenAt: null } }),
     db.abuseReport.count({ where: { status: "OPEN" } }),
     db.basket.count({ where: { createdAt: { gte: since } } }),
     db.optimizationRun.count({ where: { createdAt: { gte: since } } }),
     db.invoice.count({ where: { createdAt: { gte: since } } }),
     db.negotiationRequest.count({ where: { createdAt: { gte: since } } }),
     db.matchRequest.count({ where: { createdAt: { gte: since } } }),
-    db.matchRequestLine.findMany({ where: { decision: "ACCEPTED", decidedAt: { gte: since } } }),
-    db.basket.groupBy({ by: ["customerId"], where: { runs: { some: { createdAt: { gte: since } } } } }),
+    db.matchRequestLine.findMany({
+      where: { decision: "ACCEPTED", decidedAt: { gte: since } },
+    }),
+    db.basket.groupBy({
+      by: ["customerId"],
+      where: { runs: { some: { createdAt: { gte: since } } } },
+    }),
     db.priceViolationReport.count({ where: { status: "OPEN" } }),
     db.supplier.count({ where: { violationStage: { gt: 0 } } }),
     db.supplierDocument.count({ where: { status: "PENDING" } }),
@@ -69,13 +74,7 @@ export default async function AdminHome() {
     return price === null ? sum : sum + Math.max(0, Math.round((l.currentPriceAgorot - price) * l.monthlyQuantity));
   }, 0);
   const waiting =
-    pendingSuppliers +
-    pendingPrices +
-    pendingProducts +
-    pendingReviews +
-    openReports +
-    openViolations +
-    pendingDocuments;
+    pendingSuppliers + pendingPrices + pendingProducts + newFeedback + openReports + openViolations + pendingDocuments;
 
   return (
     <div className="flex flex-col gap-6">
@@ -98,7 +97,7 @@ export default async function AdminHome() {
             note="לא מוצגים ללקוחות עד הבדיקה"
             href="/admin/products?pending=1"
           />
-          <Stat label="ביקורות לאישור" value={pendingReviews} href="/admin/reviews" />
+          <Stat label="משוב חדש מלקוחות" value={newFeedback} note="אחרי הזמנה ראשונה" href="/admin/feedback" />
           <Stat
             label="דיווחי הפרת מחיר חדשים"
             value={openViolations}
@@ -109,7 +108,10 @@ export default async function AdminHome() {
           <Stat
             label="התראות אבטחה (7 ימים)"
             value={await db.auditLog.count({
-              where: { action: "security.alert", createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) } },
+              where: {
+                action: "security.alert",
+                createdAt: { gte: new Date(Date.now() - 7 * 86_400_000) },
+              },
             })}
             note="נשלחות גם באימייל"
             href="/admin/audit?group=security"

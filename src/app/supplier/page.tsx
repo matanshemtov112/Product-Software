@@ -1,3 +1,4 @@
+import { TrustSignals } from "@/components/trust-signals";
 import { responseStats, responseText } from "@/lib/inquiry-deadlines";
 import Link from "next/link";
 import { db } from "@/lib/db";
@@ -91,8 +92,16 @@ function basePrice(offer: OfferWithPrices, firstTierId: string | undefined) {
     status:
       entry?.live != null
         ? promo
-          ? { kind: "PROMOTION", updatedAt: entry.promoSince, validTo: entry.promoValidTo }
-          : { kind: "REGULAR", updatedAt: entry.liveSince, validTo: entry.liveValidTo }
+          ? {
+              kind: "PROMOTION",
+              updatedAt: entry.promoSince,
+              validTo: entry.promoValidTo,
+            }
+          : {
+              kind: "REGULAR",
+              updatedAt: entry.liveSince,
+              validTo: entry.liveValidTo,
+            }
         : null,
     expired: entry?.live == null ? (entry?.expired ?? null) : null,
   };
@@ -151,7 +160,12 @@ function ViewToggle({ view, params }: { view: View; params: URLSearchParams }) {
 export default async function SupplierProducts({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; category?: string; view?: string; saved?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    category?: string;
+    view?: string;
+    saved?: string;
+  }>;
 }) {
   const session = await requireRole("SUPPLIER");
   const supplier = await supplierForUser(session.userId);
@@ -165,10 +179,16 @@ export default async function SupplierProducts({
   const categoryName = category ? offers[0]?.product.category.name : undefined;
   const filtered = Boolean(q || category);
   // לאן לחזור אחרי עריכה: אותו חיפוש ואותה תצוגה
-  const back = listQuery({ q, category, view: view === "grid" ? "grid" : undefined });
+  const back = listQuery({
+    q,
+    category,
+    view: view === "grid" ? "grid" : undefined,
+  });
   const stats = filtered ? null : await supplierStats(supplier.id, offers);
   const response = stats ? responseText((await responseStats([supplier.id])).get(supplier.id)) : null;
-  const archivedCount = await db.supplierOffer.count({ where: { supplierId: supplier.id, archivedAt: { not: null } } });
+  const archivedCount = await db.supplierOffer.count({
+    where: { supplierId: supplier.id, archivedAt: { not: null } },
+  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -178,7 +198,8 @@ export default async function SupplierProducts({
           <h1 className="text-2xl font-bold">{supplier.companyName}</h1>
           <p className="text-sm text-muted">
             {categoryName ? `${categoryName} · ` : ""}
-            {offers.length} מוצרים{firstTier ? ` · מחירים במדרגת "${firstTier.name}", ללא מע״מ` : ""}
+            {offers.length} מוצרים
+            {firstTier ? ` · מחירים במדרגת "${firstTier.name}", ללא מע״מ` : ""}
             {archivedCount > 0 && (
               <>
                 {" · "}
@@ -231,6 +252,16 @@ export default async function SupplierProducts({
             warn={stats.stalePrice > 0}
           />
         </div>
+      )}
+      {stats && (
+        <details className="rounded-lg border border-border bg-surface p-3 text-sm">
+          <summary className="cursor-pointer font-medium">מה לקוחות רואים עליכם (אמינות)</summary>
+          <p className="mt-1 text-xs text-muted">
+            נמדד אוטומטית: תגובה לפניות, תשובות הלקוחות לשאלה &quot;הספק עמד במה שהבטיח?&quot; אחרי הזמנה ראשונה, שמירה
+            על מחיר מובטח, ודיווחים מאושרים על חיוב יתר.
+          </p>
+          <TrustSignals supplierId={supplier.id} className="mt-2" />
+        </details>
       )}
 
       <div className="flex flex-wrap items-center gap-3">

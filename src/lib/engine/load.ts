@@ -1,3 +1,4 @@
+import { legacyReviewsEnabled } from "@/lib/ratings/flags";
 import { restrictedProductIds } from "@/lib/buying-account";
 import { servingSupplierIds } from "@/lib/coverage";
 import { db } from "@/lib/db";
@@ -42,9 +43,30 @@ export async function loadSupplierInputs(
           },
         },
       },
-      reviews: { where: { status: "PUBLISHED" }, select: { overall: true } },
+      // הביקורות הישנות (8 ציונים) כבויות: בלי LEGACY_REVIEWS=1 הן לא נטענות ולא משפיעות על הדירוג
+      reviews: {
+        where: { status: "PUBLISHED" },
+        select: { overall: true },
+        ...(legacyReviewsEnabled() ? {} : { take: 0 }),
+      },
     },
   });
+
+  // תשובות "הספק עמד במה שהבטיח?" בשנה האחרונה
+  const answers = await db.orderFeedback.groupBy({
+    by: ["supplierId", "answer"],
+    where: {
+      supplierId: { in: suppliers.map((s) => s.id) },
+      createdAt: { gte: new Date(now.getTime() - 365 * 86_400_000) },
+    },
+    _count: true,
+  });
+  const promisesOf = (id: string) => {
+    const mine = answers.filter((a) => a.supplierId === id);
+    if (!mine.length) return undefined;
+    const count = (k: "YES" | "PARTIAL" | "NO") => mine.find((a) => a.answer === k)?._count ?? 0;
+    return { yes: count("YES"), partial: count("PARTIAL"), no: count("NO") };
+  };
 
   return suppliers.map((s) => {
     const zone = s.deliveryZones[0];
@@ -58,6 +80,7 @@ export async function loadSupplierInputs(
       minOrderAgorot: s.minOrderAgorot,
       rating,
       reliability: s.reliability,
+      promises: promisesOf(s.id),
       // ספק שמגיע לפי אזור על המפה אולי בלי אזור כללי; המשלוח חינם בכל מקרה
       delivery: { feeAgorot: zone?.feeAgorot ?? 0, freeAboveAgorot: zone?.freeAboveAgorot ?? null },
       tiers: s.priceTiers.map((t) => ({ id: t.id, name: t.name, minMonthlyAgorot: t.minMonthlyAgorot })),

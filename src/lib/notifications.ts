@@ -430,4 +430,5 @@ export const NOTIFICATION_ICON: Record<NotificationKind, string> = {
   GUARANTEE_BREACH: "⚠️",
   GUARANTEE_CHANGE_REQUESTED: "🔒",
   GUARANTEE_CHANGE_DECIDED: "🔒",
+  ORDER_FEEDBACK_REQUEST: "📦",
 };

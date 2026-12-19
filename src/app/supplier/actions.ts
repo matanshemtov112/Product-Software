@@ -870,37 +870,6 @@ export async function replyInquiry(_: FormState, form: FormData): Promise<FormSt
   redirect(`/supplier/inquiries/${inquiryId}`);
 }
 
-const rating = z.coerce.number().int().min(1, "נא לבחור דירוג").max(5);
-const customerReviewSchema = z.object({
-  customerId: z.string().min(1),
-  inquiryId: z.string().min(1),
-  overall: rating,
-  payment: rating,
-  communication: rating,
-  text: z.string().trim().max(1000).optional(),
-});
-
-/** ביקורת של הספק על לקוח שפנה אליו; ביקורת אחת לכל לקוח, ושליחה חוזרת מעדכנת אותה */
-export async function saveCustomerReview(_: FormState, form: FormData): Promise<FormState> {
-  const supplier = await currentSupplier("reply");
-  const parsed = customerReviewSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: "נא לדרג את כל שלושת הנושאים" };
-  const { customerId, inquiryId, text, ...scores } = parsed.data;
-  const inquiry = await db.negotiationRequest.findFirst({
-    where: { id: inquiryId, supplierId: supplier.id, customerId },
-    select: { id: true },
-  });
-  if (!inquiry) return { error: "אפשר לכתוב ביקורת רק על לקוח שפנה אליכם" };
-  const data = { ...scores, text: text || null };
-  await db.customerReview.upsert({
-    where: { supplierId_customerId: { supplierId: supplier.id, customerId } },
-    create: { supplierId: supplier.id, customerId, ...data },
-    update: data,
-  });
-  revalidatePath(`/supplier/inquiries/${inquiryId}`);
-  redirect(`/supplier/inquiries/${inquiryId}?reviewed=1`);
-}
-
 /**
  * תשובת הספק לבקשת השוואה: לכל מוצר השוואה, הצעה נגדית או סירוב.
  * הצעה נגדית חייבת להיות נמוכה מהמחיר שהלקוח משלם היום. המחירים חלים על הלקוח הזה בלבד.
@@ -1079,10 +1048,18 @@ export async function withdrawOffer(form: FormData) {
   redirect(isMatch ? `/supplier/matches/${id}` : `/supplier/inquiries/${id}`);
 }
 
-/** הספק מאשר שההזמנה הראשונה של הלקוח סופקה: מסגרת האשראי של הלקוח משתחררת */
+/**
+ * הספק מאשר שההזמנה הראשונה של הלקוח סופקה: מסגרת האשראי של הלקוח משתחררת (אם יש),
+ * והלקוח מקבל שאלה אחת: "הספק עמד במה שהבטיח?"
+ */
 export async function confirmFirstOrder(form: FormData) {
   const supplier = await currentSupplier("reply");
   const id = String(form.get("id") ?? "");
+  const inquiry = await db.negotiationRequest.findFirst({
+    where: { id, supplierId: supplier.id, outcome: "ACCEPTED" },
+    select: { id: true, customerId: true, firstOrderDeliveredAt: true },
+  });
+  if (!inquiry) redirect(`/supplier/inquiries/${id}`);
   const hold = await db.cardHold.findFirst({
     where: { inquiryId: id, supplierId: supplier.id, status: "AUTHORIZED" },
     orderBy: { createdAt: "desc" },
@@ -1094,12 +1071,34 @@ export async function confirmFirstOrder(form: FormData) {
     });
     if (count) {
       await audit({
-      action: "hold.released",
-      targetType: "inquiry",
-      targetId: id,
+        action: "hold.released",
+        targetType: "inquiry",
+        targetId: id,
         details: { supplier: supplier.companyName, by: "supplier" },
       });
     }
+  }
+  // פעם אחת בלבד: לחיצה כפולה לא שולחת שוב את השאלה
+  const { count: marked } = await db.negotiationRequest.updateMany({
+    where: { id, firstOrderDeliveredAt: null },
+    data: { firstOrderDeliveredAt: new Date() },
+  });
+  if (marked) {
+    await notify([
+      {
+        customerId: inquiry.customerId,
+        kind: "ORDER_FEEDBACK_REQUEST",
+        title: `${supplier.companyName} סימנו שההזמנה הראשונה סופקה`,
+        body: "שאלה אחת קצרה: הספק עמד במה שהבטיח?",
+        href: `/customer/inquiries/${id}#feedback`,
+        dedupeKey: `order-feedback:${id}`,
+      },
+    ]);
+    await audit({
+      action: "inquiry.first_order_delivered",
+      targetType: "inquiry",
+      targetId: id,
+    });
   }
   revalidatePath(`/supplier/inquiries/${id}`);
 }

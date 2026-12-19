@@ -18,7 +18,8 @@ export function SupplierSidebar({
   categories: { id: string; name: string; count: number }[];
   total: number;
   newInquiries: number;
-  rating: { average: number; count: number } | null;
+  /** undefined: הביקורות הישנות כבויות והקישור לא מוצג */
+  rating?: { average: number; count: number } | null;
   unread: number;
 }) {
   const pathname = usePathname();
@@ -100,16 +101,18 @@ export function SupplierSidebar({
               {agreements > 0 && <span className="text-xs text-muted">{agreements} בתוקף</span>}
             </Link>
           </li>
-          <li>
-            <Link href="/supplier/reviews" className={item(pathname === "/supplier/reviews")}>
-              <span>דירוגים</span>
-              {rating && (
-                <span className="text-xs text-muted" aria-label={`ממוצע ${rating.average.toFixed(1)}`}>
-                  ★ {rating.average.toFixed(1)}
-                </span>
-              )}
-            </Link>
-          </li>
+          {rating !== undefined && (
+            <li>
+              <Link href="/supplier/reviews" className={item(pathname === "/supplier/reviews")}>
+                <span>דירוגים</span>
+                {rating && (
+                  <span className="text-xs text-muted" aria-label={`ממוצע ${rating.average.toFixed(1)}`}>
+                    ★ {rating.average.toFixed(1)}
+                  </span>
+                )}
+              </Link>
+            </li>
+          )}
         </ul>
       </div>
       <div>

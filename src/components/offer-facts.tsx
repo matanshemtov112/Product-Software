@@ -1,4 +1,5 @@
 import { VerifiedBadge } from "@/components/verified-badge";
+import { TrustSignals } from "@/components/trust-signals";
 import { minOrderText, supplierFacts, validityText } from "@/lib/customer/offer-facts";
 import { shekels } from "@/lib/format";
 import { getSession } from "@/lib/auth/current";
@@ -16,7 +17,7 @@ async function frequencyFor(supplierId: string) {
 
 /**
  * הפרטים שמופיעים אחרי כל הצעה של המערכת: מחיר כולל, האם הספק מאומת, מינימום הזמנה,
- * עד מתי ההצעה בתוקף, כמה פעמים בשבוע הספק מגיע, הכשרות ובאיזה אזור הוא עובד.
+ * אותות אמינות שנמדדו (תגובה, עמידה בהבטחות ובמחיר), עד מתי ההצעה בתוקף, כמה פעמים בשבוע הספק מגיע, הכשרות ובאיזה אזור הוא עובד.
  */
 export async function OfferFacts({
   supplierId,
@@ -39,6 +40,10 @@ export async function OfferFacts({
         <dt className="text-muted">אימות</dt>
         <dd>
           <VerifiedBadge supplierId={supplierId} />
+        </dd>
+        <dt className="text-muted">אמינות</dt>
+        <dd>
+          <TrustSignals supplierId={supplierId} />
         </dd>
         <dt className="text-muted">מינימום הזמנה</dt>
         <dd>{facts ? minOrderText(facts.minOrderAgorot) : "—"}</dd>

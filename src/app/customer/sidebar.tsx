@@ -20,7 +20,6 @@ export function CustomerSidebar({
   cuisine,
   saved,
   replies,
-  reviewsAboutMe,
   unread,
   agreements,
 }: {
@@ -31,7 +30,6 @@ export function CustomerSidebar({
   /** ימים מאז הבדיקה האחרונה, מחושב בשרת כדי שהטקסט יהיה זהה בשרת ובדפדפן */
   saved: { id: string; name: string; checkedDaysAgo: number | null }[];
   replies: number;
-  reviewsAboutMe: number;
   unread: number;
 }) {
   const pathname = usePathname();
@@ -156,12 +154,6 @@ export function CustomerSidebar({
               <Link href="/customer/agreements" className={item(pathname.startsWith("/customer/agreements"))}>
                 <span>מחירים מובטחים</span>
                 {agreements > 0 && <span className="text-xs text-muted">{agreements} בתוקף</span>}
-              </Link>
-            </li>
-            <li>
-              <Link href="/customer/reviews" className={item(pathname === "/customer/reviews")}>
-                <span>ביקורות עליי</span>
-                {reviewsAboutMe > 0 && <span className="text-xs text-muted">{reviewsAboutMe}</span>}
               </Link>
             </li>
             <li>

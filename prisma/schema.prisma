@@ -231,6 +231,7 @@ model Customer {
   baskets              Basket[]
   demandSignals        DemandSignal[]
   cardHolds            CardHold[]
+  orderFeedback        OrderFeedback[]
   guarantees           PriceGuarantee[]
   reviews              Review[]
   reviewsBySuppliers   CustomerReview[]
@@ -312,6 +313,7 @@ model Supplier {
   deliveryAreas            DeliveryArea[]
   priceTiers               PriceTier[]
   offers                   SupplierOffer[]
+  orderFeedback            OrderFeedback[]
   reviews                  Review[]
   customerReviews          CustomerReview[]
   negotiations             NegotiationRequest[]
@@ -685,50 +687,53 @@ model CustomerReview {
 }
 
 model NegotiationRequest {
-  id                String            @id @default(cuid())
-  customerId        String
-  customer          Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  supplierId        String
-  supplier          Supplier          @relation(fields: [supplierId], references: [id], onDelete: Cascade)
-  runId             String?
-  run               OptimizationRun?  @relation(fields: [runId], references: [id])
-  gapAgorot         Int // פער מול החלופה הזולה; בלי שם המתחרה
+  id                    String            @id @default(cuid())
+  customerId            String
+  customer              Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  supplierId            String
+  supplier              Supplier          @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  runId                 String?
+  run                   OptimizationRun?  @relation(fields: [runId], references: [id])
+  gapAgorot             Int // פער מול החלופה הזולה; בלי שם המתחרה
   /// ההצעה שהלקוח קיבל מהמערכת לספק הזה, כפי שהייתה ברגע הפנייה (SupplierShare)
-  quote             Json?
+  quote                 Json?
   /// פרטי הלקוח והסל ברגע הפנייה (CustomerProfileSnapshot): עסק, איש קשר, היקף רכש, אספקות
-  customerProfile   Json?
+  customerProfile       Json?
   /// פנייה בעקבות מבצע (DealInquirySnapshot): המוצר, המבצע והכמות שהלקוח רוצה
-  deal              Json?
+  deal                  Json?
   /// סה"כ ההצעה של הספק, כולל משלוח
-  totalAgorot       Int               @default(0)
-  message           String
-  status            NegotiationStatus @default(SENT)
-  reply             String?
+  totalAgorot           Int               @default(0)
+  message               String
+  status                NegotiationStatus @default(SENT)
+  reply                 String?
   /// תנאי תשלום שהספק הציע ללקוח הזה בתשובה (שוטף + ימים, 0 = מזומן); null = לא צוין
-  paymentTermsDays  Int?
+  paymentTermsDays      Int?
   /// עד מתי ההצעה של הספק בתוקף; null כשהספק לא קבע תוקף
-  validUntil        DateTime?
+  validUntil            DateTime?
   /// מתי הלקוח פתח את ההצעה של הספק (מתאפס כשהספק שולח הצעה מעודכנת)
-  offerSeenAt       DateTime?
+  offerSeenAt           DateTime?
   /// התוצאה: התקבלה, נדחתה או בוטלה; null כל עוד פתוחה
-  outcome           OfferOutcome?
-  outcomeAt         DateTime?
+  outcome               OfferOutcome?
+  outcomeAt             DateTime?
   /// סיבת דחייה או ביטול, לא חובה
-  outcomeNote       String?
+  outcomeNote           String?
   /// מי ביטל (ספק או לקוח), כשהתוצאה היא ביטול
-  cancelledBy       Role?
-  repliedAt         DateTime?
+  cancelledBy           Role?
+  repliedAt             DateTime?
   /// כמה פעמים הספק שלח או עדכן תשובה (מוגבל, כדי שלא יציף את הלקוח)
-  replyCount        Int               @default(0)
+  replyCount            Int               @default(0)
   /// הלקוח הסתיר את הפנייה מהרשימה שלו (ההיסטוריה); אצל הספק היא נשארת
-  customerHiddenAt  DateTime?
+  customerHiddenAt      DateTime?
   /// הלקוח מחק את הפנייה מהרשימה שלו לצמיתות (אי אפשר להחזיר); אצל הספק היא נשארת
-  customerDeletedAt DateTime?
+  customerDeletedAt     DateTime?
   /// הסל שממנו נשלחה הפנייה, לפנייה חדשה לאותו ספק
-  basketId          String?
-  cardHolds         CardHold[]
-  guarantee         PriceGuarantee?
-  createdAt         DateTime          @default(now())
+  basketId              String?
+  cardHolds             CardHold[]
+  orderFeedback         OrderFeedback?
+  /// הספק סימן שההזמנה הראשונה סופקה (עם מסגרת אשראי או בלי)
+  firstOrderDeliveredAt DateTime?
+  guarantee             PriceGuarantee?
+  createdAt             DateTime          @default(now())
 
   @@index([supplierId, createdAt])
   @@index([customerId, createdAt])
@@ -887,6 +892,8 @@ enum NotificationKind {
   GUARANTEE_CHANGE_REQUESTED
   /// ספק: הלקוח אישר או דחה בקשה לשינוי מחיר מובטח
   GUARANTEE_CHANGE_DECIDED
+  /// מסעדה: הספק סימן שההזמנה הראשונה סופקה; שאלה אחת: "הספק עמד במה שהבטיח?"
+  ORDER_FEEDBACK_REQUEST
 }
 
 /// קבוצת התראות: כל משתמש בוחר מה לקבל ואיך
@@ -1301,6 +1308,37 @@ model PhoneCode {
   createdAt DateTime  @default(now())
 
   @@index([userId, createdAt])
+}
+
+/// התשובה של הלקוח לשאלה "הספק עמד במה שהבטיח?"
+enum PromiseKept {
+  YES
+  PARTIAL
+  NO
+}
+
+/// משוב אחד מהלקוח אחרי שהספק סימן שההזמנה הראשונה סופקה. התשובה (כן/חלקית/לא) נספרת באותות האמינות
+/// שלקוחות רואים; ההערה, הכוכבים והתגיות מגיעים רק לצוות הפלטפורמה ולא מתפרסמים.
+model OrderFeedback {
+  id          String             @id @default(cuid())
+  inquiryId   String             @unique
+  inquiry     NegotiationRequest @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  customerId  String
+  customer    Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  supplierId  String
+  supplier    Supplier           @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  answer      PromiseKept
+  /// הערה קצרה, רק לצוות הפלטפורמה
+  note        String?
+  /// דירוג 1-5 (שלב 3, כבוי עד STAR_RATINGS=1). רק לצוות הפלטפורמה
+  stars       Int?
+  /// תגיות מהירות (שלב 3), למשל "הגיע בזמן"
+  tags        String[]           @default([])
+  adminSeenAt DateTime?
+  createdAt   DateTime           @default(now())
+
+  @@index([supplierId, createdAt])
+  @@index([adminSeenAt, createdAt])
 }
 
 /// הגדרות האתר שמנהל המערכת משנה מהממשק (מפתח וערך), למשל הפעלה וכיבוי של הבדיקה לאורחים

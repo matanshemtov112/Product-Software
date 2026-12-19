@@ -23,6 +23,8 @@ import { canCancel, canDecide, inquiryStage, offerStageNote, ENDED_STAGES } from
 import { paymentTermsLabel } from "@/lib/terms";
 import { cancelInquiry, decideInquiry } from "../../offers/actions";
 import { GuaranteeBanner } from "@/components/guarantee-banner";
+import { FEEDBACK_TAGS, PROMISE_LABEL, starRatingsEnabled } from "@/lib/ratings/flags";
+import { OrderFeedbackForm } from "./order-feedback";
 
 export default async function CustomerInquiry({
   params,
@@ -37,13 +39,20 @@ export default async function CustomerInquiry({
   const customer = await customerForUser(session.userId);
   const inquiry = await db.negotiationRequest.findFirst({
     where: { id, customerId: customer.id, customerDeletedAt: null },
-    include: { supplier: { select: { companyName: true, contactPhone: true, contactEmail: true } } },
+    include: {
+      supplier: {
+        select: { companyName: true, contactPhone: true, contactEmail: true },
+      },
+    },
   });
   if (!inquiry) notFound();
   // פתיחת הצעה שנשלחה מסמנת אותה כ"נצפתה", והספק מקבל על זה התראה
   if (inquiryStage(inquiry) === "SENT") {
     inquiry.offerSeenAt = new Date();
-    await db.negotiationRequest.update({ where: { id }, data: { offerSeenAt: inquiry.offerSeenAt } });
+    await db.negotiationRequest.update({
+      where: { id },
+      data: { offerSeenAt: inquiry.offerSeenAt },
+    });
     await notify([
       {
         supplierId: inquiry.supplierId,
@@ -59,7 +68,12 @@ export default async function CustomerInquiry({
   const fields = { id: inquiry.id };
   const reportable = stage === "ACCEPTED" ? await violationProducts(inquiry.supplierId) : [];
   const basketIds = new Set(
-    (await db.basket.findMany({ where: { customerId: customer.id }, select: { id: true } })).map((b) => b.id),
+    (
+      await db.basket.findMany({
+        where: { customerId: customer.id },
+        select: { id: true },
+      })
+    ).map((b) => b.id),
   );
   const ended = ENDED_STAGES.includes(stage);
   // תפיסת מסגרת באשראי: האחרונה שאושרה, וגובה המסגרת שתתבקש לפני קבלת ההצעה
@@ -67,6 +81,13 @@ export default async function CustomerInquiry({
     where: { inquiryId: inquiry.id, status: { not: "PENDING" } },
     orderBy: { createdAt: "desc" },
   });
+  // אחרי שהספק סימן שההזמנה הראשונה סופקה: שאלה אחת, פעם אחת
+  const feedback = inquiry.firstOrderDeliveredAt
+    ? await db.orderFeedback.findUnique({
+        where: { inquiryId: inquiry.id },
+        select: { answer: true },
+      })
+    : null;
   const holdBefore =
     canDecide(stage) && holdsEnabled()
       ? holdAmountAgorot(inquiry.totalAgorot, await deliveriesFor(inquiry.basketId, inquiry.customerProfile))
@@ -88,8 +109,8 @@ export default async function CustomerInquiry({
 
       {holdResult === "failed" && (
         <p role="alert" className="rounded-md border border-danger bg-[#fdecec] px-4 py-3 text-sm">
-          אישור המסגרת באשראי נכשל{hold?.failureReason ? ` (${hold.failureReason})` : ""}, וההצעה עוד לא התקבלה. אפשר
-          לנסות שוב עם כרטיס אחר.
+          אישור המסגרת באשראי נכשל
+          {hold?.failureReason ? ` (${hold.failureReason})` : ""}, וההצעה עוד לא התקבלה. אפשר לנסות שוב עם כרטיס אחר.
         </p>
       )}
       {hold && hold.status !== "FAILED" && stage === "ACCEPTED" && (
@@ -135,6 +156,22 @@ export default async function CustomerInquiry({
           />
         )}
       </OfferStatus>
+
+      {stage === "ACCEPTED" && inquiry.firstOrderDeliveredAt && (
+        <Card title="איך הייתה ההזמנה הראשונה?" id="feedback">
+          {feedback ? (
+            <p className="text-sm text-muted">
+              עניתם: <strong className="text-foreground">{PROMISE_LABEL[feedback.answer]}</strong>. תודה!
+            </p>
+          ) : (
+            <OrderFeedbackForm
+              inquiryId={inquiry.id}
+              supplierName={inquiry.supplier.companyName}
+              tags={starRatingsEnabled() ? FEEDBACK_TAGS : null}
+            />
+          )}
+        </Card>
+      )}
 
       {ended && (
         <div className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">

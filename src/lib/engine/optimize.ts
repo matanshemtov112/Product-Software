@@ -11,6 +11,7 @@ import type {
   TierPrice,
 } from "./types";
 import { applyQuantityDeal } from "./quantity-deal";
+import { promiseFactor } from "@/lib/ratings/promises";
 
 /** השוואת מותגים בלי רווחים, גרשיים ואותיות גדולות: "סוגת" = " סוגת " */
 export function sameBrand(a: string | undefined | null, b: string | undefined | null): boolean {
@@ -122,9 +123,7 @@ function packLine(p: Prepared, line: BasketLine, offer: Offer, tierIndex: number
   // מחיר לאריזה כפי שהספק הזין: הסכום הוא מספר האריזות כפול המחיר לאריזה, בלי סטייה של עיגול המחיר ליחידה
   const exactPack = !deal?.applied && price.packAgorot != null && offer.packSize > 0 ? price.packAgorot : undefined;
   const lineTotalAgorot =
-    exactPack !== undefined
-      ? Math.round((billed / offer.packSize) * exactPack)
-      : Math.round(billed * unitPriceAgorot);
+    exactPack !== undefined ? Math.round((billed / offer.packSize) * exactPack) : Math.round(billed * unitPriceAgorot);
   return {
     productId: line.productId,
     productName: line.productName,
@@ -349,16 +348,22 @@ function weighted(plan: Plan, value: (s: SupplierInput) => number, byId: Map<str
 
 const shekel = (agorot: number) => `₪${(agorot / 100).toLocaleString("he-IL", { maximumFractionDigits: 0 })}`;
 
+/** הציון של כל צירוף בלי תשובות הלקוחות, כדי לדעת אם הן שינו את ההמלצה ולומר את זה ללקוח */
+const scoreWithoutPromises = new WeakMap<Plan, number>();
+
 function scoreAndExplain(plan: Plan, minCost: number, opts: EngineOptions, byId: Map<string, SupplierInput>): void {
   const w = PREFERENCE_WEIGHTS[opts.preference];
   const neutral = opts.neutralRating ?? 4;
   const rating = weighted(plan, (s) => s.rating ?? neutral, byId);
-  const reliability = weighted(plan, (s) => s.reliability, byId);
-  plan.score =
+  // תשובות "הספק עמד במה שהבטיח?" מורידות מעט את האמינות, רק מ-5 תשובות (promiseFactor)
+  const reliability = weighted(plan, (s) => s.reliability * promiseFactor(s.promises), byId);
+  const plainReliability = weighted(plan, (s) => s.reliability, byId);
+  const base =
     w.price * (minCost / plan.totalAgorot) +
-    w.service * (rating / 5) +
-    w.reliability * reliability -
+    w.service * (rating / 5) -
     EXTRA_SUPPLIER_PENALTY * (plan.suppliers.length - 1);
+  plan.score = base + w.reliability * reliability;
+  scoreWithoutPromises.set(plan, base + w.reliability * plainReliability);
 
   const names = plan.suppliers.map((s) => s.supplierName).join(", ");
   plan.explanation = [
@@ -366,7 +371,10 @@ function scoreAndExplain(plan: Plan, minCost: number, opts: EngineOptions, byId:
     plan.deliveryAgorot
       ? `מוצרים ${shekel(plan.productsAgorot)}, משלוחים ${shekel(plan.deliveryAgorot)}, סה״כ ${shekel(plan.totalAgorot)} לחודש`
       : `סה״כ ${shekel(plan.totalAgorot)} לחודש, משלוח חינם`,
-    `דירוג משוקלל ${rating.toFixed(1)}/5, אמינות ${Math.round(reliability * 100)}%`,
+    // בלי דירוגים אמיתיים (הביקורות הישנות כבויות) לא מציגים את הדירוג הניטרלי כאילו נמדד
+    plan.suppliers.some((s) => byId.get(s.supplierId)!.rating !== null)
+      ? `דירוג משוקלל ${rating.toFixed(1)}/5, אמינות ${Math.round(reliability * 100)}%`
+      : `אמינות ${Math.round(reliability * 100)}%`,
   ];
   const gap = plan.totalAgorot - minCost;
   if (gap > 0) plan.explanation.push(`יקר ב-${shekel(gap)} מהאפשרות הזולה ביותר`);
@@ -423,6 +431,14 @@ export function optimizeBasket(lines: BasketLine[], suppliers: SupplierInput[], 
 
   // "מחיר קודם" פירושו תמיד הזול ביותר (סעיף 12 באפיון)
   const recommended = opts.preference === "PRICE" ? lowestCost : pickBest(comparable, (a, b) => a.score > b.score)!;
+  if (opts.preference !== "PRICE") {
+    const plain = pickBest(comparable, (a, b) => scoreWithoutPromises.get(a)! > scoreWithoutPromises.get(b)!)!;
+    if (plain !== recommended) {
+      recommended.explanation.push(
+        `ההמלצה הושפעה מתשובות לקוחות לשאלה "הספק עמד במה שהבטיח?". בלעדיהן הייתה ההמלצה: ${plain.suppliers.map((s) => s.supplierName).join(", ")}`,
+      );
+    }
+  }
   const singles = plans.filter((p) => p.suppliers.length === 1);
   const singleFewest = singles.length ? Math.min(...singles.map((p) => p.missingProductIds.length)) : 0;
   const singleSupplier = pickBest(

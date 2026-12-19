@@ -1,3 +1,5 @@
+import { notFound } from "next/navigation";
+import { legacyReviewsEnabled } from "@/lib/ratings/flags";
 import { ReportButton } from "@/components/report/report-button";
 import { Card } from "@/components/form";
 import { Stars } from "@/components/stars";
@@ -17,12 +19,18 @@ const DIMENSIONS = [
 ] as const;
 
 export default async function SupplierReviews() {
+  // מערכת הביקורות הישנה מוסתרת; מחליפים אותה אותות אמינות אוטומטיים
+  if (!legacyReviewsEnabled()) notFound();
   const session = await requireRole("SUPPLIER");
   const supplier = await supplierForUser(session.userId);
   const [reviews, pending] = await Promise.all([
     db.review.findMany({
       where: { supplierId: supplier.id, status: "PUBLISHED" },
-      include: { customer: { select: { businessName: true, businessType: true, city: true } } },
+      include: {
+        customer: {
+          select: { businessName: true, businessType: true, city: true },
+        },
+      },
       orderBy: { createdAt: "desc" },
     }),
     db.review.count({ where: { supplierId: supplier.id, status: "PENDING" } }),
@@ -31,7 +39,10 @@ export default async function SupplierReviews() {
   const avg = (pick: (r: (typeof reviews)[number]) => number) =>
     reviews.length ? reviews.reduce((s, r) => s + pick(r), 0) / reviews.length : 0;
   const overall = avg((r) => r.overall);
-  const distribution = [5, 4, 3, 2, 1].map((n) => ({ n, count: reviews.filter((r) => r.overall === n).length }));
+  const distribution = [5, 4, 3, 2, 1].map((n) => ({
+    n,
+    count: reviews.filter((r) => r.overall === n).length,
+  }));
 
   return (
     <div className="flex flex-col gap-4">

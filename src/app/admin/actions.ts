@@ -562,3 +562,21 @@ export async function decideSuspectCustomer(form: FormData) {
   }
   revalidatePath("/admin/users");
 }
+
+/** משוב של לקוח אחרי הזמנה ראשונה: המנהל מסמן שקרא וטיפל (או מחזיר לחדש) */
+export async function markFeedbackSeen(form: FormData) {
+  await adminAction();
+  const id = str(form, "feedbackId");
+  const seen = form.get("seen") !== "0";
+  await db.orderFeedback.update({
+    where: { id },
+    data: { adminSeenAt: seen ? new Date() : null },
+  });
+  await audit({
+    action: "order_feedback.seen",
+    targetType: "order_feedback",
+    targetId: id,
+    details: { seen },
+  });
+  revalidatePath("/admin", "layout");
+}
