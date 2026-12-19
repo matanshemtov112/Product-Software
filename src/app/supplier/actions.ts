@@ -476,7 +476,7 @@ export async function saveOffer(_: FormState, form: FormData): Promise<FormState
     throw e;
   }
 
-  if (image?.ok) await storeImage(offer.id, image);
+  if (image?.ok) await storeImage(offer.id, image, uploaded?.ok ? form.get("landingConsent") === "1" : false);
   for (const entry of audits) await audit(entry);
   for (const alert of alerts) await notifyPriceChange(alert);
   if (audits.some((a) => a.action === "deal.saved")) {
@@ -510,16 +510,24 @@ async function suggestedImage(raw: FormDataEntryValue | null) {
   return { ...checked, credit: choice.credit, sourceUrl: choice.pageUrl || choice.url };
 }
 
-async function storeImage(offerId: string, image: StoredImage) {
+/**
+ * שומר תמונה. landingConsent: הספק אישר שימוש בתמונה בפס המוצרים במסך הכניסה. האישור שייך לתמונה הזו,
+ * ולכן תמונה חדשה תמיד שואלת מחדש. תמונה ממאגר פתוח אינה של הספק, ולכן אין עליה אישור.
+ */
+async function storeImage(offerId: string, image: StoredImage, landingConsent = false) {
   const data = new Uint8Array(image.data);
+  const consent = landingConsent && !image.credit;
   // תמונה שהועלה מהמחשב מוחקת קרדיט ישן של תמונה ממאגר
   const fields = {
     data,
     contentType: image.contentType,
     credit: image.credit ?? null,
     sourceUrl: image.sourceUrl ?? null,
+    landingConsent: consent,
+    landingConsentAt: consent ? new Date() : null,
   };
   await db.offerImage.upsert({ where: { offerId }, create: { offerId, ...fields }, update: fields });
+  if (consent) await audit({ action: "image.landing_consent", targetType: "SupplierOffer", targetId: offerId, details: "on" });
 }
 
 /** סיום מבצע לפני הזמן: המחיר הרגיל חוזר מיד */
@@ -563,9 +571,27 @@ export async function uploadOfferImage(form: FormData): Promise<FormState> {
   const image = await checkImage(form.get("image"));
   if (!image) return { error: "לא נבחרה תמונה" };
   if (!image.ok) return { error: image.error };
-  await storeImage(offer.id, image);
+  await storeImage(offer.id, image, form.get("landingConsent") === "1");
   revalidatePath("/supplier", "layout");
   return {};
+}
+
+/** הספק משנה את האישור לשימוש בתמונה במסך הכניסה (מעמוד המוצר) */
+export async function setLandingConsent(form: FormData) {
+  const supplier = await currentSupplier("prices");
+  const offerId = String(form.get("offerId") ?? "");
+  const on = form.get("on") === "1";
+  const image = await db.offerImage.findFirst({
+    where: { offerId, offer: { supplierId: supplier.id } },
+    select: { credit: true },
+  });
+  if (!image || (on && image.credit)) return;
+  await db.offerImage.update({
+    where: { offerId },
+    data: { landingConsent: on, landingConsentAt: on ? new Date() : null },
+  });
+  await audit({ action: "image.landing_consent", targetType: "SupplierOffer", targetId: offerId, details: on ? "on" : "off" });
+  revalidatePath("/supplier", "layout");
 }
 
 export async function removeOfferImage(form: FormData) {

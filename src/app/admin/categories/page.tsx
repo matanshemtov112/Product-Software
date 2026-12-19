@@ -16,18 +16,19 @@ const input =
 
 function Row({ id, name, count, sub }: { id: string; name: string; count: number; sub?: boolean }) {
   return (
-    <li className={`flex flex-wrap items-center gap-2 py-2 ${sub ? "ps-6" : ""}`}>
+    // כל השורות באותו רוחב ובאותו מיקום, כדי שהשמות יתחילו באותה נקודה; תת-קטגוריה מסומנת בגופן רגיל ובאפור
+    <li className="flex flex-wrap items-center gap-2 py-2">
       <form action={renameCategory} className="flex min-w-0 flex-1 items-center gap-2">
         <input type="hidden" name="categoryId" value={id} />
         <input
           name="name"
           defaultValue={name}
           aria-label={`שם הסוג ${name}`}
-          className={`${input} ${sub ? "" : "font-medium"}`}
+          className={`${input} ${sub ? "text-muted" : "font-semibold"}`}
         />
         <button className="shrink-0 text-sm text-accent-text">שמירה</button>
       </form>
-      <span className="shrink-0 text-xs text-muted">{count} מוצרים</span>
+      <span className="w-16 shrink-0 text-xs text-muted tabular-nums">{count} מוצרים</span>
       <form action={deleteCategory}>
         <input type="hidden" name="categoryId" value={id} />
         <ConfirmButton

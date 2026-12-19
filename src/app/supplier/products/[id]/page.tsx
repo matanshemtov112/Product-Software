@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/auth/current";
 import { shekels } from "@/lib/format";
 import { pricedPerPack, minOrderLabel, packLabel, packPriceLabel } from "@/lib/pack";
 import { getOffer, offerImageUrl, pricesByTier, supplierForUser, UNIT_LABEL } from "@/lib/supplier/catalog";
-import { endPromotion, removeOfferImage, restoreOffer } from "../../actions";
+import { endPromotion, removeOfferImage, restoreOffer, setLandingConsent } from "../../actions";
 import { db } from "@/lib/db";
 import { CHANGE_LABEL } from "@/lib/supplier/offer-changes";
 import { DealBadge, PriceStatusBadge } from "@/components/price-badge";
@@ -155,6 +155,20 @@ export default async function ProductDetails({
             >
               אין תמונה? חיפוש במאגרים פתוחים ברשת
             </Link>
+          )}
+          {imageSrc && offer.image && !offer.image.credit && (
+            <form action={setLandingConsent} data-needs="prices" className="mt-2 flex flex-col gap-1 text-xs">
+              <input type="hidden" name="offerId" value={offer.id} />
+              <input type="hidden" name="on" value={offer.image.landingConsent ? "0" : "1"} />
+              <p className={offer.image.landingConsent ? "text-good" : "text-muted"}>
+                {offer.image.landingConsent
+                  ? "✓ אישרתם להציג את התמונה במסך הכניסה של האתר"
+                  : "התמונה לא מוצגת במסך הכניסה של האתר"}
+              </p>
+              <button type="submit" className="self-start text-accent-text underline">
+                {offer.image.landingConsent ? "ביטול האישור" : "לאשר הצגה במסך הכניסה"}
+              </button>
+            </form>
           )}
           {imageSrc && (
             <form action={removeOfferImage} data-needs="prices" className="mt-2">

@@ -121,6 +121,17 @@ export function ImageField({
         />
         <input ref={payload} type="file" name="image" className="hidden" tabIndex={-1} aria-hidden="true" />
       </div>
+      {preview && (
+        <label className="flex items-start gap-2 rounded-md border border-border bg-background p-3 text-sm">
+          <input type="checkbox" name="landingConsent" value="1" className="mt-1" />
+          <span className="flex flex-col gap-0.5">
+            <span className="font-medium">מאשרים שנציג את התמונה גם במסך הכניסה של האתר?</span>
+            <span className="text-xs text-muted">
+              בפס המוצרים שבמסך הכניסה, בלי שם הספק ובלי מחיר. אפשר לבטל את האישור בכל רגע בעמוד המוצר.
+            </span>
+          </span>
+        </label>
+      )}
       {allowSuggestions && (
         <div className="flex flex-col gap-2 rounded-md border border-border bg-background p-3">
           <div className="flex flex-wrap items-center gap-2">
