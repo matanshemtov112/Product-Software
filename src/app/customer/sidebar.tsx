@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePendingNav } from "@/components/use-pending-nav";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BellLink } from "@/components/notifications/bell-link";
@@ -34,6 +35,7 @@ export function CustomerSidebar({
   unread: number;
 }) {
   const pathname = usePathname();
+  const pendingNav = usePendingNav(pathname);
   // בטלפון התפריט מקופל, כדי שהתוכן של הדף יופיע מיד; נסגר אחרי מעבר לדף אחר
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
@@ -41,7 +43,7 @@ export function CustomerSidebar({
     `flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-sm ${selected ? "bg-ink font-medium text-highlight [&_.text-muted]:text-ink-muted" : "hover:bg-sand"}`;
 
   return (
-    <nav aria-label="תפריט מסעדה" className="flex flex-col gap-4">
+    <nav ref={pendingNav.ref} onClickCapture={pendingNav.onClickCapture} aria-label="תפריט מסעדה" className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2 px-3 pt-2 max-md:pb-2">
         <div className="min-w-0">
           <p className="truncate font-semibold">{businessName}</p>

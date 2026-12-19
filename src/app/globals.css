@@ -251,3 +251,18 @@ input[type="number"] {
 [data-login-scope][data-kind="supplier"] .kind-customer {
   display: none;
 }
+
+/* תפריט צד: הקישור שנלחץ מסומן מיד, עד שהעמוד החדש נטען (usePendingNav) */
+nav[data-navigating] a.bg-ink:not([data-pending]) {
+  background: transparent;
+  color: inherit;
+  font-weight: 400;
+}
+nav[data-navigating] a[data-pending] {
+  background: var(--color-ink);
+  color: var(--color-highlight);
+  font-weight: 500;
+}
+nav[data-navigating] a[data-pending] .text-muted {
+  color: var(--color-ink-muted);
+}

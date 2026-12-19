@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePendingNav } from "@/components/use-pending-nav";
 import { BellLink } from "@/components/notifications/bell-link";
 import { usePathname, useSearchParams } from "next/navigation";
 
@@ -22,6 +23,7 @@ export function SupplierSidebar({
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
+  const pendingNav = usePendingNav(`${pathname}?${params.toString()}`);
   const onProducts = pathname === "/supplier";
   const active = params.get("category");
   const view = params.get("view");
@@ -37,7 +39,7 @@ export function SupplierSidebar({
     `flex items-center justify-between rounded-2xl px-3 py-2 text-sm ${selected ? "bg-ink font-medium text-highlight [&_.text-muted]:text-ink-muted" : "hover:bg-sand"}`;
 
   return (
-    <nav aria-label="תפריט ספק" className="flex flex-col gap-4">
+    <nav ref={pendingNav.ref} onClickCapture={pendingNav.onClickCapture} aria-label="תפריט ספק" className="flex flex-col gap-4">
       <BellLink href="/supplier/notifications" unread={unread} />
       <div>
         <p className="px-3 pb-1 text-xs font-medium text-muted">המוצרים שלי</p>
