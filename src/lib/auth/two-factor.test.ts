@@ -42,6 +42,9 @@ describe("two-factor", () => {
   it("pending login token round-trips and rejects tampering", async () => {
     const token = await mfaPendingToken({ id: "u1", sessionVersion: 3 });
     expect(await readMfaPending(token)).toEqual({ userId: "u1", v: 3 });
-    expect(await readMfaPending(token.slice(0, -2) + "xx")).toBeNull();
+    // משנים תו באמצע החתימה: לתו האחרון של base64url יש ביטים שלא נקראים, ולכן החלפה שלו לפעמים לא משנה כלום
+    const at = token.length - 10;
+    const tampered = token.slice(0, at) + (token[at] === "A" ? "B" : "A") + token.slice(at + 1);
+    expect(await readMfaPending(tampered)).toBeNull();
   });
 });
