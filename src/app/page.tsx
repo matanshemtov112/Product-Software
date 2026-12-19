@@ -56,7 +56,7 @@ export default async function Home() {
 
       {/* פתיחה: טקסט, בדיקה בלי הרשמה וכניסה מימין; ארגז ירקות וכרטיסי דוגמה משמאל */}
       <section className={`${container} grid items-start gap-8 pt-2 pb-10 lg:grid-cols-[470px_1fr] lg:gap-8 lg:pb-14`}>
-        <div className="relative z-10 flex flex-col">
+        <div className="relative z-10 flex flex-col" data-login-scope data-kind="customer">
           {/* בטלפון: הארגז מעל הכותרת */}
           <NightVisual className="mx-auto mb-1 h-[300px] w-[320px] [--nv-scale:0.5] sm:h-[420px] sm:w-[448px] sm:[--nv-scale:0.7] lg:hidden" />
           <span className="w-fit rounded-full bg-[#ff7a5926] px-3.5 py-1.5 text-[13px] font-semibold text-[#ffb199]">
@@ -93,7 +93,7 @@ export default async function Home() {
               </li>
             ))}
           </ul>
-          {/* ספקים: בלי כפתור, כי ההרשמה לספק כבר בטופס הכניסה */}
+          {/* משפט לפי הסוג שנבחר בטופס (עסק או ספק); בלי כפתור, כי ההרשמה כבר בטופס */}
           <div
             id="suppliers"
             className="relative mt-5 scroll-mt-4 overflow-clip rounded-[22px] border-[1.5px] border-[#24494e] bg-surface px-[18px] py-4"
@@ -102,10 +102,16 @@ export default async function Home() {
               className="absolute top-[-40px] left-[-40px] size-[110px] rounded-full bg-accent-soft"
               aria-hidden="true"
             />
-            <div className="relative flex flex-col gap-1">
+            <div className="kind-supplier relative flex flex-col gap-1">
               <h2 className="text-lg leading-[1.3] font-bold">ספקים? לקוחות חדשים מחכים באזור שלכם</h2>
               <p className="text-sm leading-[1.55] text-muted">
                 רואים מה עסקים באזור מחפשים, עונים לפניות ומעדכנים מחירון מאקסל.
+              </p>
+            </div>
+            <div className="kind-customer relative flex flex-col gap-1">
+              <h2 className="text-lg leading-[1.3] font-bold">כל הספקים באזור, בהשוואה אחת</h2>
+              <p className="text-sm leading-[1.55] text-muted">
+                בלי טלפונים ובלי הצעות מחיר. רואים מי הכי זול לכל מוצר.
               </p>
             </div>
           </div>

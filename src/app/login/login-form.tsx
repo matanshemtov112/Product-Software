@@ -3,7 +3,7 @@
 import { EmailInput } from "@/components/email-input";
 import { ActionForm } from "@/components/action-form";
 import Link from "next/link";
-import { useActionState, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useState, type ReactNode } from "react";
 import { FormError, Input } from "@/components/form";
 import { type AccountKind, KindToggle } from "@/components/kind-toggle";
 import { login } from "@/lib/auth/actions";
@@ -26,6 +26,19 @@ const tall = "w-full py-3! font-normal";
 export function LoginForm({ initialKind, compact = false }: { initialKind: AccountKind; compact?: boolean }) {
   const [kind, setKind] = useState(initialKind);
   const [state, action, pending] = useActionState(login, {});
+  // דף הבית מחליף את המשפט שמתחת לטופס לפי הסוג שנבחר (data-kind על האזור שמסומן data-login-scope)
+  useEffect(() => {
+    for (const el of document.querySelectorAll("[data-login-scope]")) el.setAttribute("data-kind", kind);
+  }, [kind]);
+  // הקישור "לספקים" בתפריט (#suppliers) בוחר "אני ספק"
+  useEffect(() => {
+    const fromHash = () => {
+      if (window.location.hash === "#suppliers") setKind("supplier");
+    };
+    fromHash();
+    window.addEventListener("hashchange", fromHash);
+    return () => window.removeEventListener("hashchange", fromHash);
+  }, []);
   return (
     <ActionForm action={action} className={`flex flex-col ${compact ? "gap-2.5" : "gap-5"}`}>
       <KindToggle value={kind} onChange={setKind} variant="pill" />
