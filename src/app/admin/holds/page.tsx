@@ -67,7 +67,7 @@ export default async function AdminHolds() {
                       action={releaseHold}
                       fields={{ id: h.id }}
                       confirm="לשחרר את המסגרת?"
-                      className="text-sm text-accent hover:underline"
+                      className="text-sm text-accent-text hover:underline"
                     >
                       שחרור המסגרת
                     </ConfirmForm>

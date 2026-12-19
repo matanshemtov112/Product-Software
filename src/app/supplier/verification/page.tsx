@@ -122,7 +122,7 @@ export default async function SupplierVerification() {
                       href={`/api/supplier-documents/${doc.id}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-accent underline"
+                      className="text-accent-text underline"
                     >
                       {doc.fileName}
                     </a>

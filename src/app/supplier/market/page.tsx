@@ -76,7 +76,7 @@ export default async function SupplierMarket() {
                   ) : (
                     <span className="text-muted">מעט מדי ספקים להשוואה</span>
                   )}
-                  <Link href={`/supplier/products/${r.offerId}/edit`} className="text-accent hover:underline">
+                  <Link href={`/supplier/products/${r.offerId}/edit`} className="text-accent-text hover:underline">
                     עדכון מחיר
                   </Link>
                 </div>

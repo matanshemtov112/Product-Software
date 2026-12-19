@@ -121,7 +121,7 @@ export default async function CustomerLayout({ children }: { children: React.Rea
               עסק.
             </span>
             <form action={switchSide}>
-              <button className="rounded-full border border-accent bg-surface px-3 py-1 font-medium text-accent hover:bg-background">
+              <button className="rounded-full border border-accent bg-surface px-3 py-1 font-medium text-accent-text hover:bg-background">
                 חזרה לצד הספק
               </button>
             </form>

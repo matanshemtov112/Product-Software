@@ -102,7 +102,7 @@ export default async function CustomerInquiries({ searchParams }: { searchParams
                         {i.reply}
                       </p>
                     )}
-                    {canDecide(stage) && <span className="text-accent">לפתיחת ההצעה ←</span>}
+                    {canDecide(stage) && <span className="text-accent-text">לפתיחת ההצעה ←</span>}
                   </Link>
                 </li>
               );

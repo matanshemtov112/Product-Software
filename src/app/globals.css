@@ -1,10 +1,12 @@
 @import "tailwindcss";
-@import "@fontsource-variable/rubik";
+@import "@fontsource-variable/heebo";
 
 /*
- * ערכת העיצוב "שוק טרי וחם": קרם, חום כהה וטרקוטה, עם ירוק זית לחיסכון ולהצלחה.
- * accent = מותג, כפתורים וקישורים. good = חיסכון, ירידת מחיר, פעולה שהצליחה. danger = יקר, שגיאה.
- * ink = כרטיס כהה בולט (למשל החיסכון החודשי), highlight = המספר הבולט עליו.
+ * ערכת העיצוב (נבחרה 2026-12-17): קרם וחום כהה, קורל (הוורוד-כתום של דף הכניסה) לכפתורים,
+ * ונגיעות של ירוק-כחול כהה. גופן Heebo.
+ * accent = רקע כפתור ראשי ומותג (הטקסט עליו כהה: accent-ink). accent-text = קישורים וטקסט בצבע המותג
+ * (כהה יותר מהקורל, כדי שיהיה קריא על קרם). good = חיסכון והצלחה. danger = יקר, שגיאה.
+ * ink = ירוק-כחול כהה: פריט פעיל בתפריט, כרטיס החיסכון, הלוגו. highlight = המספר הבולט על ink.
  */
 :root {
   --background: #faf6ef;
@@ -13,16 +15,28 @@
   --muted: #6b5a49;
   --border: #ece2d3;
   --sand: #f3eadc;
-  --accent: #c2410c;
-  --accent-strong: #9a3412;
-  --accent-soft: #fde8d7;
+  --accent: #ff7a59;
+  --accent-strong: #f2643f;
+  --accent-soft: #ffe6dc;
+  --accent-ink: #2a0d05;
+  --accent-text: #c4452a;
   --good: #3f6212;
   --good-soft: #e6efd9;
   --danger: #b42318;
-  --ink: #2b2118;
-  --ink-foreground: #faf6ef;
-  --ink-muted: #e9d8bd;
-  --highlight: #fbbf24;
+  --ink: #0d2b2f;
+  --ink-foreground: #f4efe6;
+  --ink-muted: #a9c0bd;
+  --highlight: #ffb199;
+  /* רקע למוצר לפי המחלקה שלו */
+  --cat-dry: #f6e3b4;
+  --cat-oil: #e3ebc8;
+  --cat-meat: #fbd9d0;
+  --cat-dairy: #e5eef8;
+  --cat-frozen: #d6ebf7;
+  --cat-produce: #dcefcf;
+  --cat-disposable: #ece4f6;
+  --cat-cleaning: #d8ecfa;
+  --cat-other: #f3eadc;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -33,16 +47,27 @@
     --muted: #b8a793;
     --border: #3a2e24;
     --sand: #2c221a;
-    --accent: #e0662a;
-    --accent-strong: #f59e6b;
-    --accent-soft: #3d2416;
+    --accent: #ff7a59;
+    --accent-strong: #ff9373;
+    --accent-soft: #3d2016;
+    --accent-ink: #2a0d05;
+    --accent-text: #ff9a7d;
     --good: #a3c76b;
     --good-soft: #26301a;
     --danger: #f97066;
-    --ink: #33261b;
-    --ink-foreground: #faf6ef;
-    --ink-muted: #e9d8bd;
-    --highlight: #fbbf24;
+    --ink: #0d2b2f;
+    --ink-foreground: #f4efe6;
+    --ink-muted: #a9c0bd;
+    --highlight: #ffb199;
+    --cat-dry: #4a3d20;
+    --cat-oil: #39432a;
+    --cat-meat: #4a2c26;
+    --cat-dairy: #2b3644;
+    --cat-frozen: #233c4a;
+    --cat-produce: #2c4126;
+    --cat-disposable: #3a3048;
+    --cat-cleaning: #24394a;
+    --cat-other: #2c221a;
   }
 }
 
@@ -56,6 +81,8 @@
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-danger: var(--danger);
@@ -63,7 +90,7 @@
   --color-ink-foreground: var(--ink-foreground);
   --color-ink-muted: var(--ink-muted);
   --color-highlight: var(--highlight);
-  --font-sans: "Rubik Variable", "Rubik", "Heebo", "Segoe UI", Arial, sans-serif;
+  --font-sans: "Heebo Variable", "Heebo", "Segoe UI", Arial, sans-serif;
   /* פינות רכות יותר בכל האפליקציה: שדות 12px, כרטיסים 20px */
   --radius-md: 0.75rem;
   --radius-lg: 1.25rem;
@@ -114,6 +141,15 @@ a {
   display: block;
 }
 
+/* רקע למוצר לפי מחלקה: ריבוע צבעוני עם צל רך מתחת למוצר */
+.product-tile {
+  background: var(--tile, var(--cat-other));
+  border-radius: 0.875rem;
+}
+.product-tile img {
+  filter: drop-shadow(0 5px 5px rgb(43 33 24 / 0.28));
+}
+
 /* כפתור ראשי: כהה יותר במעבר עכבר */
 a.bg-accent:hover,
 button.bg-accent:hover:not(:disabled) {
@@ -138,4 +174,80 @@ input[type="number"] {
   textarea {
     font-size: max(16px, 1em);
   }
+}
+
+/*
+ * "סטודיו לילה": הצבעים של דף הנחיתה ודפי הכניסה. המשתנים מוחלפים, כך שכל הרכיבים הרגילים
+ * (שדות, כפתורים, כרטיסים) מקבלים את הצבעים הכהים בלי שינוי.
+ * ink מתהפך לקרם: הבחירה במתג "עסק / ספק" בהירה על הרקע הכהה
+ */
+.theme-night {
+  color-scheme: dark;
+  --background: #0d2b2f;
+  --surface: #143a3f;
+  --foreground: #f4efe6;
+  --muted: #a9c0bd;
+  --border: #2b5a60;
+  --sand: #0a2226;
+  --accent: #ff7a59;
+  --accent-strong: #ff9373;
+  --accent-soft: #ff7a5926;
+  --accent-ink: #2a0d05;
+  --accent-text: #ffb199;
+  --good: #a3c76b;
+  --good-soft: #2a4209;
+  --danger: #ffb4a8;
+  --ink: #f4efe6;
+  --ink-foreground: #0d2b2f;
+  --ink-muted: #4b5f5c;
+  --highlight: #ffb199;
+  background: var(--background);
+  color: var(--foreground);
+}
+.theme-night input:not([type="checkbox"]):not([type="radio"]),
+.theme-night select {
+  background-color: #0d2b2f;
+}
+.theme-night .bg-surface input:not([type="checkbox"]):not([type="radio"]) {
+  background-color: #0d2b2f;
+}
+
+/* פס המוצרים הזז: התוכן מוכפל, וזז חצי מהרוחב כדי שהלולאה תהיה רציפה */
+.marquee {
+  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+.marquee-track {
+  animation: marquee 70s linear infinite;
+  /* own GPU layer: images and shadows are drawn once, then only moved */
+  will-change: transform;
+  backface-visibility: hidden;
+}
+.marquee:hover .marquee-track {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(calc(-50% - 6px), 0, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none;
+  }
+}
+
+/* Map controls and attribution use the site font */
+.leaflet-container.leaflet-container,
+.leaflet-container.leaflet-container .leaflet-control a,
+.leaflet-container.leaflet-container .leaflet-control button {
+  font-family: inherit;
+}
+
+/* דף הבית: המשפט מתחת לטופס הכניסה מתחלף לפי "אני עסק" / "אני ספק" */
+[data-login-scope][data-kind="customer"] .kind-supplier,
+[data-login-scope][data-kind="supplier"] .kind-customer {
+  display: none;
 }

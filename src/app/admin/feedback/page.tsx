@@ -119,7 +119,7 @@ export default async function AdminFeedback({ searchParams }: { searchParams: Pr
               {f.tags.length > 0 && <p className="text-xs text-muted">{f.tags.join(" · ")}</p>}
               {f.note && <p className="whitespace-pre-line text-sm">{f.note}</p>}
               <div className="flex gap-3 text-sm">
-                <Link href={`/admin/audit?q=${f.inquiryId}`} className="text-accent hover:underline">
+                <Link href={`/admin/audit?q=${f.inquiryId}`} className="text-accent-text hover:underline">
                   הפנייה ביומן
                 </Link>
                 <form action={markFeedbackSeen}>

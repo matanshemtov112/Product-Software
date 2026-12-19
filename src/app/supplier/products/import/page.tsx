@@ -11,7 +11,7 @@ export default async function PriceListImportPage() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link href="/supplier" className="text-sm text-accent hover:underline">
+        <Link href="/supplier" className="text-sm text-accent-text hover:underline">
           → חזרה למוצרים
         </Link>
         <h1 className="mt-1 text-2xl font-bold">עדכון מחירון מאקסל</h1>

@@ -119,7 +119,7 @@ export default async function AdminProduct({
             />
           </Field>
           <div>
-            <button className={`${button} bg-accent text-white`}>
+            <button className={`${button} bg-accent text-accent-ink`}>
               {product.pendingReview ? "שמירה ואישור המוצר" : "שמירה"}
             </button>
           </div>

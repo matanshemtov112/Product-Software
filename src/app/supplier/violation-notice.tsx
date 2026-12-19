@@ -32,7 +32,7 @@ export async function ViolationNotice({ supplierId, stage }: { supplierId: strin
           </li>
         ))}
       </ul>
-      <Link href="/supplier/products" className="self-start font-medium text-accent underline">
+      <Link href="/supplier/products" className="self-start font-medium text-accent-text underline">
         לרשימת המוצרים
       </Link>
     </div>

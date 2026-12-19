@@ -36,7 +36,7 @@ export default async function NoAccessPage({
         {role && <p className="mt-2 text-sm text-muted">התפקיד שלכם כרגע: {ROLE_LABEL[role]}.</p>}
         <p className="mt-2 text-sm text-muted">מנהל העסק יכול לשנות את התפקיד בדף ״משתמשים״.</p>
       </Card>
-      <Link href={session ? HOME[session.role] : "/login"} className="text-accent hover:underline">
+      <Link href={session ? HOME[session.role] : "/login"} className="text-accent-text hover:underline">
         חזרה לדף הבית
       </Link>
     </div>

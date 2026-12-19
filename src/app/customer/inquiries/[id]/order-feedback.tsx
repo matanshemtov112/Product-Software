@@ -43,7 +43,7 @@ export function OrderFeedbackForm({
             <label
               key={value}
               className={`cursor-pointer rounded-full border px-5 py-2 text-sm ${
-                answer === value ? "border-accent bg-accent text-white" : "border-border bg-surface hover:border-accent"
+                answer === value ? "border-accent bg-accent text-accent-ink" : "border-border bg-surface hover:border-accent"
               }`}
             >
               <input

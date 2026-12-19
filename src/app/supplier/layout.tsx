@@ -113,7 +113,7 @@ export default async function SupplierLayout({ children }: { children: React.Rea
         {areaCount === 0 && (
           <p className="rounded-md border border-border bg-accent-soft px-4 py-3 text-sm">
             עוד לא סימנתם את אזורי החלוקה שלכם.{" "}
-            <Link href="/supplier/areas" className="font-medium text-accent underline">
+            <Link href="/supplier/areas" className="font-medium text-accent-text underline">
               סמנו אותם על המפה
             </Link>{" "}
             כדי שלקוחות באזורים שלכם יראו אתכם בהשוואות.
@@ -122,7 +122,7 @@ export default async function SupplierLayout({ children }: { children: React.Rea
         {!isVerified(supplier) && (
           <p className="rounded-md border border-border bg-surface px-4 py-3 text-sm">
             ללקוחות אתם מופיעים כרגע עם ״טרם אומת״.{" "}
-            <Link href="/supplier/verification" className="font-medium text-accent underline">
+            <Link href="/supplier/verification" className="font-medium text-accent-text underline">
               העלו את המסמכים לאימות
             </Link>{" "}
             כדי לקבל את התגית ״ספק מאומת ✓״.

@@ -47,13 +47,13 @@ export default function PrivacyPage() {
           האתר משתמש כרגע רק בעוגיות הכרחיות: להתחברות, לאבטחת הכניסה ולשמירת הבחירה שלכם לגבי עוגיות. אין עוגיות
           סטטיסטיקה, שיווק או פרסום, ואין מעקב באתרים אחרים. עוגיות כאלה, אם יתווספו, יופעלו רק אחרי הסכמה. הפירוט המלא
           והאפשרות לשנות את הבחירה בכל עת:{" "}
-          <Link href="/cookies" className="text-accent underline">
+          <Link href="/cookies" className="text-accent-text underline">
             מדיניות עוגיות
           </Link>
           .
         </p>
       </Card>
-      <Link href="/" className="text-sm text-accent hover:underline">
+      <Link href="/" className="text-sm text-accent-text hover:underline">
         חזרה לדף הבית
       </Link>
     </div>

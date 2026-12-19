@@ -83,7 +83,7 @@ export function TiersForm({ initial }: { initial: { id: string; name: string; mi
           <button
             type="button"
             onClick={() => setRows((rs) => [...rs, { key: `new-${Date.now()}`, id: "", name: "", min: "" }])}
-            className="text-sm text-accent hover:underline"
+            className="text-sm text-accent-text hover:underline"
           >
             + הוספת מדרגה
           </button>

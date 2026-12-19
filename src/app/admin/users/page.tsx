@@ -65,7 +65,7 @@ export default async function AdminUsers({
           aria-label="חיפוש משתמש"
           className="min-w-0 flex-1 rounded-md border border-border bg-surface px-3 py-2 text-base outline-none focus:border-accent"
         />
-        <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white">חיפוש</button>
+        <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink">חיפוש</button>
       </form>
       {suspects.length > 0 && (
         <section className="flex flex-col gap-2 rounded-lg border border-accent bg-accent-soft p-4" id="suspects">

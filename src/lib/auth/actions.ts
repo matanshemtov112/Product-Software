@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { pendingGuestCheck } from "@/lib/guest/claim";
 import { z } from "zod";
 import { VOLUME_RANGES } from "@/lib/customer/volume";
 import { audit, clientIp } from "@/lib/audit";
@@ -68,6 +69,8 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   // נלחצה לפני שהדף סיים להיטען, וכל משתמש מגיע לאזור שלו
   await startSession(user);
   await audit({ action: "login.success", userId: user.id, actor: user.name });
+  // עסק שבדק חשבונית לפני הכניסה ממשיך ישר את הבדיקה, הפעם עם שמות הספקים
+  if (user.role === "CUSTOMER" && (await pendingGuestCheck())) redirect("/try/claim");
   redirect(HOME_BY_ROLE[user.role]);
 }
 
@@ -247,6 +250,7 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
         details: { email: user.email, business: data.businessName, reason: identity.suspect.reason },
       });
     }
+    if (await pendingGuestCheck()) redirect("/try/claim");
     redirect(HOME_BY_ROLE.CUSTOMER);
   }
 

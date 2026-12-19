@@ -14,7 +14,7 @@ export function gentleMap(m: LeafletMap, box: HTMLElement): void {
   hint.dir = "rtl";
   hint.style.cssText =
     "position:absolute;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;" +
-    "background:rgba(43,33,24,.45);color:#fff;font:500 15px Rubik,system-ui,sans-serif;text-align:center;" +
+    "background:rgba(43,33,24,.45);color:#fff;font:500 15px Heebo,system-ui,sans-serif;text-align:center;" +
     "padding:16px;pointer-events:none;opacity:0;transition:opacity .2s";
   box.appendChild(hint);
   let timer: ReturnType<typeof setTimeout> | undefined;

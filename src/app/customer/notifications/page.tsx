@@ -20,7 +20,7 @@ export default async function CustomerNotifications() {
       <div>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="text-2xl font-bold">התראות</h1>
-          <Link href="/customer/notifications/settings" className="text-sm text-accent hover:underline">
+          <Link href="/customer/notifications/settings" className="text-sm text-accent-text hover:underline">
             הגדרות התראות
           </Link>
         </div>

@@ -1,3 +1,4 @@
+import { pendingGuestCheck } from "@/lib/guest/claim";
 import { can } from "@/lib/auth/permission-check";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -65,6 +66,8 @@ export default async function CustomerHome() {
     },
     orderBy: [{ savedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
   });
+  // בדיקת חשבונית שנעשתה לפני ההרשמה או הכניסה: ממשיכים אותה בחשבון, עם שמות הספקים
+  if ((await can("buy")) && (await pendingGuestCheck())) redirect("/try/claim");
   // לקוח חדש מתחיל ישר בבניית סל
   if (baskets.length === 0 && (await can("buy"))) redirect("/customer/baskets/new");
 
@@ -134,7 +137,7 @@ export default async function CustomerHome() {
       {!customer.companyNumber && !customer.ownerSupplierId && (
         <p role="status" className="rounded-md bg-accent-soft px-4 py-3 text-sm">
           חסר לנו הח.פ. או מספר העוסק של העסק.{" "}
-          <Link href="/customer/profile#company-number" className="font-medium text-accent">
+          <Link href="/customer/profile#company-number" className="font-medium text-accent-text">
             להשלמה בפרטי העסק
           </Link>
         </p>
@@ -169,7 +172,7 @@ export default async function CustomerHome() {
                 <li key={a.href + a.text}>
                   <Link
                     href={a.href}
-                    className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-accent"
+                    className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-accent-text"
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <span
@@ -180,7 +183,7 @@ export default async function CustomerHome() {
                       />
                       {a.text}
                     </span>
-                    <span className="shrink-0 font-medium text-accent">{a.action} ←</span>
+                    <span className="shrink-0 font-medium text-accent-text">{a.action} ←</span>
                   </Link>
                 </li>
               ))}
@@ -192,7 +195,7 @@ export default async function CustomerHome() {
           <Link
             href="/customer/invoices/new"
             data-needs="buy"
-            className="rounded-full bg-accent px-4 py-2 text-center text-sm font-medium text-white"
+            className="rounded-full bg-accent px-4 py-2 text-center text-sm font-medium text-accent-ink"
           >
             העלאת חשבונית
           </Link>
@@ -226,7 +229,7 @@ export default async function CustomerHome() {
               <li key={s.key}>
                 <Link
                   href={`/customer/suppliers/${encodeURIComponent(s.key)}`}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm hover:text-accent"
+                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm hover:text-accent-text"
                 >
                   <span className="flex items-center gap-2">
                     <span className="font-medium">{s.name}</span>

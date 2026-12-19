@@ -165,11 +165,11 @@ export default async function InquiryPage({ params }: { params: Promise<{ id: st
         <p className="mt-3 text-xs text-muted">
           פרטי הקשר שלכם נחשפים לספק רק אחרי שתקבלו את ההצעה שלו. עד אז הוא עונה לכם דרך המערכת. הפרטים נלקחים מההרשמה
           ומהסל. לעדכון פרטי העסק:{" "}
-          <Link href="/customer/profile" className="text-accent">
+          <Link href="/customer/profile" className="text-accent-text">
             פרטי העסק
           </Link>
           ; לעדכון ההיקף והאספקות:{" "}
-          <Link href={`/customer/baskets/${basket.id}/edit`} className="text-accent">
+          <Link href={`/customer/baskets/${basket.id}/edit`} className="text-accent-text">
             עריכת הסל
           </Link>
           .

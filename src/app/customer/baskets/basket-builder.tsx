@@ -205,7 +205,7 @@ export function BasketBuilder({
                       onClick={() =>
                         setRows((prev) => prev.map((r) => (visible.has(r.productId) ? { ...r, included: true } : r)))
                       }
-                      className="ms-2 text-accent hover:underline"
+                      className="ms-2 text-accent-text hover:underline"
                     >
                       סימון כולם
                     </button>
@@ -343,7 +343,7 @@ export function BasketBuilder({
                         <button
                           type="button"
                           onClick={() => add(results.slice(0, MAX_RESULTS).map((p) => p.id))}
-                          className="text-accent hover:underline"
+                          className="text-accent-text hover:underline"
                         >
                           הוספת כולם לסל
                         </button>

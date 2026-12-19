@@ -77,7 +77,7 @@ export default async function AdminVerification({ searchParams }: { searchParams
                   href={`/api/supplier-documents/${d.id}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-accent underline"
+                  className="text-accent-text underline"
                 >
                   {d.fileName}
                 </a>{" "}
@@ -112,7 +112,7 @@ export default async function AdminVerification({ searchParams }: { searchParams
                 <button
                   name="decision"
                   value="APPROVED"
-                  className="rounded-full bg-accent px-4 py-2 font-medium text-white"
+                  className="rounded-full bg-accent px-4 py-2 font-medium text-accent-ink"
                 >
                   אישור המסמך
                 </button>

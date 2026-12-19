@@ -1,7 +1,7 @@
 import type * as Leaflet from "leaflet";
 
 /** סיכה על המפה בצבעי האתר, בלי קבצי תמונה של Leaflet (שלא נטענים טוב אחרי בנייה) */
-export function pinIcon(L: typeof Leaflet, color = "#c2410c") {
+export function pinIcon(L: typeof Leaflet, color = "#ff7a59") {
   return L.divIcon({
     className: "",
     iconSize: [28, 36],

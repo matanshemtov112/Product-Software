@@ -1,3 +1,4 @@
+import { GUEST_COOKIE, GUEST_HOURS } from "@/lib/guest/cookie";
 import { CONSENT_COOKIE, CONSENT_MAX_AGE_DAYS, type OptionalCategory } from "./consent";
 import { SESSION_COOKIE } from "@/lib/auth/session";
 import { PKCE_COOKIE, PKCE_MINUTES } from "@/lib/auth/supabase";
@@ -63,6 +64,13 @@ export const COOKIES: CookieEntry[] = [
     provider: "האתר",
   },
   {
+    name: GUEST_COOKIE,
+    category: "essential",
+    purpose: "רק אחרי שבדקתם חשבונית בלי הרשמה: מזהה את הבדיקה, כדי שתראו את התוצאה ותוכלו להמשיך אותה אחרי הרשמה.",
+    duration: `${GUEST_HOURS} שעות`,
+    provider: "האתר",
+  },
+  {
     name: CONSENT_COOKIE,
     category: "essential",
     purpose: "זוכרת את הבחירה שלכם לגבי עוגיות, כדי לא לשאול בכל דף.",
@@ -82,6 +90,11 @@ export const THIRD_PARTIES: { name: string; where: string; what: string }[] = [
     name: "Supabase ו-Google",
     where: "כניסה עם Google או עם קוד SMS, כשהיא מופעלת",
     what: "Supabase מאמת את הזהות (חשבון Google או קוד שנשלח לנייד) ומחזיר אתכם לאתר. האתר לא שומר עוגיות של Supabase.",
+  },
+  {
+    name: "Anthropic (Claude)",
+    where: "קריאת חשבונית, בחשבון העסק או בבדיקה בלי הרשמה",
+    what: "תמונת החשבונית נשלחת לקריאה אוטומטית של השורות. האתר לא שומר את התמונה של בדיקה בלי הרשמה, רק את השורות שנקראו, ל-24 שעות.",
   },
   {
     name: "OpenStreetMap",

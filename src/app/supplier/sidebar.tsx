@@ -35,7 +35,7 @@ export function SupplierSidebar({
     return qs ? `/supplier?${qs}` : "/supplier";
   };
   const item = (selected: boolean) =>
-    `flex items-center justify-between rounded-2xl px-3 py-2 text-sm ${selected ? "bg-ink font-medium text-ink-foreground [&_.text-muted]:text-ink-muted" : "hover:bg-sand"}`;
+    `flex items-center justify-between rounded-2xl px-3 py-2 text-sm ${selected ? "bg-ink font-medium text-highlight [&_.text-muted]:text-ink-muted" : "hover:bg-sand"}`;
 
   return (
     <nav aria-label="תפריט ספק" className="flex flex-col gap-4">
@@ -85,7 +85,7 @@ export function SupplierSidebar({
               <span>פניות</span>
               {newInquiries > 0 && (
                 <span
-                  className="rounded-full bg-accent px-2 text-xs font-medium text-white"
+                  className="rounded-full bg-accent px-2 text-xs font-medium text-accent-ink"
                   aria-label={`${newInquiries} חדשות`}
                 >
                   {newInquiries}

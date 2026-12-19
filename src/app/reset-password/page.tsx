@@ -16,7 +16,7 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
       ) : (
         <p className="text-sm">
           הקישור חסר.{" "}
-          <Link href="/forgot-password" className="text-accent">
+          <Link href="/forgot-password" className="text-accent-text">
             בקשת קישור חדש
           </Link>
         </p>

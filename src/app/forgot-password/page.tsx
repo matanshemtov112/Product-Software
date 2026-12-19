@@ -14,7 +14,7 @@ export default function ForgotPasswordPage() {
       <Card>
         <ForgotForm stamp={formStamp()} siteKey={turnstileSiteKey()} />
       </Card>
-      <Link href="/login" className="text-sm text-accent">
+      <Link href="/login" className="text-sm text-accent-text">
         חזרה לכניסה
       </Link>
     </div>

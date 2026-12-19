@@ -6,12 +6,13 @@ import { requireRole } from "@/lib/auth/current";
 import { shekels } from "@/lib/format";
 import { pricedPerPack, minOrderLabel, packLabel, packPriceLabel } from "@/lib/pack";
 import { getOffer, offerImageUrl, pricesByTier, supplierForUser, UNIT_LABEL } from "@/lib/supplier/catalog";
-import { endPromotion, removeOfferImage, restoreOffer } from "../../actions";
+import { endPromotion, removeOfferImage, restoreOffer, setLandingConsent } from "../../actions";
 import { db } from "@/lib/db";
 import { CHANGE_LABEL } from "@/lib/supplier/offer-changes";
 import { DealBadge, PriceStatusBadge } from "@/components/price-badge";
 import { dealInput } from "@/lib/deal-label";
 import { lastValidDay } from "@/lib/price-status";
+import { categoryTone } from "@/lib/category-tone";
 import { OfferImage } from "../../offer-image";
 import { DeleteOfferButton } from "../../delete-button";
 
@@ -76,7 +77,7 @@ export default async function ProductDetails({
         {archived ? (
           <form action={restoreOffer} data-needs="prices">
             <input type="hidden" name="offerId" value={offer.id} />
-            <button className="rounded-full border border-accent px-4 py-2 text-sm text-accent hover:bg-accent-soft">
+            <button className="rounded-full border border-accent px-4 py-2 text-sm text-accent-text hover:bg-accent-soft">
               החזרה מהארכיון
             </button>
           </form>
@@ -84,13 +85,13 @@ export default async function ProductDetails({
           <div data-needs="prices" className="flex flex-wrap items-center gap-3">
             <Link
               href={`/supplier/products/${offer.id}/edit`}
-              className="rounded-full bg-accent px-4 py-2 text-sm text-white"
+              className="rounded-full bg-accent px-4 py-2 text-sm text-accent-ink"
             >
               עריכה
             </Link>
             <Link
               href={`/supplier/products/new?addPack=${offer.id}`}
-              className="rounded-full border border-accent px-4 py-2 text-sm text-accent hover:bg-accent-soft"
+              className="rounded-full border border-accent px-4 py-2 text-sm text-accent-text hover:bg-accent-soft"
             >
               + אריזה נוספת
             </Link>
@@ -106,7 +107,7 @@ export default async function ProductDetails({
             <>
               {" "}
               הוא הוחלף במוצר חלופי:{" "}
-              <Link href={`/supplier/products/${related.replacedBy.id}`} className="text-accent hover:underline">
+              <Link href={`/supplier/products/${related.replacedBy.id}`} className="text-accent-text hover:underline">
                 {offer.product.name}
                 {related.replacedBy.brand ? ` של ${related.replacedBy.brand}` : ""}
               </Link>
@@ -121,7 +122,7 @@ export default async function ProductDetails({
           {related.replaces.map((r, i) => (
             <span key={r.id}>
               {i > 0 && ", "}
-              <Link href={`/supplier/products/${r.id}`} className="text-accent hover:underline">
+              <Link href={`/supplier/products/${r.id}`} className="text-accent-text hover:underline">
                 {offer.product.name}
                 {r.brand ? ` של ${r.brand}` : ""}
               </Link>
@@ -144,16 +145,30 @@ export default async function ProductDetails({
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1fr)]">
         <Card title="תמונה">
-          <OfferImage offerId={offer.id} src={imageSrc} name={offer.product.name} variant="card" />
+          <OfferImage offerId={offer.id} src={imageSrc} name={offer.product.name} variant="card" tone={categoryTone(offer.product.category)} />
           {imageSrc && offer.image?.credit && <p className="mt-1 text-xs text-muted">קרדיט: {offer.image.credit}</p>}
           {!imageSrc && !supplier.isManufacturer && !offer.archivedAt && (
             <Link
               href={`/supplier/products/${offer.id}/edit`}
               data-needs="prices"
-              className="mt-2 block text-sm text-accent underline"
+              className="mt-2 block text-sm text-accent-text underline"
             >
               אין תמונה? חיפוש במאגרים פתוחים ברשת
             </Link>
+          )}
+          {imageSrc && offer.image && !offer.image.credit && (
+            <form action={setLandingConsent} data-needs="prices" className="mt-2 flex flex-col gap-1 text-xs">
+              <input type="hidden" name="offerId" value={offer.id} />
+              <input type="hidden" name="on" value={offer.image.landingConsent ? "0" : "1"} />
+              <p className={offer.image.landingConsent ? "text-good" : "text-muted"}>
+                {offer.image.landingConsent
+                  ? "✓ אישרתם להציג את התמונה במסך הכניסה של האתר"
+                  : "התמונה לא מוצגת במסך הכניסה של האתר"}
+              </p>
+              <button type="submit" className="self-start text-accent-text underline">
+                {offer.image.landingConsent ? "ביטול האישור" : "לאשר הצגה במסך הכניסה"}
+              </button>
+            </form>
           )}
           {imageSrc && (
             <form action={removeOfferImage} data-needs="prices" className="mt-2">

@@ -5,8 +5,8 @@ import { supplierForUser } from "@/lib/supplier/catalog";
 import { demandForSupplier, MIN_BUSINESSES, WINDOW_DAYS, type DemandProduct, type Trend } from "@/lib/supplier/demand";
 
 const TREND: Record<Trend, { label: string; className: string } | null> = {
-  new: { label: "ביקוש חדש", className: "bg-accent-soft text-accent-strong" },
-  rising: { label: "בעלייה", className: "bg-accent-soft text-accent-strong" },
+  new: { label: "ביקוש חדש", className: "bg-accent-soft text-accent-text" },
+  rising: { label: "בעלייה", className: "bg-accent-soft text-accent-text" },
   steady: null,
 };
 
@@ -48,7 +48,7 @@ function Row({ r }: { r: DemandProduct }) {
         ) : (
           <Link
             href={`/supplier/products/new?product=${r.productId}`}
-            className="rounded-full bg-accent px-3 py-1.5 font-medium text-white"
+            className="rounded-full bg-accent px-3 py-1.5 font-medium text-accent-ink"
           >
             הוספת המוצר למחירון
           </Link>

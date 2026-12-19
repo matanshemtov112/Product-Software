@@ -31,6 +31,8 @@ const ITEMS: { href: string; label: string; pending?: keyof Pending }[] = [
   { href: "/admin/users", label: "משתמשים" },
   { href: "/admin/emails", label: "אימיילים שנשלחו" },
   { href: "/admin/audit", label: "יומן פעולות" },
+  { href: "/admin/landing-images", label: "תמונות למסך הכניסה" },
+  { href: "/admin/settings", label: "הגדרות האתר" },
   { href: "/account/security", label: "אבטחת החשבון" },
 ];
 
@@ -49,13 +51,13 @@ export function AdminSidebar({ pending }: { pending: Pending }) {
                 href={i.href}
                 aria-current={active ? "page" : undefined}
                 className={`flex items-center justify-between rounded-2xl px-3 py-2 text-sm ${
-                  active ? "bg-ink font-medium text-ink-foreground [&_.text-muted]:text-ink-muted" : "hover:bg-sand"
+                  active ? "bg-ink font-medium text-highlight [&_.text-muted]:text-ink-muted" : "hover:bg-sand"
                 }`}
               >
                 <span>{i.label}</span>
                 {count > 0 && (
                   <span
-                    className="rounded-full bg-accent px-2 text-xs font-medium text-white"
+                    className="rounded-full bg-accent px-2 text-xs font-medium text-accent-ink"
                     aria-label={`${count} ממתינים`}
                   >
                     {count}

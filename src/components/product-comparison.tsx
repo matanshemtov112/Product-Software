@@ -49,8 +49,8 @@ export function ProductComparison({
                   {l.offers.some((o) => o.priceKind === "PROMOTION" || o.deal) && <SaleMark />}
                   <span className="font-medium">{l.productName}</span>
                   <span className="block text-xs text-muted">
-                    {l.quantity} {unit} בחודש · <span className="text-accent group-open:hidden">השוואה מלאה ▾</span>
-                    <span className="hidden text-accent group-open:inline">סגירה ▴</span>
+                    {l.quantity} {unit} בחודש · <span className="text-accent-text group-open:hidden">השוואה מלאה ▾</span>
+                    <span className="hidden text-accent-text group-open:inline">סגירה ▴</span>
                   </span>
                 </span>
                 <span>

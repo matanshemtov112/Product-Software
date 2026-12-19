@@ -23,6 +23,8 @@ export async function clientIp(): Promise<string | null> {
 
 export const AUDIT_LABEL: Record<string, string> = {
   "login.success": "כניסה",
+  "setting.changed": "שינוי הגדרת אתר",
+  "image.landing_consent": "אישור תמונה למסך הכניסה",
   "login.failed": "ניסיון כניסה שנכשל",
   "login.blocked": "כניסה נחסמה (יותר מדי ניסיונות)",
   "rate.limited": "נחסם זמנית (יותר מדי פעולות)",

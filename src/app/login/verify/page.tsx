@@ -21,7 +21,7 @@ export default async function VerifyPage() {
       ) : (
         <p className="text-sm">
           עבר יותר מדי זמן מאז שהקלדתם סיסמה.{" "}
-          <Link href="/login" className="text-accent">
+          <Link href="/login" className="text-accent-text">
             התחברו שוב
           </Link>
         </p>

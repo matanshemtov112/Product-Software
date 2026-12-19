@@ -151,7 +151,7 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
               ))}
             </ul>
             <p className="mt-3 text-sm">
-              <Link href="/customer/suppliers" className="text-accent">
+              <Link href="/customer/suppliers" className="text-accent-text">
                 להספקים שלי
               </Link>{" "}
               כדי לפנות לספק הזול, או לבקש מהספק שלכם להשוות.

@@ -35,7 +35,7 @@ export async function GuaranteeBanner({
           {side === "CUSTOMER"
             ? "המחירים שקיבלתם חלים על כל ההזמנות שלכם מהספק בתקופה הזו, והספק לא יכול לשנות אותם בלי האישור שלכם."
             : "המחירים בהצעה מחייבים אתכם מול הלקוח בכל ההזמנות בתקופה הזו."}{" "}
-          <Link href={`${base}/${g.id}`} className="text-accent underline">
+          <Link href={`${base}/${g.id}`} className="text-accent-text underline">
             לעמוד העסקה
           </Link>
         </p>

@@ -1,7 +1,7 @@
 "use client";
 
 import { userMessage } from "@/lib/user-message";
-import { type FormEvent, startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { FormError, SubmitButton } from "@/components/form";
 import { downscaleImage } from "@/lib/images/downscale";
 import { MAX_INVOICE_FILE_BYTES, MAX_INVOICE_FILES } from "@/lib/invoices/files";
@@ -12,8 +12,22 @@ interface Page {
   preview: string | null;
 }
 
-export function InvoiceUpload() {
-  const [state, action, pending] = useActionState(readInvoice, {});
+type UploadAction = (state: { error?: string }, form: FormData) => Promise<{ error?: string }>;
+
+/**
+ * צילום או בחירת עמודי החשבונית ושליחה לקריאה. action: ברירת מחדל קריאה לחשבון העסק;
+ * בדיקת אורח מעבירה פעולה משלה ושדות נוספים (children) שנשלחים יחד עם העמודים
+ */
+export function InvoiceUpload({
+  action: submit = readInvoice,
+  children,
+  submitLabel = "קריאת החשבונית",
+}: {
+  action?: UploadAction;
+  children?: ReactNode;
+  submitLabel?: string;
+}) {
+  const [state, action, pending] = useActionState(submit, {});
   const camera = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const [pages, setPages] = useState<Page[]>([]);
@@ -55,7 +69,8 @@ export function InvoiceUpload() {
 
   const onSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const form = new FormData();
+    // השדות הנוספים של הטופס (לשדות הקבצים אין שם, ולכן הם לא נכללים), ואחריהם העמודים
+    const form = new FormData(e.currentTarget);
     pages.forEach((p) => form.append("pages", p.file));
     startTransition(() => action(form));
   };
@@ -115,6 +130,8 @@ export function InvoiceUpload() {
         </ul>
       )}
 
+      {children}
+
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}
@@ -123,7 +140,7 @@ export function InvoiceUpload() {
       <FormError message={state.error} />
       <div>
         <SubmitButton pending={pending || busy || pages.length === 0}>
-          {pending ? "קוראים את החשבונית… (עד דקה)" : "קריאת החשבונית"}
+          {pending ? "קוראים את החשבונית… (עד דקה)" : submitLabel}
         </SubmitButton>
       </div>
 

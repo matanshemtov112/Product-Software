@@ -496,14 +496,17 @@ model OfferChange {
 
 // תמונת מוצר של ספק. נשמרת במסד בגודל מוקטן, בטבלה נפרדת כדי שהרשימות לא יטענו את הקובץ.
 model OfferImage {
-  offerId     String        @id
-  offer       SupplierOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
-  data        Bytes
-  contentType String
+  offerId          String        @id
+  offer            SupplierOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  data             Bytes
+  contentType      String
   // תמונה שנבחרה ממאגר פתוח ברשת: הדף שלה במאגר והקרדיט שהרישיון דורש
-  sourceUrl   String?
-  credit      String?
-  updatedAt   DateTime      @updatedAt
+  sourceUrl        String?
+  credit           String?
+  // הספק אישר להשתמש בתמונה גם בפס המוצרים במסך הכניסה של האתר (רק לתמונה שהוא העלה בעצמו)
+  landingConsent   Boolean       @default(false)
+  landingConsentAt DateTime?
+  updatedAt        DateTime      @updatedAt
 }
 
 // מדרגת מחיר לפי היקף חודשי אצל אותו ספק.
@@ -1324,4 +1327,41 @@ model OrderFeedback {
 
   @@index([supplierId, createdAt])
   @@index([adminSeenAt, createdAt])
+}
+
+/// הגדרות האתר שמנהל המערכת משנה מהממשק (מפתח וערך), למשל הפעלה וכיבוי של הבדיקה לאורחים
+model SiteSetting {
+  key         String   @id
+  value       String
+  updatedAt   DateTime @updatedAt
+  updatedById String?
+}
+
+/**
+ * בדיקת חשבונית של אורח בלי חשבון (תקופת גיוס לקוחות). שומרים רק את השורות שנקראו, בלי הקובץ עצמו,
+ * כדי שאחרי הרשמה הבדיקה תמשיך עם שמות הספקים. נמחקת אחרי expiresAt (24 שעות)
+ */
+model GuestCheck {
+  id               String    @id @default(cuid())
+  /// טביעת כתובת ה-IP (hash), להגבלת קצב בלבד
+  ipHash           String
+  city             String
+  regionId         String
+  invoicesPerMonth Float
+  supplierName     String?
+  invoiceDate      String?
+  discountPct      Float     @default(0)
+  fileCount        Int
+  /// InvoiceLine[] כמו ב-Invoice.lines
+  lines            Json
+  /// סיכום התוצאה שהוצגה לאורח (בלי שמות ספקים)
+  summary          Json
+  /// העסק שהמשיך את הבדיקה אחרי הרשמה
+  claimedById      String?
+  claimedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  expiresAt        DateTime
+
+  @@index([ipHash, createdAt])
+  @@index([expiresAt])
 }

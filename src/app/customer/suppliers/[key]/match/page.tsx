@@ -48,7 +48,7 @@ export default async function MatchRequestPage({ params }: { params: Promise<{ k
           <p className="text-sm">
             כבר שלחתם בקשה ל{supplier.name} ב-{open.createdAt.toLocaleDateString("he-IL")} (
             {MATCH_STATUS_LABEL[open.status]}).{" "}
-            <Link href={`/customer/matches/${open.id}`} className="text-accent">
+            <Link href={`/customer/matches/${open.id}`} className="text-accent-text">
               לבקשה
             </Link>
           </p>

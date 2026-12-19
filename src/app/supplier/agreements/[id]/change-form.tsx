@@ -17,7 +17,7 @@ export function ChangeRequest({ lineId, unitLabel }: { lineId: string; unitLabel
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-xs text-accent hover:underline"
+        className="text-xs text-accent-text hover:underline"
         data-needs="prices"
       >
         בקשה לשינוי מחיר

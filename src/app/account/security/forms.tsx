@@ -29,7 +29,7 @@ function RecoveryCodes({ codes }: { codes: string[] }) {
       </p>
       <a
         href="/account/security"
-        className="self-start rounded-full bg-accent px-4 py-2 text-sm font-medium text-white"
+        className="self-start rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink"
       >
         שמרתי את הקודים
       </a>
@@ -114,7 +114,7 @@ export function TwoFactorPanel({
           נשארו {recoveryLeft} קודי גיבוי.
         </p>
         <details>
-          <summary className="cursor-pointer text-sm text-accent">קודי גיבוי חדשים</summary>
+          <summary className="cursor-pointer text-sm text-accent-text">קודי גיבוי חדשים</summary>
           <div className="mt-3">
             <RegenerateCodesForm />
           </div>
@@ -160,7 +160,7 @@ export function TwoFactorPanel({
         גם אם מישהו ישיג את הסיסמה שלכם, הוא לא יוכל להיכנס בלי הקוד שמופיע בטלפון שלכם. מומלץ מאוד, במיוחד למנהלים.
       </p>
       <form action={startAction}>
-        <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90">
+        <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:opacity-90">
           הפעלת אימות דו-שלבי
         </button>
       </form>

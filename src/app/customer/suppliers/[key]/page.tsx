@@ -50,7 +50,7 @@ export default async function MySupplierPage({ params }: { params: Promise<{ key
           {supplier.baskets.map((b, i) => (
             <span key={b.id}>
               {i > 0 && ", "}
-              <Link href={`/customer/baskets/${b.id}`} className="text-accent">
+              <Link href={`/customer/baskets/${b.id}`} className="text-accent-text">
                 {b.name}
               </Link>
             </span>
@@ -70,7 +70,7 @@ export default async function MySupplierPage({ params }: { params: Promise<{ key
                 {requests.map((r, i) => (
                   <span key={r.id}>
                     {i > 0 && " · "}
-                    <Link href={`/customer/matches/${r.id}`} className="text-accent">
+                    <Link href={`/customer/matches/${r.id}`} className="text-accent-text">
                       בקשה מ-{r.createdAt.toLocaleDateString("he-IL")}: {MATCH_STATUS_LABEL[r.status]}
                     </Link>
                   </span>
@@ -80,7 +80,7 @@ export default async function MySupplierPage({ params }: { params: Promise<{ key
           </div>
           <Link
             href={`/customer/suppliers/${encodeURIComponent(supplier.key)}/match`}
-            className="shrink-0 rounded-full bg-accent px-4 py-2 text-center text-sm font-medium whitespace-nowrap text-white"
+            className="shrink-0 rounded-full bg-accent px-4 py-2 text-center text-sm font-medium whitespace-nowrap text-accent-ink"
           >
             בקשו מהספק להשוות
           </Link>
