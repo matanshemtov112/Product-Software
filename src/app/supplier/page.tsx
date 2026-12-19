@@ -268,7 +268,7 @@ export default async function SupplierProducts({
                 className="flex scroll-mt-24 flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="flex min-w-0 items-center gap-3">
-                  <OfferImage offerId={offer.id} src={offerImageUrl(offer)} name={offer.product.name} variant="thumb" tone={categoryTone(offer.product.category)} />
+                  <OfferImage offerId={offer.id} src={offerImageUrl(offer)} name={offer.product.name} variant="thumb" tone={categoryTone(offer.product.category, offer.product.storage)} />
                   <div className="flex min-w-0 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{offer.product.name}</span>
@@ -317,7 +317,7 @@ export default async function SupplierProducts({
                 id={`offer-${offer.id}`}
                 className="flex scroll-mt-24 flex-col gap-3 rounded-lg border border-border bg-surface p-4"
               >
-                <OfferImage offerId={offer.id} src={offerImageUrl(offer)} name={offer.product.name} variant="card" tone={categoryTone(offer.product.category)} />
+                <OfferImage offerId={offer.id} src={offerImageUrl(offer)} name={offer.product.name} variant="card" tone={categoryTone(offer.product.category, offer.product.storage)} />
                 <div className="flex flex-col gap-1">
                   <span className="text-xs text-muted">{offer.product.category.name}</span>
                   <span className="font-medium">{offer.product.name}</span>

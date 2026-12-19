@@ -62,7 +62,7 @@ export function DomainPicker({
       </label>
       <fieldset disabled={all} className="flex flex-col gap-2">
         <legend className="mb-2 text-sm text-muted">
-          או בחירה של תחום אחד או יותר. בתחומים עם חץ אפשר לבחור רק חלק, למשל רק ירקות אדמה או רק ירוקים:
+          או בחירה של תחום אחד או יותר. בתחומים עם חץ אפשר לבחור רק חלק, למשל רק ירקות שורש או רק ירוקים:
         </legend>
         <ul className="grid gap-2 sm:grid-cols-2">
           {tree.map((c) => {

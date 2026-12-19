@@ -4,13 +4,29 @@ import { ActionForm } from "@/components/action-form";
 import { listUrl } from "@/lib/supplier/list-return";
 import Link from "next/link";
 import { useActionState, useState } from "react";
-import { Field, FormError, Input, Select, SubmitButton } from "@/components/form";
+import {
+  Field,
+  FormError,
+  Input,
+  Select,
+  SubmitButton,
+} from "@/components/form";
 import { shekels } from "@/lib/format";
-import { nominalPackSize, PACK_LABEL, packContent, type PackTypeKey } from "@/lib/pack";
+import {
+  nominalPackSize,
+  PACK_LABEL,
+  packContent,
+  type PackTypeKey,
+} from "@/lib/pack";
 import { saveOffer } from "../actions";
 import { brandChangeNeedsDecision } from "@/lib/supplier/offer-changes";
 import { ImageField } from "./image-field";
 import { KOSHER_LABELS, KOSHER_LEVELS } from "@/lib/kosher";
+import {
+  STORAGE_OPTIONS,
+  suggestCategory,
+  suggestStorage,
+} from "@/lib/product-tags";
 
 interface CatalogProduct {
   name: string;
@@ -69,7 +85,11 @@ export interface OfferFormValues {
 type PriceType = "FIXED" | "UNTIL" | "PROMOTION";
 
 const PRICE_TYPES: { value: PriceType; label: string; hint: string }[] = [
-  { value: "FIXED", label: "מחיר קבוע", hint: "בלי תאריך סיום. הלקוחות רואים מתי עדכנתם אותו." },
+  {
+    value: "FIXED",
+    label: "מחיר קבוע",
+    hint: "בלי תאריך סיום. הלקוחות רואים מתי עדכנתם אותו.",
+  },
   {
     value: "UNTIL",
     label: "מחיר עם תוקף",
@@ -120,16 +140,30 @@ export function ProductForm({
   const [brand, setBrand] = useState(initial.brand);
   const [kosher, setKosher] = useState(initial.kosher ?? "");
   // מותג אחר במוצר קיים: הספק צריך לבחור אם זה מוצר חלופי או אותו מוצר
-  const brandChanged = editing && brandChangeNeedsDecision(initial.brand, brand);
+  const brandChanged =
+    editing && brandChangeNeedsDecision(initial.brand, brand);
   const productLocked = editing || Boolean(initial.addPack);
   const [categoryId, setCategoryId] = useState(initial.categoryId);
+  // מוצר בשם חדש: המערכת מציעה סוג ואחסון לפי השם, כל עוד הספק לא בחר בעצמו
+  const [isNew, setIsNew] = useState(false);
+  const [suggested, setSuggested] = useState(false);
+  const [pickedCategory, setPickedCategory] = useState(false);
+  const [storage, setStorage] = useState("");
+  const [pickedStorage, setPickedStorage] = useState(false);
+  const [askCategory, setAskCategory] = useState(false);
   const [unit, setUnit] = useState(initial.unit);
   const [packType, setPackType] = useState(initial.packType);
   const unitLabel = UNITS.find((u) => u.value === unit)?.label ?? "";
   const [packSize, setPackSize] = useState(String(initial.packSize));
-  const [packSizeMax, setPackSizeMax] = useState(initial.packSizeMax ? String(initial.packSizeMax) : "");
-  const [pricePer, setPricePer] = useState<"unit" | "pack">(initial.pricePerPack ? "pack" : "unit");
-  const [priceType, setPriceType] = useState<PriceType>(initial.priceType ?? "FIXED");
+  const [packSizeMax, setPackSizeMax] = useState(
+    initial.packSizeMax ? String(initial.packSizeMax) : "",
+  );
+  const [pricePer, setPricePer] = useState<"unit" | "pack">(
+    initial.pricePerPack ? "pack" : "unit",
+  );
+  const [priceType, setPriceType] = useState<PriceType>(
+    initial.priceType ?? "FIXED",
+  );
   const promotion = priceType === "PROMOTION";
   const [regularPrices, setRegularPrices] = useState(initial.prices);
   const [promoPrices, setPromoPrices] = useState(initial.promoPrices ?? {});
@@ -137,17 +171,32 @@ export function ProductForm({
   const [promoUntil, setPromoUntil] = useState(initial.promoUntil ?? "");
   const prices = promotion ? promoPrices : regularPrices;
   const setPrices = promotion ? setPromoPrices : setRegularPrices;
-  const [dealOn, setDealOn] = useState(Boolean(initial.deal) || Boolean(openDeal));
-  const [dealType, setDealType] = useState<"pct" | "price">(initial.deal?.type ?? "pct");
+  const [dealOn, setDealOn] = useState(
+    Boolean(initial.deal) || Boolean(openDeal),
+  );
+  const [dealType, setDealType] = useState<"pct" | "price">(
+    initial.deal?.type ?? "pct",
+  );
   const today = new Date();
-  const maxDate = new Date(today.getFullYear() + 1, today.getMonth(), today.getDate());
-  const pack = { unit, packSize: Number(packSize) || 0, packSizeMax: Number(packSizeMax) || null };
+  const maxDate = new Date(
+    today.getFullYear() + 1,
+    today.getMonth(),
+    today.getDate(),
+  );
+  const pack = {
+    unit,
+    packSize: Number(packSize) || 0,
+    packSizeMax: Number(packSizeMax) || null,
+  };
   const nominal = nominalPackSize(pack);
   // במשקל משתנה אין מחיר קבוע לאריזה: המחיר תמיד ליחידת המידה
-  const variable = Boolean(pack.packSizeMax && pack.packSizeMax > pack.packSize);
+  const variable = Boolean(
+    pack.packSizeMax && pack.packSizeMax > pack.packSize,
+  );
   const effectivePricePer = variable ? "unit" : pricePer;
   const packName = packType ? PACK_LABEL[packType] : "אריזה";
-  const packText = pack.packSize > 0 ? `${packName} ${packContent(pack)}` : packName;
+  const packText =
+    pack.packSize > 0 ? `${packName} ${packContent(pack)}` : packName;
   // המחיר המקביל: ליחידה כשמזינים לאריזה, ולאריזה כשמזינים ליחידה
   const converted = (value: string | undefined) => {
     const n = Number(value);
@@ -161,10 +210,20 @@ export function ProductForm({
   // בחירת מוצר קיים מהקטלוג ממלאת את סוג המוצר והיחידה שלו
   const onProductName = (name: string) => {
     const match = catalog.find((p) => p.name === name);
+    setIsNew(!match && name.trim().length >= 2);
     if (match) {
       setCategoryId(match.categoryId);
       setUnit(match.unit);
+      setSuggested(false);
+      return;
     }
+    if (!pickedCategory) {
+      const options = categories.flatMap((g) => g.options);
+      const guess = suggestCategory(name, catalog, options);
+      setSuggested(Boolean(guess));
+      setCategoryId(guess ?? "");
+    }
+    if (!pickedStorage) setStorage(suggestStorage(name) ?? "");
   };
 
   return (
@@ -172,7 +231,9 @@ export function ProductForm({
       {initial.offerId && initial.priceVersion !== undefined && (
         <input type="hidden" name="priceVersion" value={initial.priceVersion} />
       )}
-      {editing && <input type="hidden" name="offerId" value={initial.offerId} />}
+      {editing && (
+        <input type="hidden" name="offerId" value={initial.offerId} />
+      )}
       {back && <input type="hidden" name="back" value={back} />}
       {initial.addPack && (
         <>
@@ -200,7 +261,8 @@ export function ProductForm({
         </datalist>
         {!productLocked && (
           <p className="-mt-2 text-xs text-muted">
-            כדאי לבחור שם מהרשימה. מוצר בשם חדש ייבדק על ידי צוות הפלטפורמה כדי שיושווה נכון מול ספקים אחרים.
+            כדאי לבחור שם מהרשימה. מוצר בשם חדש ייבדק על ידי צוות הפלטפורמה כדי
+            שיושווה נכון מול ספקים אחרים.
           </p>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -208,7 +270,11 @@ export function ProductForm({
             <Select
               name="categoryId"
               value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
+              onChange={(e) => {
+                setCategoryId(e.target.value);
+                setPickedCategory(true);
+                setSuggested(false);
+              }}
               disabled={productLocked}
               required
             >
@@ -226,6 +292,47 @@ export function ProductForm({
               ))}
             </Select>
           </Field>
+          {!productLocked && isNew && (
+            <Field label="איך שומרים את המוצר">
+              <Select
+                name="storage"
+                value={storage}
+                onChange={(e) => {
+                  setStorage(e.target.value);
+                  setPickedStorage(true);
+                }}
+              >
+                <option value="">לא צוין</option>
+                {STORAGE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          {!productLocked && isNew && (
+            <div className="flex flex-col gap-1 text-xs text-muted sm:col-span-2 -mt-2">
+              {suggested && <p>הצענו סוג לפי שם המוצר. אפשר לשנות.</p>}
+              {askCategory ? (
+                <Field label="בחרו למעלה את הסוג הכי קרוב, וכתבו כאן איזה סוג חסר">
+                  <Input
+                    name="categoryRequest"
+                    maxLength={80}
+                    placeholder="למשל: מוצרים ללא סוכר"
+                  />
+                </Field>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setAskCategory(true)}
+                  className="self-start text-accent-text underline"
+                >
+                  לא מצאתם סוג מתאים?
+                </button>
+              )}
+            </div>
+          )}
           <Field label="יחידת מכירה">
             <Select
               name="unit"
@@ -255,13 +362,27 @@ export function ProductForm({
             />
           </Field>
           <Field label="מותג (לא חובה)">
-            <Input name="brand" value={brand} onChange={(e) => setBrand(e.target.value)} />
+            <Input
+              name="brand"
+              value={brand}
+              onChange={(e) => setBrand(e.target.value)}
+            />
           </Field>
           <Field label='מק"ט אצלכם (לא חובה)'>
-            <Input name="supplierSku" defaultValue={initial.supplierSku} dir="ltr" />
+            <Input
+              name="supplierSku"
+              defaultValue={initial.supplierSku}
+              dir="ltr"
+            />
           </Field>
           <Field label="ברקוד (לא חובה)">
-            <Input name="barcode" defaultValue={initial.barcode ?? ""} dir="ltr" inputMode="numeric" maxLength={32} />
+            <Input
+              name="barcode"
+              defaultValue={initial.barcode ?? ""}
+              dir="ltr"
+              inputMode="numeric"
+              maxLength={32}
+            />
           </Field>
           <Field label="כשרות">
             <Select
@@ -271,7 +392,9 @@ export function ProductForm({
               className="w-full min-w-0"
             >
               <option value="">
-                {kosherDefault ? `כמו הכשרות הכללית שלכם (${kosherDefault})` : "כמו הכשרות הכללית (לא סומנה)"}
+                {kosherDefault
+                  ? `כמו הכשרות הכללית שלכם (${kosherDefault})`
+                  : "כמו הכשרות הכללית (לא סומנה)"}
               </option>
               {KOSHER_LEVELS.map((l) => (
                 <option key={l} value={l}>
@@ -292,38 +415,61 @@ export function ProductForm({
           )}
           {initial.pendingBrand && (
             <p className="rounded-md bg-background px-3 py-2 text-sm text-muted sm:col-span-2">
-              ביקשתם לשנות את המותג ל-{initial.pendingBrand}. הבקשה ממתינה לאישור צוות הפלטפורמה, ועד אז המותג הקודם
-              נשאר.
+              ביקשתם לשנות את המותג ל-{initial.pendingBrand}. הבקשה ממתינה
+              לאישור צוות הפלטפורמה, ועד אז המותג הקודם נשאר.
             </p>
           )}
           {brandChanged && (
             <fieldset className="flex flex-col gap-2 rounded-md border border-accent bg-accent-soft p-3 text-sm sm:col-span-2">
               <legend className="px-1 font-medium">
-                שיניתם את המותג מ-{initial.brand} ל-{brand.trim() || "בלי מותג"}. מה קרה?
+                שיניתם את המותג מ-{initial.brand} ל-{brand.trim() || "בלי מותג"}
+                . מה קרה?
               </legend>
               <label className="flex items-start gap-2">
-                <input type="radio" name="brandChange" value="replacement" required className="mt-1 accent-accent" />
+                <input
+                  type="radio"
+                  name="brandChange"
+                  value="replacement"
+                  required
+                  className="mt-1 accent-accent"
+                />
                 <span>
-                  <span className="font-medium">מוצר חלופי: הבאתי מוצר אחר במקום הקודם</span>
+                  <span className="font-medium">
+                    מוצר חלופי: הבאתי מוצר אחר במקום הקודם
+                  </span>
                   <span className="block text-xs text-muted">
-                    נפתח מוצר חדש עם היסטוריית מחירים משלו. המוצר הקודם עובר לארכיון עם ההיסטוריה שלו, והלקוחות יראו שזה
-                    תחליף ולא אותו מוצר.
+                    נפתח מוצר חדש עם היסטוריית מחירים משלו. המוצר הקודם עובר
+                    לארכיון עם ההיסטוריה שלו, והלקוחות יראו שזה תחליף ולא אותו
+                    מוצר.
                   </span>
                 </span>
               </label>
               <label className="flex items-start gap-2">
-                <input type="radio" name="brandChange" value="same" required className="mt-1 accent-accent" />
+                <input
+                  type="radio"
+                  name="brandChange"
+                  value="same"
+                  required
+                  className="mt-1 accent-accent"
+                />
                 <span>
-                  <span className="font-medium">אותו מוצר בדיוק, רק שם המותג השתנה</span>
+                  <span className="font-medium">
+                    אותו מוצר בדיוק, רק שם המותג השתנה
+                  </span>
                   <span className="block text-xs text-muted">
-                    ההיסטוריה ממשיכה. השינוי נכנס לתוקף אחרי אישור של צוות הפלטפורמה.
+                    ההיסטוריה ממשיכה. השינוי נכנס לתוקף אחרי אישור של צוות
+                    הפלטפורמה.
                   </span>
                 </span>
               </label>
             </fieldset>
           )}
           <Field label="איך המוצר מגיע">
-            <Select name="packType" value={packType} onChange={(e) => setPackType(e.target.value as PackTypeKey | "")}>
+            <Select
+              name="packType"
+              value={packType}
+              onChange={(e) => setPackType(e.target.value as PackTypeKey | "")}
+            >
               <option value="">{`בתפזורת, לפי ${unitLabel}`}</option>
               {Object.entries(PACK_LABEL).map(([value, label]) => (
                 <option key={value} value={value}>
@@ -334,7 +480,9 @@ export function ProductForm({
           </Field>
           <div className="flex flex-col gap-1 text-sm">
             <span className="text-muted">
-              {packType ? `כמה ${unitLabel} ב${PACK_LABEL[packType]}` : `גודל אריזה (${unitLabel})`}
+              {packType
+                ? `כמה ${unitLabel} ב${PACK_LABEL[packType]}`
+                : `גודל אריזה (${unitLabel})`}
             </span>
             <div className="flex items-center gap-2 [&_input]:w-full [&_input]:min-w-0">
               <Input
@@ -361,7 +509,9 @@ export function ProductForm({
                 aria-label="גודל אריזה מקסימלי"
               />
             </div>
-            <span className="text-xs text-muted">במשקל משתנה, למשל קרטון של 15 עד 20 ק״ג. אחרת השאירו ריק.</span>
+            <span className="text-xs text-muted">
+              במשקל משתנה, למשל קרטון של 15 עד 20 ק״ג. אחרת השאירו ריק.
+            </span>
           </div>
           <div className="flex flex-col gap-1 text-sm">
             <span className="text-muted">כמות מינימלית להזמנה (לא חובה)</span>
@@ -381,13 +531,20 @@ export function ProductForm({
                 aria-label="יחידת הכמות המינימלית"
               >
                 <option value="units">{unitLabel}</option>
-                <option value="packs">{packType ? PACK_LABEL[packType] : "אריזות"}</option>
+                <option value="packs">
+                  {packType ? PACK_LABEL[packType] : "אריזות"}
+                </option>
               </Select>
             </div>
           </div>
         </div>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" name="available" defaultChecked={initial.available} className="size-4 accent-accent" />
+          <input
+            type="checkbox"
+            name="available"
+            defaultChecked={initial.available}
+            className="size-4 accent-accent"
+          />
           זמין להזמנה
         </label>
       </fieldset>
@@ -403,7 +560,11 @@ export function ProductForm({
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 font-semibold">מחיר, ללא מע״מ</legend>
-        <div role="radiogroup" aria-label="המחיר שאתם מזינים" className="flex flex-wrap gap-2 text-sm">
+        <div
+          role="radiogroup"
+          aria-label="המחיר שאתם מזינים"
+          className="flex flex-wrap gap-2 text-sm"
+        >
           {(
             [
               ["unit", `מחיר ל${unitLabel}`],
@@ -428,38 +589,53 @@ export function ProductForm({
           ))}
         </div>
         <p className="text-xs text-muted">
-          מוצר שקיל (כמו אנטריקוט) מתמחרים ל{unitLabel}, והלקוח יראה רק את המחיר ל{unitLabel}. מוצר במחיר קומפלט (כמו פח
-          שמן) מתמחרים לאריזה, והלקוח יראה את המחיר לאריזה וגם את המחיר ל{unitLabel}.
+          מוצר שקיל (כמו אנטריקוט) מתמחרים ל{unitLabel}, והלקוח יראה רק את המחיר
+          ל{unitLabel}. מוצר במחיר קומפלט (כמו פח שמן) מתמחרים לאריזה, והלקוח
+          יראה את המחיר לאריזה וגם את המחיר ל{unitLabel}.
           {variable && " במשקל משתנה המחיר הוא תמיד ל" + unitLabel + "."}
         </p>
         <div className="flex flex-col gap-2">
           <span className="text-sm font-medium">סוג המחיר</span>
-          <div role="radiogroup" aria-label="סוג המחיר" className="flex flex-wrap gap-2 text-sm">
-            {PRICE_TYPES.filter((t) => t.value !== "PROMOTION" || editing).map((t) => (
-              <label
-                key={t.value}
-                className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 ${priceType === t.value ? "border-accent bg-good-soft text-good" : "border-border"}`}
-              >
-                <input
-                  type="radio"
-                  name="priceType"
-                  value={t.value}
-                  checked={priceType === t.value}
-                  onChange={() => setPriceType(t.value)}
-                  className="accent-accent"
-                />
-                {t.label}
-              </label>
-            ))}
+          <div
+            role="radiogroup"
+            aria-label="סוג המחיר"
+            className="flex flex-wrap gap-2 text-sm"
+          >
+            {PRICE_TYPES.filter((t) => t.value !== "PROMOTION" || editing).map(
+              (t) => (
+                <label
+                  key={t.value}
+                  className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 ${priceType === t.value ? "border-accent bg-good-soft text-good" : "border-border"}`}
+                >
+                  <input
+                    type="radio"
+                    name="priceType"
+                    value={t.value}
+                    checked={priceType === t.value}
+                    onChange={() => setPriceType(t.value)}
+                    className="accent-accent"
+                  />
+                  {t.label}
+                </label>
+              ),
+            )}
           </div>
-          <p className="text-xs text-muted">{PRICE_TYPES.find((t) => t.value === priceType)?.hint}</p>
+          <p className="text-xs text-muted">
+            {PRICE_TYPES.find((t) => t.value === priceType)?.hint}
+          </p>
           {priceType !== "FIXED" && (
-            <Field label={promotion ? "המבצע בתוקף עד (כולל)" : "המחיר בתוקף עד (כולל)"}>
+            <Field
+              label={
+                promotion ? "המבצע בתוקף עד (כולל)" : "המחיר בתוקף עד (כולל)"
+              }
+            >
               <Input
                 name="validUntil"
                 type="date"
                 value={promotion ? promoUntil : validUntil}
-                onChange={(e) => (promotion ? setPromoUntil : setValidUntil)(e.target.value)}
+                onChange={(e) =>
+                  (promotion ? setPromoUntil : setValidUntil)(e.target.value)
+                }
                 min={dateInput(today)}
                 max={dateInput(maxDate)}
                 required
@@ -470,12 +646,16 @@ export function ProductForm({
           )}
           {promotion && (
             <p className="text-xs text-muted">
-              מלאו מחיר מבצע למדרגות שבהן יש מבצע. מדרגה שתשאירו ריקה תישאר במחיר הרגיל.
+              מלאו מחיר מבצע למדרגות שבהן יש מבצע. מדרגה שתשאירו ריקה תישאר
+              במחיר הרגיל.
             </p>
           )}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          {(tiers.length ? tiers : [{ id: "new", name: "רגיל", minMonthlyAgorot: 0 }]).map((t, i) => (
+          {(tiers.length
+            ? tiers
+            : [{ id: "new", name: "רגיל", minMonthlyAgorot: 0 }]
+          ).map((t, i) => (
             <Field
               key={t.id}
               label={`${promotion ? "מבצע · " : ""}${t.name}${t.minMonthlyAgorot ? ` (מ-₪${(t.minMonthlyAgorot / 100).toLocaleString("he-IL")} בחודש)` : ""}${i === 0 && !promotion ? " *" : ""}`}
@@ -486,19 +666,31 @@ export function ProductForm({
                 step="0.01"
                 min="0"
                 value={prices[t.id] ?? ""}
-                onChange={(e) => setPrices((current) => ({ ...current, [t.id]: e.target.value }))}
+                onChange={(e) =>
+                  setPrices((current) => ({
+                    ...current,
+                    [t.id]: e.target.value,
+                  }))
+                }
                 dir="ltr"
                 required={i === 0 && !promotion}
               />
               {promotion && regularPrices[t.id] && (
-                <span className="text-xs text-muted">מחיר רגיל: ₪{regularPrices[t.id]}</span>
+                <span className="text-xs text-muted">
+                  מחיר רגיל: ₪{regularPrices[t.id]}
+                </span>
               )}
-              {converted(prices[t.id]) && <span className="text-xs text-muted">{converted(prices[t.id])}</span>}
+              {converted(prices[t.id]) && (
+                <span className="text-xs text-muted">
+                  {converted(prices[t.id])}
+                </span>
+              )}
             </Field>
           ))}
         </div>
         <p className="text-xs text-muted">
-          שינוי של יותר מ-30% ממחיר קיים ייכנס להשוואות רק אחרי אישור צוות הפלטפורמה.
+          שינוי של יותר מ-30% ממחיר קיים ייכנס להשוואות רק אחרי אישור צוות
+          הפלטפורמה.
         </p>
       </fieldset>
 
@@ -529,12 +721,20 @@ export function ProductForm({
                   required
                   aria-label="כמות מינימלית למבצע"
                 />
-                <Select name="dealMinIn" defaultValue={initial.deal?.minIn ?? "units"} aria-label="יחידת הכמות">
+                <Select
+                  name="dealMinIn"
+                  defaultValue={initial.deal?.minIn ?? "units"}
+                  aria-label="יחידת הכמות"
+                >
                   <option value="units">{unitLabel}</option>
-                  <option value="packs">{packType ? PACK_LABEL[packType] : "אריזות"}</option>
+                  <option value="packs">
+                    {packType ? PACK_LABEL[packType] : "אריזות"}
+                  </option>
                 </Select>
               </div>
-              <span className="text-xs text-muted">למשל 100 פחים, או משטח שלם.</span>
+              <span className="text-xs text-muted">
+                למשל 100 פחים, או משטח שלם.
+              </span>
             </div>
             <div className="flex flex-col gap-1 text-sm">
               <span className="text-muted">מה מקבלים</span>
@@ -542,7 +742,9 @@ export function ProductForm({
                 <Select
                   name="dealType"
                   value={dealType}
-                  onChange={(e) => setDealType(e.target.value as "pct" | "price")}
+                  onChange={(e) =>
+                    setDealType(e.target.value as "pct" | "price")
+                  }
                   aria-label="סוג ההנחה"
                 >
                   <option value="pct">אחוז הנחה</option>
@@ -558,7 +760,9 @@ export function ProductForm({
                   required
                   aria-label={dealType === "pct" ? "אחוז הנחה" : "מחיר במבצע"}
                 />
-                <span className="text-muted">{dealType === "pct" ? "%" : "₪"}</span>
+                <span className="text-muted">
+                  {dealType === "pct" ? "%" : "₪"}
+                </span>
               </div>
             </div>
             <Field label="בתוקף עד (לא חובה)">
@@ -572,8 +776,9 @@ export function ProductForm({
               />
             </Field>
             <p className="text-xs text-muted sm:col-span-2">
-              הכמות נבדקת לכל הזמנה. לקוחות שמזמינים מספיק יקבלו את המחיר בהשוואה, וכל הלקוחות באזורי המשלוח שלכם יראו
-              את המבצע בדף המבצעים ויוכלו לשלוח לכם פנייה.
+              הכמות נבדקת לכל הזמנה. לקוחות שמזמינים מספיק יקבלו את המחיר
+              בהשוואה, וכל הלקוחות באזורי המשלוח שלכם יראו את המבצע בדף המבצעים
+              ויוכלו לשלוח לכם פנייה.
             </p>
           </div>
         )}
@@ -581,7 +786,9 @@ export function ProductForm({
 
       <FormError message={state.error} />
       <div className="flex items-center gap-4">
-        <SubmitButton pending={pending}>{editing ? "שמירת שינויים" : "הוספת המוצר"}</SubmitButton>
+        <SubmitButton pending={pending}>
+          {editing ? "שמירת שינויים" : "הוספת המוצר"}
+        </SubmitButton>
         <Link
           href={editing ? listUrl(back, initial.offerId) : listUrl(back)}
           className="text-sm text-muted hover:text-foreground"

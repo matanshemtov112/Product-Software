@@ -1,80 +1,141 @@
-// נתוני דמו לפיתוח: אזורים, 18 קטגוריות, קטלוג קנוני, ארבעה ספקים מומצאים, לקוח דמו ואדמין.
+// נתוני דמו לפיתוח: אזורים, עץ הקטגוריות, קטלוג קנוני, ארבעה ספקים מומצאים, לקוח דמו ואדמין.
 // הספקים והמחירים מומצאים ואינם מייצגים ספקים אמיתיים. כל המחירים ללא מע״מ.
-import { type PackType, PrismaClient, type Unit } from "@prisma/client";
+import {
+  type PackType,
+  PrismaClient,
+  type Storage,
+  type Unit,
+} from "@prisma/client";
 import { hashPassword } from "../src/lib/auth/password";
+import { CATEGORY_TREE } from "../src/lib/category-tree";
 
 const db = new PrismaClient();
 const ils = (n: number) => Math.round(n * 100);
 
 const REGIONS = ["מרכז", "שרון", "ירושלים", "חיפה והקריות", "צפון", "דרום"];
 
-const CATEGORIES = [
-  "בשר ועוף",
-  "דגים ופירות ים",
-  "פירות וירקות",
-  "מוצרי חלב",
-  "ביצים",
-  "מוצרים יבשים",
-  "קפואים",
-  "משקאות",
-  "אלכוהול",
-  "אריזות",
-  "חומרי ניקוי",
-  "חד-פעמי",
-  "מאפים",
-  "קפה",
-  "תבלינים ורטבים",
-  "ציוד מטבח",
-  "ציוד למסעדות",
-  "אחר",
-];
-
-/** תתי-תחומים: ספק יכול להתמחות רק בחלק מתחום, וכל מוצר משויך לתת-תחום המדויק */
-const SUBCATEGORIES: Record<string, string[]> = {
-  "פירות וירקות": ["ירקות אדמה ושורש", "ירקות פרי", "ירוקים, עשבי תיבול ופטריות", "פירות"],
-  "בשר ועוף": ["עוף והודו", "בקר וטלה"],
-  "מוצרים יבשים": ["שמנים", "קמח, אורז וסוכר", "שימורים ורטבים"],
-};
-
 /** aliases: שמות נוספים שלקוחות וספקים משתמשים בהם, לחיפוש */
-const PRODUCTS: { name: string; category: string; unit: Unit; spec?: string; aliases?: string[] }[] = [
+/** אחסון ברירת מחדל למוצרי הדמו לפי סוג (כמו במיגרציה) */
+const STORAGE_BY_CATEGORY: Record<string, Storage> = Object.fromEntries([
+  ...["בקר", "עוף והודו", "דגים", "חלב ושמנת", "גבינות", "ביצים"].map((c) => [
+    c,
+    "CHILLED" as const,
+  ]),
+  ...[
+    "קמח ואפייה",
+    "אורז, קטניות ודגנים",
+    "סוכר ומלח",
+    "שימורים וכבושים",
+    "שמנים",
+  ].map((c) => [c, "DRY" as const]),
+]);
+
+const PRODUCTS: {
+  name: string;
+  category: string;
+  unit: Unit;
+  storage?: Storage;
+  spec?: string;
+  aliases?: string[];
+}[] = [
   { name: "חזה עוף טרי", category: "עוף והודו", unit: "KG", spec: "טרי, כשר" },
   { name: "שוקיים עוף", category: "עוף והודו", unit: "KG", spec: "טרי, כשר" },
-  { name: "בקר טחון", category: "בקר וטלה", unit: "KG", spec: "טרי, 15% שומן", aliases: ["בשר טחון"] },
-  { name: "אנטריקוט", category: "בקר וטלה", unit: "KG", spec: "טרי" },
+  {
+    name: "בקר טחון",
+    category: "בקר",
+    unit: "KG",
+    spec: "טרי, 15% שומן",
+    aliases: ["בשר טחון"],
+  },
+  { name: "אנטריקוט", category: "בקר", unit: "KG", spec: "טרי" },
   { name: "עגבניות", category: "ירקות פרי", unit: "KG" },
-  { name: "בצל יבש", category: "ירקות אדמה ושורש", unit: "KG" },
-  { name: "תפוחי אדמה", category: "ירקות אדמה ושורש", unit: "KG" },
+  { name: "בצל יבש", category: "ירקות שורש", unit: "KG" },
+  { name: "תפוחי אדמה", category: "ירקות שורש", unit: "KG" },
   { name: "מלפפונים", category: "ירקות פרי", unit: "KG" },
-  { name: "חסה ערבית", category: "ירוקים, עשבי תיבול ופטריות", unit: "UNIT" },
+  { name: "חסה ערבית", category: "ירוקים ועשבי תיבול", unit: "UNIT" },
   { name: "לימונים", category: "פירות", unit: "KG" },
-  { name: "גבינה צהובה 28%", category: "מוצרי חלב", unit: "KG" },
-  { name: "גבינה לבנה 5%", category: "מוצרי חלב", unit: "KG" },
-  { name: "שמנת מתוקה 32%", category: "מוצרי חלב", unit: "LITER" },
-  { name: "חלב 3%", category: "מוצרי חלב", unit: "LITER" },
+  { name: "גבינה צהובה 28%", category: "גבינות", unit: "KG" },
+  { name: "גבינה לבנה 5%", category: "גבינות", unit: "KG" },
+  { name: "שמנת מתוקה 32%", category: "חלב ושמנת", unit: "LITER" },
+  { name: "חלב 3%", category: "חלב ושמנת", unit: "LITER" },
   { name: "ביצים L", category: "ביצים", unit: "UNIT", spec: "תבנית 30" },
-  { name: "קמח לבן", category: "קמח, אורז וסוכר", unit: "KG", aliases: ["קמח חיטה", "קמח רב תכליתי"] },
-  { name: "אורז פרסי", category: "קמח, אורז וסוכר", unit: "KG" },
-  { name: "שמן קנולה", category: "שמנים", unit: "LITER", aliases: ["שמן לפתית", "שמן צמחי"] },
+  {
+    name: "קמח לבן",
+    category: "קמח ואפייה",
+    unit: "KG",
+    aliases: ["קמח חיטה", "קמח רב תכליתי"],
+  },
+  { name: "אורז פרסי", category: "אורז, קטניות ודגנים", unit: "KG" },
+  {
+    name: "שמן קנולה",
+    category: "שמנים",
+    unit: "LITER",
+    aliases: ["שמן לפתית", "שמן צמחי"],
+  },
   { name: "שמן סויה", category: "שמנים", unit: "LITER", aliases: ["שמן צמחי"] },
-  { name: "שמן חמניות", category: "שמנים", unit: "LITER", aliases: ["שמן חמנייה"] },
-  { name: "שמן זית", category: "שמנים", unit: "LITER", aliases: ["שמן זית כתית"] },
-  { name: "סוכר לבן", category: "קמח, אורז וסוכר", unit: "KG" },
-  { name: "פחית שתייה קלה 330 מ״ל", category: "משקאות", unit: "UNIT" },
-  { name: "קופסת אלומיניום לטייק-אווי", category: "חד-פעמי", unit: "UNIT" },
-  { name: "גבינת מוצרלה", category: "מוצרי חלב", unit: "KG", spec: "מגורדת, לפיצה" },
-  { name: "רסק עגבניות", category: "שימורים ורטבים", unit: "KG", aliases: ["פסטה עגבניות"] },
-  { name: "קפה פולים", category: "קפה", unit: "KG" },
-  { name: "צ׳יפס קפוא", category: "קפואים", unit: "KG", aliases: ["תפוחי אדמה קפואים", "פריט"] },
-  { name: "לחמניות המבורגר", category: "מאפים", unit: "UNIT" },
-  { name: "פילה סלמון", category: "דגים ופירות ים", unit: "KG", spec: "טרי" },
-  { name: "בטטה", category: "ירקות אדמה ושורש", unit: "KG" },
-  { name: "גזר", category: "ירקות אדמה ושורש", unit: "KG" },
-  { name: "כרוב לבן", category: "ירקות אדמה ושורש", unit: "KG" },
-  { name: "כוסברה", category: "ירוקים, עשבי תיבול ופטריות", unit: "UNIT", spec: "צרור" },
-  { name: "פטרוזיליה", category: "ירוקים, עשבי תיבול ופטריות", unit: "UNIT", spec: "צרור" },
-  { name: "נבטי אלפלפא", category: "ירוקים, עשבי תיבול ופטריות", unit: "UNIT", spec: "קופסה 100 גרם" },
-  { name: "פטריות שמפיניון", category: "ירוקים, עשבי תיבול ופטריות", unit: "KG" },
+  {
+    name: "שמן חמניות",
+    category: "שמנים",
+    unit: "LITER",
+    aliases: ["שמן חמנייה"],
+  },
+  {
+    name: "שמן זית",
+    category: "שמנים",
+    unit: "LITER",
+    aliases: ["שמן זית כתית"],
+  },
+  { name: "סוכר לבן", category: "סוכר ומלח", unit: "KG" },
+  { name: "פחית שתייה קלה 330 מ״ל", category: "קרים", unit: "UNIT" },
+  {
+    name: "קופסת אלומיניום לטייק-אווי",
+    category: "קופסאות ואריזות",
+    unit: "UNIT",
+  },
+  {
+    name: "גבינת מוצרלה",
+    category: "גבינות",
+    unit: "KG",
+    spec: "מגורדת, לפיצה",
+  },
+  {
+    name: "רסק עגבניות",
+    category: "שימורים וכבושים",
+    unit: "KG",
+    aliases: ["פסטה עגבניות"],
+  },
+  { name: "קפה פולים", category: "קפה ותה", unit: "KG" },
+  {
+    name: "צ׳יפס קפוא",
+    category: "ירקות חתוכים ומוכנים",
+    storage: "FROZEN",
+    unit: "KG",
+    aliases: ["תפוחי אדמה קפואים", "פריט"],
+  },
+  { name: "לחמניות המבורגר", category: "לחמים ולחמניות", unit: "UNIT" },
+  { name: "פילה סלמון", category: "דגים", unit: "KG", spec: "טרי" },
+  { name: "בטטה", category: "ירקות שורש", unit: "KG" },
+  { name: "גזר", category: "ירקות שורש", unit: "KG" },
+  { name: "כרוב לבן", category: "ירקות שורש", unit: "KG" },
+  {
+    name: "כוסברה",
+    category: "ירוקים ועשבי תיבול",
+    unit: "UNIT",
+    spec: "צרור",
+  },
+  {
+    name: "פטרוזיליה",
+    category: "ירוקים ועשבי תיבול",
+    unit: "UNIT",
+    spec: "צרור",
+  },
+  {
+    name: "נבטי אלפלפא",
+    category: "ירוקים ועשבי תיבול",
+    unit: "UNIT",
+    spec: "קופסה 100 גרם",
+  },
+  { name: "פטריות שמפיניון", category: "פטריות", unit: "KG" },
 ];
 
 interface DemoSupplier {
@@ -130,18 +191,24 @@ const DEMO_PACKS: Record<
 };
 
 /** כשרות לספקי הדמו (לפי השם); ספק שלא מופיע כאן לא סימן כשרות */
-const DEMO_KOSHER: Record<string, { level: "NONE" | "KOSHER" | "MEHADRIN"; authority?: string }> = {
+const DEMO_KOSHER: Record<
+  string,
+  { level: "NONE" | "KOSHER" | "MEHADRIN"; authority?: string }
+> = {
   "ספק דמו: בשרים הגליל": { level: "KOSHER", authority: "רבנות חיפה" },
   "ספק דמו: מחלבות השרון": { level: "MEHADRIN", authority: "בד״ץ בית יוסף" },
   "ספק דמו: מרכז המזון": { level: "KOSHER", authority: "רבנות תל אביב" },
-  "ספק דמו: הירקן הסיטונאי": { level: "KOSHER", authority: "רבנות ראשון לציון" },
+  "ספק דמו: הירקן הסיטונאי": {
+    level: "KOSHER",
+    authority: "רבנות ראשון לציון",
+  },
 };
 
 const SUPPLIERS: DemoSupplier[] = [
   {
     companyName: "ספק דמו: בשרים הגליל",
     companyNumber: "510000011",
-    categories: ["בשר ועוף", "קפואים"],
+    categories: ["בשר ועוף", "ירקות חתוכים ומוכנים"],
     minOrder: 400,
     reliability: 0.96,
     tiers: [
@@ -239,7 +306,7 @@ const SUPPLIERS: DemoSupplier[] = [
   {
     companyName: "ספק דמו: מחלבות השרון",
     companyNumber: "510000045",
-    categories: ["מוצרי חלב"],
+    categories: ["חלב, ביצים ותחליפים"],
     minOrder: 120,
     reliability: 0.97,
     tiers: [
@@ -261,7 +328,7 @@ const SUPPLIERS: DemoSupplier[] = [
   {
     companyName: "ספק דמו: ירוקי השדה",
     companyNumber: "510000052",
-    categories: ["ירוקים, עשבי תיבול ופטריות"],
+    categories: ["ירוקים ועשבי תיבול", "פטריות"],
     minOrder: 60,
     reliability: 0.94,
     tiers: [
@@ -284,7 +351,7 @@ const SUPPLIERS: DemoSupplier[] = [
     // ספק בדרום בלבד: לא משנה את ההשוואות של לקוחות הדמו במרכז, אבל נותן לספקים "מיקום מול השוק"
     companyName: "ספק דמו: סיטונאות הנגב",
     companyNumber: "510000060",
-    categories: ["בשר ועוף", "קפואים", "פירות וירקות", "מוצרי חלב", "ביצים"],
+    categories: ["בשר ועוף", "פירות וירקות", "חלב, ביצים ותחליפים"],
     minOrder: 500,
     reliability: 0.9,
     tiers: [
@@ -327,7 +394,11 @@ const DEMO_BASKET: [string, number, number][] = [
 const DEMO_BUSINESSES = [
   { businessName: "קפה דמו", businessType: "בית קפה", city: "רמת גן" },
   { businessName: "פיצריה דמו", businessType: "פיצריה", city: "חולון" },
-  { businessName: "מטבח קייטרינג דמו", businessType: "קייטרינג", city: "ראשון לציון" },
+  {
+    businessName: "מטבח קייטרינג דמו",
+    businessType: "קייטרינג",
+    city: "ראשון לציון",
+  },
   { businessName: "ביסטרו דמו", businessType: "מסעדה", city: "תל אביב" },
   { businessName: "מאפיית דמו", businessType: "מאפייה", city: "בת ים" },
   { businessName: "דיינר דמו", businessType: "מסעדה", city: "הרצליה" },
@@ -365,8 +436,13 @@ const DEMO_PASSWORD = "demo1234";
 
 async function main() {
   // הסקריפט מוחק את כל הנתונים; אסור להריץ אותו על סביבת ייצור
-  if (process.env.NODE_ENV === "production" && process.env.ALLOW_DEMO_SEED !== "1") {
-    throw new Error("Refusing to wipe and seed a production database. Set ALLOW_DEMO_SEED=1 to override.");
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ALLOW_DEMO_SEED !== "1"
+  ) {
+    throw new Error(
+      "Refusing to wipe and seed a production database. Set ALLOW_DEMO_SEED=1 to override.",
+    );
   }
   await db.$transaction([
     db.notificationEvent.deleteMany(),
@@ -388,14 +464,18 @@ async function main() {
   ]);
 
   const regions = new Map<string, string>();
-  for (const name of REGIONS) regions.set(name, (await db.region.create({ data: { name } })).id);
+  for (const name of REGIONS)
+    regions.set(name, (await db.region.create({ data: { name } })).id);
 
   const categories = new Map<string, string>();
-  for (const name of CATEGORIES) categories.set(name, (await db.category.create({ data: { name } })).id);
-  for (const [parent, children] of Object.entries(SUBCATEGORIES)) {
-    for (const name of children) {
-      categories.set(name, (await db.category.create({ data: { name, parentId: categories.get(parent)! } })).id);
-    }
+  for (const { name, children } of CATEGORY_TREE) {
+    const parentId = (await db.category.create({ data: { name } })).id;
+    categories.set(name, parentId);
+    for (const child of children)
+      categories.set(
+        child,
+        (await db.category.create({ data: { name: child, parentId } })).id,
+      );
   }
 
   const products = new Map<string, string>();
@@ -406,6 +486,7 @@ async function main() {
         unit: p.unit,
         spec: p.spec,
         aliases: p.aliases ?? [],
+        storage: p.storage ?? STORAGE_BY_CATEGORY[p.category],
         categoryId: categories.get(p.category)!,
       },
     });
@@ -416,7 +497,11 @@ async function main() {
 
   const businesses = [];
   for (const b of DEMO_BUSINESSES) {
-    businesses.push(await db.customer.create({ data: { ...b, regionId: regions.get("מרכז")! } }));
+    businesses.push(
+      await db.customer.create({
+        data: { ...b, regionId: regions.get("מרכז")! },
+      }),
+    );
   }
 
   for (const [i, s] of SUPPLIERS.entries()) {
@@ -436,7 +521,11 @@ async function main() {
         description: `ספק דמו בתחומי ${(s.categories ?? ["מזון"]).join(", ")}. משרתים מסעדות ובתי קפה.`,
         openingHours: "ימים א׳ עד ה׳ משש בבוקר עד שלוש, ו׳ עד 11",
         deliveryTerms: "הזמנה עד 14:00 מגיעה למחרת בבוקר, בימים א, ג, ה.",
-        categories: { create: (s.categories ?? []).map((c) => ({ categoryId: categories.get(c)! })) },
+        categories: {
+          create: (s.categories ?? []).map((c) => ({
+            categoryId: categories.get(c)!,
+          })),
+        },
         deliveryZones: {
           create: s.zones.map((z) => ({
             regionId: regions.get(z.region)!,
@@ -445,11 +534,19 @@ async function main() {
             deliveryDays: "א,ג,ה",
           })),
         },
-        priceTiers: { create: s.tiers.map(([name, min]) => ({ name, minMonthlyAgorot: ils(min) })) },
+        priceTiers: {
+          create: s.tiers.map(([name, min]) => ({
+            name,
+            minMonthlyAgorot: ils(min),
+          })),
+        },
       },
       include: { priceTiers: { orderBy: { minMonthlyAgorot: "asc" } } },
     });
-    for (const [productName, [packSize, basePrice, supplierProductName]] of Object.entries(s.offers)) {
+    for (const [
+      productName,
+      [packSize, basePrice, supplierProductName],
+    ] of Object.entries(s.offers)) {
       const pack = DEMO_PACKS[productName];
       await db.supplierOffer.create({
         data: {
@@ -467,7 +564,9 @@ async function main() {
         },
       });
     }
-    for (const [k, [business, stars, text]] of (DEMO_REVIEWS[i] ?? []).entries()) {
+    for (const [k, [business, stars, text]] of (
+      DEMO_REVIEWS[i] ?? []
+    ).entries()) {
       const near = (d: number) => Math.max(1, Math.min(5, stars + d));
       await db.review.create({
         data: {
@@ -548,7 +647,9 @@ async function main() {
     },
   });
   // סל שני, שהספק הנוכחי שלו רשום במערכת: כך אפשר לנסות "בקש מהספק שלי להשוות"
-  const foodCenter = await db.supplier.findFirstOrThrow({ where: { companyNumber: "510000037" } });
+  const foodCenter = await db.supplier.findFirstOrThrow({
+    where: { companyNumber: "510000037" },
+  });
   await db.basket.create({
     data: {
       customerId: customer.id,
@@ -574,12 +675,15 @@ async function main() {
     },
   });
   // בדיקה מלפני חודש, כדי שבכניסה לסל השמור יוצג מה השתנה מאז אצל כל ספק
-  const basket = await db.basket.findFirstOrThrow({ where: { customerId: customer.id, name: "הסל החודשי" } });
+  const basket = await db.basket.findFirstOrThrow({
+    where: { customerId: customer.id, name: "הסל החודשי" },
+  });
   const supplierIds = Object.fromEntries(
-    (await db.supplier.findMany({ select: { id: true, companyNumber: true, companyName: true } })).map((s) => [
-      s.companyNumber,
-      s,
-    ]),
+    (
+      await db.supplier.findMany({
+        select: { id: true, companyNumber: true, companyName: true },
+      })
+    ).map((s) => [s.companyNumber, s]),
   );
   const lastMonth: [string, number, number][] = [
     ["510000011", 3575, 2],
@@ -597,7 +701,11 @@ async function main() {
         suppliers: Object.fromEntries(
           lastMonth.map(([number, total, items]) => [
             supplierIds[number].id,
-            { name: supplierIds[number].companyName, totalAgorot: ils(total), items },
+            {
+              name: supplierIds[number].companyName,
+              totalAgorot: ils(total),
+              items,
+            },
           ]),
         ),
       },
@@ -615,13 +723,34 @@ async function main() {
       customerId: customer.id,
     },
   });
-  await db.user.create({ data: { email: "admin@demo.local", name: "אדמין", role: "ADMIN", passwordHash } });
+  await db.user.create({
+    data: {
+      email: "admin@demo.local",
+      name: "אדמין",
+      role: "ADMIN",
+      passwordHash,
+    },
+  });
 
   // פנייה לדוגמה אצל ספק הבשר: בית קפה שמעדיף אותו למרות פער קטן
-  const meat = await db.supplier.findUniqueOrThrow({ where: { companyNumber: "510000011" } });
+  const meat = await db.supplier.findUniqueOrThrow({
+    where: { companyNumber: "510000011" },
+  });
   const quoteLines = [
-    { productName: "חזה עוף טרי", unit: "KG", quantity: 40, billedQuantity: 40, unitPrice: 31.9 },
-    { productName: "שוקיים עוף", unit: "KG", quantity: 20, billedQuantity: 20, unitPrice: 21.5 },
+    {
+      productName: "חזה עוף טרי",
+      unit: "KG",
+      quantity: 40,
+      billedQuantity: 40,
+      unitPrice: 31.9,
+    },
+    {
+      productName: "שוקיים עוף",
+      unit: "KG",
+      quantity: 20,
+      billedQuantity: 20,
+      unitPrice: 21.5,
+    },
   ];
   const lines = quoteLines.map(({ unitPrice, ...l }) => ({
     ...l,
@@ -665,7 +794,15 @@ async function main() {
   });
 
   // מסעדת הדמו פנתה בעבר לשני ספקים, והם כתבו עליה ביקורת
-  const pastInquiries: [string, string, string, number, number, number, string][] = [
+  const pastInquiries: [
+    string,
+    string,
+    string,
+    number,
+    number,
+    number,
+    string,
+  ][] = [
     [
       "510000011",
       "נשמח לשמוע על מחיר קבוע לחזה עוף.",
@@ -685,7 +822,15 @@ async function main() {
       "תקשורת מצוינת. פעם אחת התשלום התעכב בשבוע.",
     ],
   ];
-  for (const [number, message, reply, overall, payment, communication, text] of pastInquiries) {
+  for (const [
+    number,
+    message,
+    reply,
+    overall,
+    payment,
+    communication,
+    text,
+  ] of pastInquiries) {
     const supplierId = supplierIds[number].id;
     const at = new Date(Date.now() - 20 * 86_400_000);
     await db.negotiationRequest.create({
@@ -701,12 +846,21 @@ async function main() {
       },
     });
     await db.customerReview.create({
-      data: { customerId: customer.id, supplierId, overall, payment, communication, text },
+      data: {
+        customerId: customer.id,
+        supplierId,
+        overall,
+        payment,
+        communication,
+        text,
+      },
     });
   }
 
   // התראות לדוגמה, כדי שיהיה מה לראות במסך ההתראות
-  const monthly = await db.basket.findFirstOrThrow({ where: { customerId: customer.id, name: "הסל החודשי" } });
+  const monthly = await db.basket.findFirstOrThrow({
+    where: { customerId: customer.id, name: "הסל החודשי" },
+  });
   await db.notification.createMany({
     data: [
       {
@@ -742,9 +896,17 @@ async function main() {
   const now = new Date();
   const longAgo = new Date(now.getFullYear(), now.getMonth() - 2, 1);
   const midLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 15);
-  await db.offerPrice.updateMany({ data: { validFrom: longAgo, createdAt: longAgo } });
-  await db.customer.update({ where: { id: customer.id }, data: { createdAt: longAgo } });
-  await db.basket.updateMany({ where: { customerId: customer.id, name: "הסל החודשי" }, data: { createdAt: longAgo } });
+  await db.offerPrice.updateMany({
+    data: { validFrom: longAgo, createdAt: longAgo },
+  });
+  await db.customer.update({
+    where: { id: customer.id },
+    data: { createdAt: longAgo },
+  });
+  await db.basket.updateMany({
+    where: { customerId: customer.id, name: "הסל החודשי" },
+    data: { createdAt: longAgo },
+  });
   await db.basket.updateMany({
     where: { customerId: customer.id, name: "בשר ושמן" },
     data: { createdAt: new Date(longAgo.getTime() + 86_400_000) },
@@ -756,12 +918,18 @@ async function main() {
   ];
   for (const [number, productName, factor] of history) {
     const offer = await db.supplierOffer.findFirst({
-      where: { supplierId: supplierIds[number].id, productId: products.get(productName)! },
+      where: {
+        supplierId: supplierIds[number].id,
+        productId: products.get(productName)!,
+      },
       include: { prices: true },
     });
     if (!offer) continue;
     for (const p of offer.prices) {
-      await db.offerPrice.update({ where: { id: p.id }, data: { validFrom: midLastMonth, createdAt: midLastMonth } });
+      await db.offerPrice.update({
+        where: { id: p.id },
+        data: { validFrom: midLastMonth, createdAt: midLastMonth },
+      });
       await db.offerPrice.create({
         data: {
           offerId: offer.id,
@@ -778,7 +946,10 @@ async function main() {
   // סוגי מחיר לדמו: מחיר עם תוקף (מרכז המזון, שמן קנולה) ומבצע (בשרים הגליל, בקר טחון)
   const endOfNextMonth = new Date(now.getFullYear(), now.getMonth() + 2, 1);
   const canola = await db.supplierOffer.findFirst({
-    where: { supplierId: supplierIds["510000037"].id, productId: products.get("שמן קנולה")! },
+    where: {
+      supplierId: supplierIds["510000037"].id,
+      productId: products.get("שמן קנולה")!,
+    },
   });
   if (canola) {
     await db.offerPrice.updateMany({
@@ -787,13 +958,25 @@ async function main() {
     });
   }
   const beefPromo = await db.supplierOffer.findFirst({
-    where: { supplierId: supplierIds["510000011"].id, productId: products.get("בקר טחון")! },
-    include: { prices: { where: { validTo: null } }, supplier: { include: { priceTiers: true } } },
+    where: {
+      supplierId: supplierIds["510000011"].id,
+      productId: products.get("בקר טחון")!,
+    },
+    include: {
+      prices: { where: { validTo: null } },
+      supplier: { include: { priceTiers: true } },
+    },
   });
   if (beefPromo) {
-    const baseTier = [...beefPromo.supplier.priceTiers].sort((a, b) => a.minMonthlyAgorot - b.minMonthlyAgorot)[0];
+    const baseTier = [...beefPromo.supplier.priceTiers].sort(
+      (a, b) => a.minMonthlyAgorot - b.minMonthlyAgorot,
+    )[0];
     const regular = beefPromo.prices.find((p) => p.tierId === baseTier.id);
-    const promoEnds = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 11);
+    const promoEnds = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 11,
+    );
     if (regular) {
       await db.offerPrice.create({
         data: {
@@ -812,18 +995,36 @@ async function main() {
   // מבצעי כמות לדמו: שמן קנולה מ-5 פחים בהזמנה במחיר מוזל, ופחיות שתייה מ-10 קרטונים בהזמנה 10% הנחה
   if (canola) {
     await db.quantityDeal.create({
-      data: { offerId: canola.id, minPerOrder: 90, minPacks: 5, priceAgorot: ils(8.9), validTo: endOfNextMonth },
+      data: {
+        offerId: canola.id,
+        minPerOrder: 90,
+        minPacks: 5,
+        priceAgorot: ils(8.9),
+        validTo: endOfNextMonth,
+      },
     });
   }
   const cans = await db.supplierOffer.findFirst({
-    where: { supplierId: supplierIds["510000037"].id, productId: products.get("פחית שתייה קלה 330 מ״ל")! },
+    where: {
+      supplierId: supplierIds["510000037"].id,
+      productId: products.get("פחית שתייה קלה 330 מ״ל")!,
+    },
   });
   if (cans) {
-    await db.quantityDeal.create({ data: { offerId: cans.id, minPerOrder: 240, minPacks: 10, discountPct: 10 } });
+    await db.quantityDeal.create({
+      data: {
+        offerId: cans.id,
+        minPerOrder: 240,
+        minPacks: 10,
+        discountPct: 10,
+      },
+    });
   }
   // בקשת השוואה מהחודש הקודם: מרכז המזון השווה את מחיר חזה העוף והלקוח אישר
   const decided = new Date(now.getFullYear(), now.getMonth() - 1, 20);
-  const meatAndOil = await db.basket.findFirstOrThrow({ where: { customerId: customer.id, name: "בשר ושמן" } });
+  const meatAndOil = await db.basket.findFirstOrThrow({
+    where: { customerId: customer.id, name: "בשר ושמן" },
+  });
   await db.matchRequest.create({
     data: {
       customerId: customer.id,
@@ -860,8 +1061,12 @@ async function main() {
       contactEmail: "supplier7@demo.local",
       allCategories: false,
       categoriesSetAt: new Date(),
-      categories: { create: [{ categoryId: categories.get("דגים ופירות ים")! }] },
-      deliveryZones: { create: [{ regionId: regions.get("מרכז")!, deliveryDays: "ב,ה" }] },
+      categories: {
+        create: [{ categoryId: categories.get("דגים ופירות ים")! }],
+      },
+      deliveryZones: {
+        create: [{ regionId: regions.get("מרכז")!, deliveryDays: "ב,ה" }],
+      },
       priceTiers: { create: [{ name: "רגיל", minMonthlyAgorot: 0 }] },
     },
   });
@@ -877,8 +1082,17 @@ async function main() {
   });
   // מחיר קפה שקפץ ביותר מ-30%: כנראה מחיר לשק במקום לק״ג
   const coffee = await db.supplierOffer.findFirstOrThrow({
-    where: { supplierId: supplierIds["510000037"].id, productId: products.get("קפה פולים")! },
-    include: { supplier: { include: { priceTiers: { orderBy: { minMonthlyAgorot: "asc" }, take: 1 } } } },
+    where: {
+      supplierId: supplierIds["510000037"].id,
+      productId: products.get("קפה פולים")!,
+    },
+    include: {
+      supplier: {
+        include: {
+          priceTiers: { orderBy: { minMonthlyAgorot: "asc" }, take: 1 },
+        },
+      },
+    },
   });
   await db.offerPrice.create({
     data: {
@@ -893,7 +1107,9 @@ async function main() {
     data: {
       name: "עגבניה",
       unit: "KG",
-      categoryId: (await db.product.findUniqueOrThrow({ where: { name: "עגבניות" } })).categoryId,
+      categoryId: (
+        await db.product.findUniqueOrThrow({ where: { name: "עגבניות" } })
+      ).categoryId,
       pendingReview: true,
     },
   });
@@ -907,7 +1123,12 @@ async function main() {
       productId: duplicate.id,
       supplierProductName: "עגבניה טריה",
       packSize: 10,
-      prices: { create: greens.priceTiers.map((t) => ({ tierId: t.id, unitPriceAgorot: ils(5.9) })) },
+      prices: {
+        create: greens.priceTiers.map((t) => ({
+          tierId: t.id,
+          unitPriceAgorot: ils(5.9),
+        })),
+      },
     },
   });
   await db.review.create({
@@ -928,7 +1149,9 @@ async function main() {
   });
 
   // דיווח פתוח לדוגמה: מסעדת הדמו חושבת שמחיר אצל מרכז המזון לא נכון
-  const demoUser = await db.user.findUniqueOrThrow({ where: { email: "customer@demo.local" } });
+  const demoUser = await db.user.findUniqueOrThrow({
+    where: { email: "customer@demo.local" },
+  });
   await db.abuseReport.create({
     data: {
       reporterUserId: demoUser.id,
@@ -944,7 +1167,9 @@ async function main() {
 
   // אימות: שני ספקי דמו מאומתים (מסמך אושר), כדי שיראו בהשוואות גם "ספק מאומת" וגם "טרם אומת"
   const verifiedDemo = await db.supplier.findMany({
-    where: { companyName: { in: ["ספק דמו: בשרים הגליל", "ספק דמו: מחלבות השרון"] } },
+    where: {
+      companyName: { in: ["ספק דמו: בשרים הגליל", "ספק דמו: מחלבות השרון"] },
+    },
   });
   for (const s of verifiedDemo) {
     await db.supplierDocument.create({
@@ -959,7 +1184,10 @@ async function main() {
         reviewedAt: new Date(),
       },
     });
-    await db.supplier.update({ where: { id: s.id }, data: { verifiedAt: new Date() } });
+    await db.supplier.update({
+      where: { id: s.id },
+      data: { verifiedAt: new Date() },
+    });
   }
 
   // משתמשי הדמו הם מנהלי העסק או הספק שלהם
@@ -972,26 +1200,58 @@ async function main() {
   const demoCustomer = await db.customer.findFirstOrThrow({
     where: { users: { some: { email: "customer@demo.local" } } },
   });
-  const galil = await db.supplier.findFirstOrThrow({ where: { users: { some: { email: "supplier1@demo.local" } } } });
+  const galil = await db.supplier.findFirstOrThrow({
+    where: { users: { some: { email: "supplier1@demo.local" } } },
+  });
   const staff = [
-    { email: "buyer@demo.local", name: "קניין דמו", role: "CUSTOMER", teamRole: "BUYER", customerId: demoCustomer.id },
-    { email: "viewer@demo.local", name: "צופה דמו", role: "CUSTOMER", teamRole: "VIEWER", customerId: demoCustomer.id },
-    { email: "pricing@demo.local", name: "מחירון הגליל", role: "SUPPLIER", teamRole: "PRICING", supplierId: galil.id },
-    { email: "sales@demo.local", name: "מכירות הגליל", role: "SUPPLIER", teamRole: "SALES", supplierId: galil.id },
+    {
+      email: "buyer@demo.local",
+      name: "קניין דמו",
+      role: "CUSTOMER",
+      teamRole: "BUYER",
+      customerId: demoCustomer.id,
+    },
+    {
+      email: "viewer@demo.local",
+      name: "צופה דמו",
+      role: "CUSTOMER",
+      teamRole: "VIEWER",
+      customerId: demoCustomer.id,
+    },
+    {
+      email: "pricing@demo.local",
+      name: "מחירון הגליל",
+      role: "SUPPLIER",
+      teamRole: "PRICING",
+      supplierId: galil.id,
+    },
+    {
+      email: "sales@demo.local",
+      name: "מכירות הגליל",
+      role: "SUPPLIER",
+      teamRole: "SALES",
+      supplierId: galil.id,
+    },
   ] as const;
   for (const u of staff) await db.user.create({ data: { ...u, passwordHash } });
 
   // חשבונות הדמו נחשבים כבעלי טלפון מאומת, כדי שאפשר להיכנס בלי SMS (לכל אחד מספר דמו משלו)
-  const demoUsers = await db.user.findMany({ where: { role: { not: "ADMIN" } }, orderBy: { email: "asc" } });
+  const demoUsers = await db.user.findMany({
+    where: { role: { not: "ADMIN" } },
+    orderBy: { email: "asc" },
+  });
   for (const [i, u] of demoUsers.entries()) {
     await db.user.update({
       where: { id: u.id },
-      data: { phone: u.phone ?? `050-00001${String(i).padStart(2, "0")}`, phoneVerifiedAt: new Date() },
+      data: {
+        phone: u.phone ?? `050-00001${String(i).padStart(2, "0")}`,
+        phoneVerifiedAt: new Date(),
+      },
     });
   }
 
   console.log(
-    `Seeded ${REGIONS.length} regions, ${CATEGORIES.length} categories, ${PRODUCTS.length} products, ${SUPPLIERS.length} suppliers. Demo password: ${DEMO_PASSWORD}`,
+    `Seeded ${REGIONS.length} regions, ${categories.size} categories, ${PRODUCTS.length} products, ${SUPPLIERS.length} suppliers. Demo password: ${DEMO_PASSWORD}`,
   );
 }
 
