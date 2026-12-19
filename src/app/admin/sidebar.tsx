@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePendingNav } from "@/components/use-pending-nav";
 import { usePathname } from "next/navigation";
 
 interface Pending {
@@ -34,8 +35,9 @@ const ITEMS: { href: string; label: string; pending?: keyof Pending }[] = [
 
 export function AdminSidebar({ pending }: { pending: Pending }) {
   const pathname = usePathname();
+  const pendingNav = usePendingNav(pathname);
   return (
-    <nav aria-label="ניהול" className="flex flex-col gap-1">
+    <nav ref={pendingNav.ref} onClickCapture={pendingNav.onClickCapture} aria-label="ניהול" className="flex flex-col gap-1">
       <p className="px-3 pt-2 pb-1 font-semibold">ניהול הפלטפורמה</p>
       <ul className="flex flex-col gap-0.5">
         {ITEMS.map((i) => {
