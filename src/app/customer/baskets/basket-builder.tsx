@@ -38,8 +38,8 @@ const searchFields = (p: CatalogItem) => ({
   ),
 });
 
-/** כפתורי דפדוף מתחת לחיפוש: המחלקות, ו"קפואים" שמרכז את כל הקפואים מכל המחלקות */
-const BROWSE = [...CATEGORY_TREE.map((c) => c.name), "קפואים"];
+/** כפתורי דפדוף מתחת לחיפוש: המחלקות. "קפואים" מוצא גם בשר ודגים קפואים, לפי סימון האחסון */
+const BROWSE = CATEGORY_TREE.map((c) => c.name);
 
 const MAX_RESULTS = 20;
 

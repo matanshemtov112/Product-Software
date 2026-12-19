@@ -24,6 +24,7 @@ const BY_NAME: Record<string, CategoryTone> = {
   "פירות וירקות": "produce",
   "חד-פעמי ואריזות": "disposable",
   "ניקיון והיגיינה": "cleaning",
+  קפואים: "frozen",
 };
 
 /** המחלקה של קטגוריה: לפי השם שלה, ואם אינו מוכר לפי קטגוריית האב */
