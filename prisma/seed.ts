@@ -107,7 +107,7 @@ const PRODUCTS: {
   { name: "קפה פולים", category: "קפה ותה", unit: "KG" },
   {
     name: "צ׳יפס קפוא",
-    category: "ירקות חתוכים ומוכנים",
+    category: "צ׳יפס ותפוחי אדמה",
     storage: "FROZEN",
     unit: "KG",
     aliases: ["תפוחי אדמה קפואים", "פריט"],
@@ -208,7 +208,7 @@ const SUPPLIERS: DemoSupplier[] = [
   {
     companyName: "ספק דמו: בשרים הגליל",
     companyNumber: "510000011",
-    categories: ["בשר ועוף", "ירקות חתוכים ומוכנים"],
+    categories: ["בשר ועוף", "קפואים"],
     minOrder: 400,
     reliability: 0.96,
     tiers: [
