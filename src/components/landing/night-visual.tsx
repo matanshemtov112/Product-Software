@@ -34,8 +34,8 @@ export function NightVisual({ className = "" }: { className?: string }) {
           <p className="mb-1.5 text-xs text-[#5c6f6d]">סל חודשי · דוגמה</p>
           {(
             [
-              ["ספקי הגליל", "₪3,180", "100%", true],
-              ["השרון סחר", "₪3,560", "88%", false],
+              ["ספק א׳", "₪3,180", "100%", true],
+              ["ספק ב׳", "₪3,560", "88%", false],
               ["הספק שלכם", "₪4,420", "80%", false],
             ] as const
           ).map(([name, total, width, best]) => (
