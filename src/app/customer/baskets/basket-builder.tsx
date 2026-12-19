@@ -8,6 +8,7 @@ import { VOLUME_RANGES } from "@/lib/customer/volume";
 import { normalize, searchItems } from "@/lib/search";
 import { QuantityInput } from "@/components/quantity-input";
 import { saveBasket } from "../actions";
+import { CATEGORY_TREE } from "@/lib/category-tree";
 
 export interface CatalogItem {
   id: string;
@@ -25,13 +26,20 @@ export interface CatalogItem {
   packPrice?: string;
   /** המותגים שספקים מוכרים למוצר, לבחירת "רק מותג מסוים" */
   brands?: string[];
+  /** אחסון ותגיות לחיפוש: "קפואים", "טבעוני" */
+  tags?: string[];
 }
 
 const searchFields = (p: CatalogItem) => ({
   name: p.name,
   aliases: p.aliases,
-  categories: [p.category, p.parentCategory].filter((c): c is string => Boolean(c)),
+  categories: [p.category, p.parentCategory, ...(p.tags ?? [])].filter(
+    (c): c is string => Boolean(c),
+  ),
 });
+
+/** כפתורי דפדוף מתחת לחיפוש: המחלקות, ו"קפואים" שמרכז את כל הקפואים מכל המחלקות */
+const BROWSE = [...CATEGORY_TREE.map((c) => c.name), "קפואים"];
 
 const MAX_RESULTS = 20;
 
@@ -85,14 +93,22 @@ export function BasketBuilder({
   const checklist = source === "CURRENT_SUPPLIER";
 
   const update = (productId: string, patch: Partial<BuilderRow>) =>
-    setRows((prev) => prev.map((r) => (r.productId === productId ? { ...r, ...patch } : r)));
-  const remove = (productId: string) => setRows((prev) => prev.filter((r) => r.productId !== productId));
+    setRows((prev) =>
+      prev.map((r) => (r.productId === productId ? { ...r, ...patch } : r)),
+    );
+  const remove = (productId: string) =>
+    setRows((prev) => prev.filter((r) => r.productId !== productId));
   const add = (productIds: string[]) => {
     setRows((prev) => [
       ...prev,
       ...productIds
         .filter((id) => !prev.some((r) => r.productId === id))
-        .map((productId) => ({ productId, quantity: "", price: "", included: true })),
+        .map((productId) => ({
+          productId,
+          quantity: "",
+          price: "",
+          included: true,
+        })),
     ]);
     setSearch("");
   };
@@ -102,11 +118,19 @@ export function BasketBuilder({
     else setSearch(value);
   };
 
-  const available = catalog.filter((p) => !rows.some((r) => r.productId === p.id));
+  const available = catalog.filter(
+    (p) => !rows.some((r) => r.productId === p.id),
+  );
   // חיפוש בקטלוג: גם בשמות שספקים נותנים למוצר, בשמות נרדפים ובקטגוריה ("שמן" מוצא את כל השמנים)
-  const results = normalize(search) ? searchItems(available, search, searchFields) : [];
+  const results = normalize(search)
+    ? searchItems(available, search, searchFields)
+    : [];
   // בסל לפי ספק נוכחי: סינון המוצרים של הספק; שורות מוסתרות עדיין נשלחות עם הטופס
-  const visible = new Set((filter ? searchItems(catalog, filter, searchFields) : catalog).map((p) => p.id));
+  const visible = new Set(
+    (filter ? searchItems(catalog, filter, searchFields) : catalog).map(
+      (p) => p.id,
+    ),
+  );
   const filteredOut = rows.filter((r) => !visible.has(r.productId)).length;
   const included = rows.filter((r) => r.included).length;
 
@@ -114,11 +138,22 @@ export function BasketBuilder({
     <ActionForm action={action} className="flex flex-col gap-5">
       {basketId && <input type="hidden" name="basketId" value={basketId} />}
       <input type="hidden" name="source" value={source} />
-      {currentSupplier && <input type="hidden" name="currentSupplierId" value={currentSupplier.id} />}
+      {currentSupplier && (
+        <input
+          type="hidden"
+          name="currentSupplierId"
+          value={currentSupplier.id}
+        />
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="שם הסל">
-          <Input name="name" defaultValue={initialName} required maxLength={60} />
+          <Input
+            name="name"
+            defaultValue={initialName}
+            required
+            maxLength={60}
+          />
         </Field>
         <Field label="כמה אספקות בחודש">
           <Input
@@ -147,8 +182,8 @@ export function BasketBuilder({
         </Field>
       </div>
       <p className="-mt-3 text-xs text-muted">
-        ספקים נותנים מחיר טוב יותר ללקוח שקונה יותר. אם הסל הוא רק חלק מהקניות החודשיות שלכם, בחרו את ההיקף הכולל ונחשב
-        לפיו את מדרגת המחיר אצל כל ספק.
+        ספקים נותנים מחיר טוב יותר ללקוח שקונה יותר. אם הסל הוא רק חלק מהקניות
+        החודשיות שלכם, בחרו את ההיקף הכולל ונחשב לפיו את מדרגת המחיר אצל כל ספק.
       </p>
 
       {!checklist && (
@@ -168,24 +203,29 @@ export function BasketBuilder({
             ))}
           </datalist>
           <p className="text-xs text-muted">
-            מלאו את שם הספק ואת המחיר שאתם משלמים לו היום בכל מוצר, ונראה לכם איפה יש במערכת מחיר טוב יותר. שם הספק שלכם
-            לא נחשף לספקים אחרים.
+            מלאו את שם הספק ואת המחיר שאתם משלמים לו היום בכל מוצר, ונראה לכם
+            איפה יש במערכת מחיר טוב יותר. שם הספק שלכם לא נחשף לספקים אחרים.
           </p>
         </div>
       )}
 
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-semibold">{checklist ? `המוצרים מהקטלוג של ${currentSupplier?.name}` : "המוצרים בסל"}</h2>
+          <h2 className="font-semibold">
+            {checklist
+              ? `המוצרים מהקטלוג של ${currentSupplier?.name}`
+              : "המוצרים בסל"}
+          </h2>
           <span className="text-sm text-muted">
-            {included} מוצרים{checklist ? " נבחרו" : ""} · כמות לחודש · מחיר ללא מע״מ
+            {included} מוצרים{checklist ? " נבחרו" : ""} · כמות לחודש · מחיר ללא
+            מע״מ
           </span>
         </div>
         {checklist && (
           <>
             <p className="text-sm text-muted">
-              סמנו את המוצרים שאתם קונים מהספק ומלאו כמה אתם צורכים בחודש. המחיר מולא לפי המחירון של הספק; אם אתם משלמים
-              מחיר אחר, עדכנו אותו.
+              סמנו את המוצרים שאתם קונים מהספק ומלאו כמה אתם צורכים בחודש. המחיר
+              מולא לפי המחירון של הספק; אם אתם משלמים מחיר אחר, עדכנו אותו.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <input
@@ -203,7 +243,13 @@ export function BasketBuilder({
                     <button
                       type="button"
                       onClick={() =>
-                        setRows((prev) => prev.map((r) => (visible.has(r.productId) ? { ...r, included: true } : r)))
+                        setRows((prev) =>
+                          prev.map((r) =>
+                            visible.has(r.productId)
+                              ? { ...r, included: true }
+                              : r,
+                          ),
+                        )
                       }
                       className="ms-2 text-accent-text hover:underline"
                     >
@@ -237,7 +283,9 @@ export function BasketBuilder({
                       <input
                         type="checkbox"
                         checked={r.included}
-                        onChange={(e) => update(r.productId, { included: e.target.checked })}
+                        onChange={(e) =>
+                          update(r.productId, { included: e.target.checked })
+                        }
                         className="size-4 shrink-0 accent-accent"
                         aria-label={`קונים ${p.name}`}
                       />
@@ -245,20 +293,30 @@ export function BasketBuilder({
                     <span className="min-w-0">
                       <span className="block font-medium">{p.name}</span>
                       <span className="block text-xs text-muted">
-                        {p.supplierName && p.supplierName !== p.name ? `אצל הספק: ${p.supplierName} · ` : ""}
+                        {p.supplierName && p.supplierName !== p.name
+                          ? `אצל הספק: ${p.supplierName} · `
+                          : ""}
                         {p.category}
-                        {p.packPrice ? ` · ${p.packPrice}` : p.pack && ` · ${p.pack}`}
+                        {p.packPrice
+                          ? ` · ${p.packPrice}`
+                          : p.pack && ` · ${p.pack}`}
                         {p.minOrder && ` · מינימום ${p.minOrder}`}
                       </span>
                     </span>
                   </label>
-                  {r.included && <input type="hidden" name="productId" value={r.productId} />}
+                  {r.included && (
+                    <input type="hidden" name="productId" value={r.productId} />
+                  )}
                   <div className="flex flex-wrap items-center gap-2">
                     <label className="flex items-center gap-1.5 text-sm">
                       <QuantityInput
-                        name={r.included ? `quantity_${r.productId}` : undefined}
+                        name={
+                          r.included ? `quantity_${r.productId}` : undefined
+                        }
                         value={r.quantity}
-                        onValue={(v) => update(r.productId, { quantity: v, included: true })}
+                        onValue={(v) =>
+                          update(r.productId, { quantity: v, included: true })
+                        }
                         disabled={!r.included && !checklist}
                         required={r.included && visible.has(r.productId)}
                         aria-label={`כמות חודשית של ${p.name}`}
@@ -274,7 +332,9 @@ export function BasketBuilder({
                         min="0"
                         step="0.01"
                         value={r.price}
-                        onChange={(e) => update(r.productId, { price: e.target.value })}
+                        onChange={(e) =>
+                          update(r.productId, { price: e.target.value })
+                        }
                         placeholder="מחיר היום"
                         aria-label={`המחיר שאתם משלמים היום ל${unit} ${p.name}`}
                         className="w-24 rounded-md border border-border bg-surface px-2 py-1.5 outline-none focus:border-accent sm:w-28"
@@ -285,12 +345,19 @@ export function BasketBuilder({
                       <select
                         name={r.included ? `brand_${r.productId}` : undefined}
                         value={r.brand ?? ""}
-                        onChange={(e) => update(r.productId, { brand: e.target.value })}
+                        onChange={(e) =>
+                          update(r.productId, { brand: e.target.value })
+                        }
                         aria-label={`מותג של ${p.name}`}
                         className="max-w-36 rounded-md border border-border bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
                       >
                         <option value="">כל מותג</option>
-                        {[...new Set([...(r.brand ? [r.brand] : []), ...(p.brands ?? [])])].map((b) => (
+                        {[
+                          ...new Set([
+                            ...(r.brand ? [r.brand] : []),
+                            ...(p.brands ?? []),
+                          ]),
+                        ].map((b) => (
                           <option key={b} value={b}>
                             רק {b}
                           </option>
@@ -324,6 +391,27 @@ export function BasketBuilder({
               aria-label="הוספת מוצר מהקטלוג"
               className="rounded-md border border-dashed border-border bg-surface px-3 py-2 outline-none focus:border-accent"
             />
+            {!normalize(search) && (
+              <div
+                className="flex flex-wrap items-center gap-1.5 pt-1"
+                aria-label="דפדוף לפי מחלקה"
+              >
+                <span className="text-xs text-muted">או לפי מחלקה:</span>
+                {BROWSE.filter(
+                  (name) =>
+                    searchItems(available, name, searchFields).length > 0,
+                ).map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    onClick={() => setSearch(name)}
+                    className="rounded-full border border-border bg-surface px-3 py-1 text-xs hover:border-accent"
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            )}
             <datalist id="basket-catalog">
               {available.map((p) => (
                 <option key={p.id} value={p.name}>
@@ -332,17 +420,26 @@ export function BasketBuilder({
               ))}
             </datalist>
             {normalize(search) && (
-              <div className="rounded-lg border border-border bg-surface p-2" aria-live="polite">
+              <div
+                className="rounded-lg border border-border bg-surface p-2"
+                aria-live="polite"
+              >
                 {results.length === 0 ? (
-                  <p className="p-2 text-sm text-muted">לא מצאנו מוצר בשם הזה בקטלוג.</p>
+                  <p className="p-2 text-sm text-muted">
+                    לא מצאנו מוצר בשם הזה בקטלוג.
+                  </p>
                 ) : (
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-2 text-sm">
-                      <span className="text-muted">{results.length} מוצרים מתאימים</span>
+                      <span className="text-muted">
+                        {results.length} מוצרים מתאימים
+                      </span>
                       {results.length > 1 && (
                         <button
                           type="button"
-                          onClick={() => add(results.slice(0, MAX_RESULTS).map((p) => p.id))}
+                          onClick={() =>
+                            add(results.slice(0, MAX_RESULTS).map((p) => p.id))
+                          }
                           className="text-accent-text hover:underline"
                         >
                           הוספת כולם לסל
@@ -352,13 +449,22 @@ export function BasketBuilder({
                     <ul className="divide-y divide-border">
                       {results.slice(0, MAX_RESULTS).map((p) => {
                         // כשהמוצר נמצא בזכות שם אחר, מראים באיזה שם
-                        const nameHit = normalize(p.name).includes(normalize(search))
+                        const nameHit = normalize(p.name).includes(
+                          normalize(search),
+                        )
                           ? undefined
-                          : (p.aliases ?? []).find((a) => normalize(a).includes(normalize(search)));
+                          : (p.aliases ?? []).find((a) =>
+                              normalize(a).includes(normalize(search)),
+                            );
                         return (
-                          <li key={p.id} className="flex items-center justify-between gap-3 px-2 py-2">
+                          <li
+                            key={p.id}
+                            className="flex items-center justify-between gap-3 px-2 py-2"
+                          >
                             <span className="min-w-0">
-                              <span className="block font-medium">{p.name}</span>
+                              <span className="block font-medium">
+                                {p.name}
+                              </span>
                               <span className="block text-xs text-muted">
                                 {nameHit ? `נקרא גם: ${nameHit} · ` : ""}
                                 {p.category}
@@ -383,8 +489,8 @@ export function BasketBuilder({
           </div>
         )}
         <p className="text-xs text-muted">
-          המחיר שאתם משלמים היום (ליחידה, ללא מע״מ) לא חובה. בכל מוצר שתמלאו נראה אם יש במערכת מחיר טוב יותר וכמה תחסכו
-          בחודש.
+          המחיר שאתם משלמים היום (ליחידה, ללא מע״מ) לא חובה. בכל מוצר שתמלאו
+          נראה אם יש במערכת מחיר טוב יותר וכמה תחסכו בחודש.
         </p>
       </div>
 

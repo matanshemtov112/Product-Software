@@ -6,6 +6,7 @@ import { categoryTree } from "@/lib/categories";
 import { db } from "@/lib/db";
 import { UNIT_LABEL } from "@/lib/format";
 import { mergeProduct, updateProduct } from "../../actions";
+import { PRODUCT_TAGS, STORAGE_OPTIONS } from "@/lib/product-tags";
 
 const ERRORS: Record<string, string> = {
   name: "נא למלא שם למוצר.",
@@ -49,24 +50,44 @@ export default async function AdminProduct({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <Link href="/admin/products" className="text-sm text-muted hover:text-foreground">
+        <Link
+          href="/admin/products"
+          className="text-sm text-muted hover:text-foreground"
+        >
           → כל המוצרים
         </Link>
         <h1 className="text-2xl font-bold">{product.name}</h1>
         <p className="text-sm text-muted">
-          {product.offers.length} ספקים · מופיע ב-{product._count.basketItems} סלים
+          {product.offers.length} ספקים · מופיע ב-{product._count.basketItems}{" "}
+          סלים
           {product.pendingReview && " · חדש, עדיין לא מוצג ללקוחות"}
         </p>
       </div>
 
       {error && ERRORS[error] && (
-        <p role="alert" className="rounded-md bg-[#fbebeb] px-4 py-3 text-sm text-danger">
+        <p
+          role="alert"
+          className="rounded-md bg-[#fbebeb] px-4 py-3 text-sm text-danger"
+        >
           {ERRORS[error]}
         </p>
       )}
       {(saved || merged) && (
-        <p role="status" className="rounded-md bg-accent-soft px-4 py-3 text-sm">
-          {merged ? "המוצרים מוזגו. השם הכפול נשמר כשם נרדף." : "המוצר נשמר ומוצג ללקוחות."}
+        <p
+          role="status"
+          className="rounded-md bg-accent-soft px-4 py-3 text-sm"
+        >
+          {merged
+            ? "המוצרים מוזגו. השם הכפול נשמר כשם נרדף."
+            : "המוצר נשמר ומוצג ללקוחות."}
+        </p>
+      )}
+
+      {product.categoryRequest && (
+        <p className="rounded-md border border-border bg-sand px-4 py-3 text-sm">
+          הספק לא מצא סוג מתאים וכתב: <b>{product.categoryRequest}</b>. אם צריך
+          סוג חדש, הוסיפו אותו בעמוד הקטגוריות ושייכו אליו את המוצר. השמירה כאן
+          מסמנת שהבקשה טופלה.
         </p>
       )}
 
@@ -106,8 +127,40 @@ export default async function AdminProduct({
               </Select>
             </Field>
           </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="איך שומרים">
+              <Select name="storage" defaultValue={product.storage ?? ""}>
+                <option value="">לא צוין</option>
+                {STORAGE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <fieldset className="flex flex-col gap-1">
+              <legend className="mb-1 text-sm font-medium">תגיות</legend>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                {PRODUCT_TAGS.map((t) => (
+                  <label key={t} className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      name="tags"
+                      value={t}
+                      defaultChecked={product.tags.includes(t)}
+                    />
+                    {t}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </div>
           <Field label="מפרט (לא חובה)">
-            <Input name="spec" defaultValue={product.spec ?? ""} placeholder="למשל: תבנית 30" />
+            <Input
+              name="spec"
+              defaultValue={product.spec ?? ""}
+              placeholder="למשל: תבנית 30"
+            />
           </Field>
           <Field label="שמות נרדפים, מופרדים בפסיק">
             <textarea
@@ -133,7 +186,10 @@ export default async function AdminProduct({
           <ul className="text-sm">
             {product.offers.map((o) => (
               <li key={o.id} className="py-1">
-                {o.supplier.companyName}: {o.supplierProductName ?? <span className="text-muted">אותו שם</span>}
+                {o.supplier.companyName}:{" "}
+                {o.supplierProductName ?? (
+                  <span className="text-muted">אותו שם</span>
+                )}
                 {o.brand && <span className="text-muted"> · {o.brand}</span>}
               </li>
             ))}
@@ -143,8 +199,9 @@ export default async function AdminProduct({
 
       <Card title="מיזוג לתוך מוצר אחר">
         <p className="mb-3 text-sm text-muted">
-          אם זה אותו מוצר כמו מוצר קיים (למשל ספק הוסיף ״עגבניה״ כשיש ״עגבניות״), מזגו אותו. הספקים והסלים עוברים למוצר
-          הקיים, והשם הזה נשמר שם כשם נרדף. אי אפשר לבטל מיזוג.
+          אם זה אותו מוצר כמו מוצר קיים (למשל ספק הוסיף ״עגבניה״ כשיש
+          ״עגבניות״), מזגו אותו. הספקים והסלים עוברים למוצר הקיים, והשם הזה נשמר
+          שם כשם נרדף. אי אפשר לבטל מיזוג.
         </p>
         <form action={mergeProduct} className="flex flex-wrap items-end gap-2">
           <input type="hidden" name="productId" value={product.id} />
@@ -160,7 +217,9 @@ export default async function AdminProduct({
               ))}
             </Select>
           </Field>
-          <button className={`${button} border border-border bg-surface`}>מיזוג</button>
+          <button className={`${button} border border-border bg-surface`}>
+            מיזוג
+          </button>
         </form>
       </Card>
     </div>

@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { matchScore, normalize, searchItems, stem, type SearchFields } from "./search";
 
 const products: SearchFields[] = [
-  { name: "שמן קנולה", aliases: ["שמן לפתית", "קנולה פח 18 ל׳"], categories: ["מוצרים יבשים", "שמנים"] },
-  { name: "שמן זית", aliases: ["כתית מעולה"], categories: ["מוצרים יבשים", "שמנים"] },
-  { name: "שמנת מתוקה 32%", categories: ["מוצרי חלב"] },
+  { name: "שמן קנולה", aliases: ["שמן לפתית", "קנולה פח 18 ל׳"], categories: ["שמנים, רטבים ותבלינים", "שמנים"] },
+  { name: "שמן זית", aliases: ["כתית מעולה"], categories: ["שמנים, רטבים ותבלינים", "שמנים"] },
+  { name: "שמנת מתוקה 32%", categories: ["חלב, ביצים ותחליפים", "חלב ושמנת"] },
   { name: "עגבניות", categories: ["פירות וירקות", "ירקות פרי"] },
-  { name: "צ׳יפס קפוא", aliases: ["פריט 9 מ״מ"], categories: ["קפואים"] },
+  { name: "צ׳יפס קפוא", aliases: ["פריט 9 מ״מ"], categories: ["פירות וירקות", "ירקות חתוכים ומוכנים", "קפואים"] },
 ];
 const names = (q: string) => searchItems(products, q, (p) => p).map((p) => p.name);
 
@@ -38,8 +38,12 @@ describe("searchItems", () => {
   });
 
   it("finds products by category, ranked below name matches", () => {
-    expect(names("ירקות")).toEqual(["עגבניות"]);
-    expect(matchScore(products[0], "שמן")).toBeGreaterThan(matchScore(products[0], "יבשים"));
+    expect(names("ירקות פרי")).toEqual(["עגבניות"]);
+    expect(matchScore(products[0], "שמן")).toBeGreaterThan(matchScore(products[0], "רטבים"));
+  });
+
+  it("finds frozen products from every department by the storage word", () => {
+    expect(names("קפואים")).toEqual(["צ׳יפס קפוא"]);
   });
 
   it("returns everything for an empty query", () => {

@@ -14,43 +14,31 @@ export type CategoryTone =
   | "other";
 
 const BY_NAME: Record<string, CategoryTone> = {
-  // יבשים ושימורים
-  "מוצרים יבשים": "dry",
-  "קמח, אורז וסוכר": "dry",
-  "שימורים ורטבים": "dry",
-  מאפים: "dry",
-  קפה: "dry",
-  // שמנים ורטבים
-  שמנים: "oil",
-  "תבלינים ורטבים": "oil",
-  // בשר ועוף
+  // לפי המחלקה הראשית (עץ 2026-12-19); תת-קטגוריה מקבלת את צבע האב
+  "יבשים ושימורים": "dry",
+  "מאפים ובצקים": "dry",
+  "שמנים, רטבים ותבלינים": "oil",
   "בשר ועוף": "meat",
-  "עוף והודו": "meat",
-  "בקר וטלה": "meat",
   "דגים ופירות ים": "meat",
-  // חלב וביצים
-  "מוצרי חלב": "dairy",
-  ביצים: "dairy",
-  // קפואים
-  קפואים: "frozen",
-  // ירקות ופירות
+  "חלב, ביצים ותחליפים": "dairy",
   "פירות וירקות": "produce",
-  "ירקות אדמה ושורש": "produce",
-  "ירקות פרי": "produce",
-  "ירוקים, עשבי תיבול ופטריות": "produce",
-  פירות: "produce",
-  // חד פעמי
-  "חד-פעמי": "disposable",
-  "חד פעמי": "disposable",
-  אריזות: "disposable",
-  // ניקיון
-  "חומרי ניקוי": "cleaning",
+  "חד-פעמי ואריזות": "disposable",
+  "ניקיון והיגיינה": "cleaning",
 };
 
 /** המחלקה של קטגוריה: לפי השם שלה, ואם אינו מוכר לפי קטגוריית האב */
-export function categoryTone(category?: { name: string; parent?: { name: string } | null } | null): CategoryTone {
+export function categoryTone(
+  category?: { name: string; parent?: { name: string } | null } | null,
+  storage?: "DRY" | "CHILLED" | "FROZEN" | null,
+): CategoryTone {
+  // מוצר קפוא מקבל את הכחול של הקפואים, מכל מחלקה
+  if (storage === "FROZEN") return "frozen";
   if (!category) return "other";
-  return BY_NAME[category.name.trim()] ?? (category.parent ? BY_NAME[category.parent.name.trim()] : undefined) ?? "other";
+  return (
+    BY_NAME[category.name.trim()] ??
+    (category.parent ? BY_NAME[category.parent.name.trim()] : undefined) ??
+    "other"
+  );
 }
 
 /** סגנון לרקע של ריבוע מוצר: style={toneStyle(...)} יחד עם המחלקה product-tile */

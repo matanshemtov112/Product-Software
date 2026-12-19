@@ -1,3 +1,4 @@
+import { STORAGE_SEARCH_WORDS, type StorageValue } from "@/lib/product-tags";
 import { restrictedProductIds } from "@/lib/buying-account";
 import { servingSupplierIds, type CoverageCustomer } from "@/lib/coverage";
 import { db } from "@/lib/db";
@@ -14,7 +15,9 @@ import type { CatalogItem } from "@/app/customer/baskets/basket-builder";
 import { sameBrand } from "@/lib/engine";
 
 /** המותגים השונים שספקים מוכרים לכל מוצר (בלי כפילויות של רווחים או גרשיים) */
-export async function productBrands(productIds?: string[]): Promise<Map<string, string[]>> {
+export async function productBrands(
+  productIds?: string[],
+): Promise<Map<string, string[]>> {
   const offers = await db.supplierOffer.findMany({
     where: {
       available: true,
@@ -36,6 +39,14 @@ export async function productBrands(productIds?: string[]): Promise<Map<string, 
   return result;
 }
 
+/** מילים שהחיפוש מוצא לפיהן את המוצר מעבר לשם ולקטגוריה: אחסון ("קפואים") ותגיות ("טבעוני") */
+function productSearchTags(p: {
+  storage: StorageValue | null;
+  tags: string[];
+}): string[] {
+  return [...(p.storage ? STORAGE_SEARCH_WORDS[p.storage] : []), ...p.tags];
+}
+
 /** הקטלוג הקנוני לבחירת מוצרים לסל (בלי מוצרים שממתינים לבדיקה) */
 export async function catalogForBasket(): Promise<CatalogItem[]> {
   const products = await db.product.findMany({
@@ -43,7 +54,10 @@ export async function catalogForBasket(): Promise<CatalogItem[]> {
     include: {
       category: { include: { parent: true } },
       // השמות שספקים נותנים למוצר, כדי שלקוח ימצא אותו גם כשהוא מכיר אותו בשם של הספק שלו
-      offers: { where: { available: true }, select: { supplierProductName: true, brand: true } },
+      offers: {
+        where: { available: true },
+        select: { supplierProductName: true, brand: true },
+      },
     },
     orderBy: [{ category: { name: "asc" } }, { name: "asc" }],
   });
@@ -55,11 +69,13 @@ export async function catalogForBasket(): Promise<CatalogItem[]> {
     unit: p.unit,
     category: p.category.name,
     parentCategory: p.category.parent?.name,
+    tags: productSearchTags(p),
     aliases: [
       ...new Set(
-        [...p.aliases, ...p.offers.flatMap((o) => [o.supplierProductName, o.brand])].filter((a): a is string =>
-          Boolean(a),
-        ),
+        [
+          ...p.aliases,
+          ...p.offers.flatMap((o) => [o.supplierProductName, o.brand]),
+        ].filter((a): a is string => Boolean(a)),
       ),
     ],
   }));
@@ -68,7 +84,10 @@ export async function catalogForBasket(): Promise<CatalogItem[]> {
 /** ספקים מאושרים שמגיעים ללקוח, לבחירת "הספק שלי היום" */
 export async function suppliersServing(customer: CoverageCustomer) {
   return db.supplier.findMany({
-    where: { id: { in: await servingSupplierIds(customer) }, offers: { some: { available: true } } },
+    where: {
+      id: { in: await servingSupplierIds(customer) },
+      offers: { some: { available: true } },
+    },
     select: {
       id: true,
       companyName: true,
@@ -81,7 +100,11 @@ export async function suppliersServing(customer: CoverageCustomer) {
 }
 
 /** המחירון של ספק אחד במדרגה הראשונה, כנקודת התחלה ל"המחיר שאני משלם היום" */
-export async function supplierPriceList(supplierId: string, customerId?: string, now = new Date()) {
+export async function supplierPriceList(
+  supplierId: string,
+  customerId?: string,
+  now = new Date(),
+) {
   const supplier = await db.supplier.findFirst({
     where: { id: supplierId, status: "APPROVED" },
     include: {
@@ -91,7 +114,13 @@ export async function supplierPriceList(supplierId: string, customerId?: string,
           available: true,
           product: { pendingReview: false },
           // חשבון קנייה של ספק לא רואה מחירי מתחרים על מוצרים שהוא עצמו מוכר
-          ...(customerId ? { productId: { notIn: [...(await restrictedProductIds(customerId))] } } : {}),
+          ...(customerId
+            ? {
+                productId: {
+                  notIn: [...(await restrictedProductIds(customerId))],
+                },
+              }
+            : {}),
         },
         include: {
           product: { include: { category: { include: { parent: true } } } },
@@ -119,14 +148,21 @@ export async function supplierPriceList(supplierId: string, customerId?: string,
       unit: o.product.unit,
       category: o.product.category.name,
       parentCategory: o.product.category.parent?.name,
-      aliases: [o.supplierProductName, o.brand, ...o.product.aliases].filter((a): a is string => Boolean(a)),
+      tags: productSearchTags(o.product),
+      aliases: [o.supplierProductName, o.brand, ...o.product.aliases].filter(
+        (a): a is string => Boolean(a),
+      ),
       supplierName: o.supplierProductName ?? undefined,
       brands: brands.get(o.product.id),
       pack: packLabel({ ...o, unit: o.product.unit }),
       minOrder: minOrderLabel({ ...o, unit: o.product.unit }) ?? undefined,
-      packPrice: packPriceOf(o, o.prices.find((p) => p.tierId === tierId)),
+      packPrice: packPriceOf(
+        o,
+        o.prices.find((p) => p.tierId === tierId),
+      ),
     },
-    priceAgorot: o.prices.find((p) => p.tierId === tierId)?.unitPriceAgorot ?? null,
+    priceAgorot:
+      o.prices.find((p) => p.tierId === tierId)?.unitPriceAgorot ?? null,
   }));
   // מוצר שהספק מוכר בכמה אריזות מופיע פעם אחת, עם כל האריזות והמחיר הזול לק״ג
   const byProduct = new Map<string, (typeof items)[number]>();
@@ -136,7 +172,9 @@ export async function supplierPriceList(supplierId: string, customerId?: string,
       byProduct.set(item.product.id, item);
       continue;
     }
-    const prices = [prev.priceAgorot, item.priceAgorot].filter((p): p is number => p !== null);
+    const prices = [prev.priceAgorot, item.priceAgorot].filter(
+      (p): p is number => p !== null,
+    );
     byProduct.set(item.product.id, {
       product: {
         ...prev.product,
@@ -147,7 +185,11 @@ export async function supplierPriceList(supplierId: string, customerId?: string,
       priceAgorot: prices.length ? Math.min(...prices) : null,
     });
   }
-  return { id: supplier.id, name: supplier.companyName, items: [...byProduct.values()] };
+  return {
+    id: supplier.id,
+    name: supplier.companyName,
+    items: [...byProduct.values()],
+  };
 }
 
 function packPriceOf(

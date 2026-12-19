@@ -42,6 +42,8 @@ const offerSchema = z.object({
   productName: z.string().trim().min(2, "נא למלא שם מוצר"),
   categoryId: z.string().min(1, "נא לבחור סוג מוצר"),
   unit: z.enum(["KG", "LITER", "UNIT"]),
+  storage: z.enum(["", "DRY", "CHILLED", "FROZEN"]).default(""),
+  categoryRequest: z.string().trim().max(80, "תיאור הסוג החסר ארוך מדי").optional(),
   brand: z.string().trim().optional(),
   supplierSku: z.string().trim().optional(),
   barcode: z
@@ -226,7 +228,14 @@ export async function saveOffer(_: FormState, form: FormData): Promise<FormState
     const product =
       catalogProduct ??
       (await db.product.create({
-        data: { name: data.productName, categoryId: data.categoryId, unit: data.unit, pendingReview: true },
+        data: {
+          name: data.productName,
+          categoryId: data.categoryId,
+          unit: data.unit,
+          storage: data.storage || null,
+          categoryRequest: data.categoryRequest || null,
+          pendingReview: true,
+        },
       }));
     productId = product.id;
   }

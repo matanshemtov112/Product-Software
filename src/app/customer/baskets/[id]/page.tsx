@@ -576,7 +576,7 @@ export default async function BasketPage({
         <details id="routing" className="scroll-mt-4 rounded-lg border border-border bg-surface p-5">
           <summary className="cursor-pointer font-semibold">איזה ספק לכל סוג מוצר ({routing.length} סוגים)</summary>
           <p className="my-3 text-sm text-muted">
-            לפי ההמלצה: כל קבוצת מוצרים הולכת לספק שמשתלם לה, למשל ירקות אדמה לספק אחד וירוקים לספק שמתמחה בהם.
+            לפי ההמלצה: כל קבוצת מוצרים הולכת לספק שמשתלם לה, למשל ירקות שורש לספק אחד וירוקים לספק שמתמחה בהם.
           </p>
           <ul className="divide-y divide-border text-sm">
             {routing.map((g) => (

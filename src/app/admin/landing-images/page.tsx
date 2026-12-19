@@ -21,7 +21,7 @@ export default async function LandingImages() {
       offer: {
         select: {
           supplierProductName: true,
-          product: { select: { name: true, category: { select: { name: true, parent: { select: { name: true } } } } } },
+          product: { select: { name: true, storage: true, category: { select: { name: true, parent: { select: { name: true } } } } } },
           supplier: { select: { companyName: true } },
         },
       },
@@ -44,7 +44,7 @@ export default async function LandingImages() {
             const src = `/api/offer-images/${i.offerId}?v=${i.updatedAt.getTime()}`;
             return (
               <li key={i.offerId} className="flex flex-col gap-2 rounded-lg border border-border bg-surface p-3">
-                <a href={src} target="_blank" rel="noopener" className="product-tile block aspect-square rounded-md" style={toneStyle(categoryTone(i.offer.product.category))}>
+                <a href={src} target="_blank" rel="noopener" className="product-tile block aspect-square rounded-md" style={toneStyle(categoryTone(i.offer.product.category, i.offer.product.storage))}>
                   <img src={src} alt={i.offer.product.name} className="size-full object-contain p-3" />
                 </a>
                 <p className="text-sm font-medium">{i.offer.supplierProductName ?? i.offer.product.name}</p>

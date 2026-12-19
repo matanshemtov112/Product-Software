@@ -399,20 +399,32 @@ model SupplierCategory {
 
 // מוצר קנוני: מה שהלקוח מחפש ושם בסל. הצעות הספקים ממופות אליו.
 model Product {
-  id            String          @id @default(cuid())
-  name          String          @unique
-  categoryId    String
-  category      Category        @relation(fields: [categoryId], references: [id])
-  unit          Unit
-  spec          String?
+  id              String          @id @default(cuid())
+  name            String          @unique
+  categoryId      String
+  category        Category        @relation(fields: [categoryId], references: [id])
+  unit            Unit
+  spec            String?
   /// שמות נוספים לאותו מוצר, לחיפוש (למשל "שמן לפתית" ל"שמן קנולה")
-  aliases       String[]        @default([])
+  aliases         String[]        @default([])
   /// מוצר שספק הוסיף ועדיין לא נבדק מול הקטלוג (כפילויות, שם, יחידה)
-  pendingReview Boolean         @default(false)
-  demandSignals DemandSignal[]
-  offers        SupplierOffer[]
-  basketItems   BasketItem[]
-  alerts        PriceAlert[]
+  pendingReview   Boolean         @default(false)
+  /// איך שומרים את המוצר. "קפואים" הוא תצוגה של כל המוצרים הקפואים, לא קטגוריה (2026-12-19)
+  storage         Storage?
+  /// תגיות קבועות מתוך PRODUCT_TAGS (src/lib/product-tags.ts): טבעוני, ללא גלוטן...
+  tags            String[]        @default([])
+  /// ספק שלא מצא סוג מתאים כתב כאן איזה סוג חסר; המנהל רואה את זה בבדיקת המוצר
+  categoryRequest String?
+  demandSignals   DemandSignal[]
+  offers          SupplierOffer[]
+  basketItems     BasketItem[]
+  alerts          PriceAlert[]
+}
+
+enum Storage {
+  DRY
+  CHILLED
+  FROZEN
 }
 
 model SupplierOffer {
@@ -494,17 +506,17 @@ model OfferChange {
 
 // תמונת מוצר של ספק. נשמרת במסד בגודל מוקטן, בטבלה נפרדת כדי שהרשימות לא יטענו את הקובץ.
 model OfferImage {
-  offerId     String        @id
-  offer       SupplierOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
-  data        Bytes
-  contentType String
+  offerId          String        @id
+  offer            SupplierOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  data             Bytes
+  contentType      String
   // תמונה שנבחרה ממאגר פתוח ברשת: הדף שלה במאגר והקרדיט שהרישיון דורש
-  sourceUrl   String?
-  credit      String?
+  sourceUrl        String?
+  credit           String?
   // הספק אישר להשתמש בתמונה גם בפס המוצרים במסך הכניסה של האתר (רק לתמונה שהוא העלה בעצמו)
-  landingConsent   Boolean   @default(false)
+  landingConsent   Boolean       @default(false)
   landingConsentAt DateTime?
-  updatedAt   DateTime      @updatedAt
+  updatedAt        DateTime      @updatedAt
 }
 
 // מדרגת מחיר לפי היקף חודשי אצל אותו ספק.
