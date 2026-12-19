@@ -7,7 +7,7 @@
 export const MARQUEE_PRODUCTS: { file: string; name: string }[] = [
   { file: "soy-oil", name: "שמן סויה, ג׳ריקן" },
   { file: "sugar", name: "סוכר לבן" },
-  { file: "kraft-box", name: "קופסת טייק אווי חומה" },
+  { file: "kraft-box", name: "קופסא BIO 1" },
   { file: "steak", name: "סטייק" },
   { file: "vodka", name: "וודקה" },
   { file: "plum-sauce", name: "רוטב שזיפים" },
@@ -31,7 +31,7 @@ export const MARQUEE_PRODUCTS: { file: string; name: string }[] = [
   { file: "chicken-breast", name: "חזה עוף" },
   { file: "dish-paste", name: "משחת כלים" },
   { file: "demerara-sugar", name: "סוכר חום דמררה" },
-  { file: "white-box", name: "קופסת טייק אווי לבנה" },
+  { file: "white-box", name: "קופסאת מטוגנים" },
 ];
 
 export function ProductMarquee({ size = "lg", title }: { size?: "sm" | "lg"; title: string }) {
@@ -53,7 +53,9 @@ export function ProductMarquee({ size = "lg", title }: { size?: "sm" | "lg"; tit
                 <img
                   src={`/landing/products/${p.file}.webp`}
                   alt=""
-                  loading="lazy"
+                  loading="eager"
+                  decoding="async"
+                  draggable={false}
                   className="size-full object-contain drop-shadow-[0_6px_8px_rgba(0,0,0,0.35)]"
                 />
               </div>
