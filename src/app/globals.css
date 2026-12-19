@@ -242,3 +242,9 @@ input[type="number"] {
 .leaflet-container.leaflet-container .leaflet-control button {
   font-family: inherit;
 }
+
+/* דף הבית: המשפט מתחת לטופס הכניסה מתחלף לפי "אני עסק" / "אני ספק" */
+[data-login-scope][data-kind="customer"] .kind-supplier,
+[data-login-scope][data-kind="supplier"] .kind-customer {
+  display: none;
+}
