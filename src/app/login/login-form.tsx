@@ -73,7 +73,7 @@ export function LoginForm({ initialKind, compact = false }: { initialKind: Accou
         disabled={pending}
         className="rounded-full bg-accent px-5 py-3.5 text-sm font-medium text-accent-ink disabled:opacity-60"
       >
-        {pending ? "נכנסים…" : kind === "supplier" ? "כניסה לאזור הספק" : "כניסה לאזור המסעדה"}
+        {pending ? "נכנסים…" : kind === "supplier" ? "כניסה לאזור הספק" : "כניסה לאזור העסק"}
       </button>
       {!compact && (
         <div className="flex items-center gap-3 text-xs text-muted">
