@@ -5,6 +5,7 @@ import { categoryTree, selectableCategories } from "@/lib/categories";
 import { domainCategoryIds, supplierForUser } from "@/lib/supplier/catalog";
 import { ProductForm } from "../product-form";
 import { effectiveKosher, kosherText } from "@/lib/kosher";
+import type { CategoryPlace, MarketProduct } from "@/lib/product-tags";
 
 export default async function NewProductPage({
   searchParams,
@@ -32,8 +33,8 @@ export default async function NewProductPage({
     : null;
   // ספק רואה רק את סוגי המוצרים והמוצרים מהתחומים שבחר
   const domains = await domainCategoryIds(supplier);
-  const [categories, catalog] = await Promise.all([
-    categoryTree().then((tree) => selectableCategories(tree, domains)),
+  const [tree, catalog, all] = await Promise.all([
+    categoryTree(),
     db.product.findMany({
       where: {
         pendingReview: false,
@@ -43,7 +44,42 @@ export default async function NewProductPage({
       orderBy: { name: "asc" },
       select: { name: true, categoryId: true, unit: true },
     }),
+    // כל המוצרים של כל הספקים: לאיזו קטגוריה ספקים אחרים שייכו מוצרים קפואים דומים
+    db.product.findMany({
+      where: { pendingReview: false },
+      select: {
+        name: true,
+        categoryId: true,
+        storage: true,
+        offers: {
+          where: { archivedAt: null, supplierId: { not: supplier.id } },
+          select: { supplierId: true },
+        },
+      },
+    }),
   ]);
+  const categories = selectableCategories(tree, domains);
+  // מספור ספקים פנימי, כדי לא לשלוח לדפדפן מזהים של ספקים אחרים
+  const supplierNo = new Map<string, number>();
+  const market: MarketProduct[] = all.map((p) => ({
+    name: p.name,
+    categoryId: p.categoryId,
+    storage: p.storage,
+    suppliers: [
+      ...new Set(
+        p.offers.map((o) => {
+          if (!supplierNo.has(o.supplierId))
+            supplierNo.set(o.supplierId, supplierNo.size);
+          return supplierNo.get(o.supplierId)!;
+        }),
+      ),
+    ],
+  }));
+  const places: CategoryPlace[] = tree.flatMap((d) =>
+    d.children.length
+      ? d.children.map((c) => ({ ...c, department: d.name }))
+      : [{ id: d.id, name: d.name, department: d.name }],
+  );
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -78,6 +114,8 @@ export default async function NewProductPage({
           }}
           categories={categories}
           catalog={catalog}
+          market={market}
+          places={places}
           tiers={supplier.priceTiers}
           imageSuggestions={!supplier.isManufacturer}
         />
