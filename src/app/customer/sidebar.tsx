@@ -172,6 +172,11 @@ export function CustomerSidebar({
               </Link>
             </li>
             <li>
+              <Link href="/account/privacy" className={item(pathname === "/account/privacy")}>
+                המידע שלי
+              </Link>
+            </li>
+            <li>
               <Link href="/customer/team" className={item(pathname === "/customer/team")}>
                 משתמשים
               </Link>

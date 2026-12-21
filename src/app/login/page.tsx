@@ -36,6 +36,11 @@ export default async function LoginPage({
           יצאתם מהחשבון בכל המכשירים.
         </p>
       )}
+      {out === "deletion" && (
+        <p role="status" className="rounded-md border border-border bg-surface px-3 py-2 text-sm">
+          קיבלנו את הבקשה למחוק את החשבון, והוא יימחק סופית בעוד 30 יום. התחרטתם? פשוט היכנסו שוב ובטלו את המחיקה.
+        </p>
+      )}
       {session && (
         <div role="status" className="flex flex-col gap-2 rounded-md border border-border bg-surface px-3 py-2 text-sm">
           <p>

@@ -32,6 +32,7 @@ export default async function SupplierInquiry({ params }: { params: Promise<{ id
         include: {
           region: true,
           users: {
+            where: { deletedAt: null },
             select: { name: true, email: true, phone: true },
             orderBy: [{ isManager: "desc" }, { createdAt: "asc" }],
             take: 1,

@@ -1,3 +1,4 @@
+import { accountGate } from "@/lib/legal/gate";
 import { closeUnanswered } from "@/lib/inquiry-deadlines";
 import { requireRole } from "@/lib/auth/current";
 import { kickNotificationJobs } from "@/lib/notify/jobs";
@@ -17,6 +18,8 @@ export const dynamic = "force-dynamic";
 
 export default async function CustomerLayout({ children }: { children: React.ReactNode }) {
   const session = await requireRole("CUSTOMER");
+  // חשבון שמחכה למחיקה, או תנאים שעוד לא אושרו בגרסה הנוכחית: קודם המסך המתאים
+  await accountGate(session.userId);
   kickNotificationJobs();
   const customer = await customerForUser(session.userId);
   // פניות שהספק לא ענה עליהן תוך 3 ימים נסגרות, והלקוח רואה את זה

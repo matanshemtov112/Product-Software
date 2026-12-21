@@ -33,8 +33,10 @@ export interface OutgoingEmail {
 export const redactAccountLinks = (text: string) => text.replace(/(\/reset-password\?t=)[^\s]+/g, "$1[מוסתר]");
 
 export async function queueEmails(emails: OutgoingEmail[]) {
-  if (emails.length === 0) return;
-  await db.emailMessage.createMany({ data: emails });
+  // חשבון שנמחק: הכתובת הוחלפה בכתובת שלא קיימת, ואין למי לשלוח
+  const deliverable = emails.filter((e) => !e.to.endsWith("@deleted.invalid"));
+  if (deliverable.length === 0) return;
+  await db.emailMessage.createMany({ data: deliverable });
 }
 
 async function sendOne(to: string, subject: string, text: string, unsubscribeUrl: string | null) {

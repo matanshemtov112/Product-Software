@@ -7,6 +7,7 @@ import { appUrl, deliverQueued, queueEmails, type OutgoingEmail } from "@/lib/em
 import { closeUnanswered, remindUnanswered } from "@/lib/inquiry-deadlines";
 import { OPEN_INQUIRY } from "@/lib/inquiries";
 import { israelDay, notify, type NewNotification } from "@/lib/notifications";
+import { runRetention } from "@/lib/privacy/retention";
 import { supplierMarket } from "@/lib/supplier/market-load";
 import { CATEGORIES, CATEGORY_LABEL, FREQUENCY_LABEL, effectivePref } from "./categories";
 import { STALE_PRICE_DAYS } from "./limits";
@@ -58,6 +59,8 @@ async function claim(key: string) {
  */
 export async function runNotificationJobs(now = new Date(), { force = false } = {}) {
   if (!force && !(await claim(`job:${israelDay(now)}:${israelClock(now).hour}`))) return false;
+  // מחיקת מידע ישן לפי זמני השמירה ומחיקה סופית של חשבונות: פעם ביום
+  if (force || (await claim(`privacy:${israelDay(now)}`))) await runRetention(now);
   await deadlines(now);
   await notify([
     ...(await expiringOffers(now)),
