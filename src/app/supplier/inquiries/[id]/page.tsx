@@ -87,7 +87,14 @@ export default async function SupplierInquiry({ params }: { params: Promise<{ id
           → כל הפניות
         </Link>
         <p className="text-sm font-medium text-accent-text">פנייה מלקוח חדש</p>
-        <h1 className="text-2xl font-bold">{customer.businessName}</h1>
+        <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold">
+          {customer.businessName}
+          {customer.verifiedAt ? (
+            <span className="rounded bg-good-soft px-2 py-0.5 text-sm font-medium text-good">עסק מאומת ✓</span>
+          ) : (
+            <span className="rounded bg-background px-2 py-0.5 text-sm font-normal text-muted">עסק טרם אומת</span>
+          )}
+        </h1>
         <p className="text-sm text-muted">
           {customer.businessType} · {customer.city} · {customer.region.name} ·{" "}
           {inquiry.createdAt.toLocaleDateString("he-IL")}

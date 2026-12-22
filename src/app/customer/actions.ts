@@ -1,4 +1,9 @@
 "use server";
+import { detectDocType, MAX_DOC_BYTES } from "@/lib/verification";
+import { limitMessage, overLimit } from "@/lib/rate-limit-guard";
+import { after } from "next/server";
+import { checkCustomerRegistrySafe } from "@/lib/customer/business-verification";
+import { PACK_UNIT_LABEL, parseQuantityUnit, toBaseQuantity, type QuantityUnitKey } from "@/lib/customer/quantity-unit";
 import { pageStale, SEND_WINDOW_HOURS } from "@/lib/quote-validity";
 
 import { closeUnanswered } from "@/lib/inquiry-deadlines";
@@ -144,6 +149,8 @@ export async function saveCompanyNumber(_: FormState, form: FormData): Promise<F
     targetId: customer.id,
     details: { companyNumber: value },
   });
+  // חברה בע״מ: בדיקה ברשם החברות אחרי התשובה, בלי לעכב
+  after(() => checkCustomerRegistrySafe(customer.id));
   revalidatePath("/customer", "layout");
   return { saved: true };
 }
@@ -189,17 +196,35 @@ export async function saveBasket(_: FormState, form: FormData): Promise<FormStat
     monthlyQuantity: number;
     currentUnitPriceAgorot: number | null;
     preferredBrand: string | null;
+    quantityUnit: QuantityUnitKey;
+    unitsPerPack: number | null;
   }[] = [];
   for (const p of products) {
-    const quantity = Number(form.get(`quantity_${p.id}`));
-    if (!Number.isFinite(quantity) || quantity <= 0) return { error: `נא למלא כמות חודשית ל"${p.name}"` };
+    const typed = Number(form.get(`quantity_${p.id}`));
+    if (!Number.isFinite(typed) || typed <= 0) return { error: `נא למלא כמות חודשית ל"${p.name}"` };
+    // כמות בקרטונים או במשטחים מומרת ליחידות בסיס לפי הגודל שהלקוח הזין
+    const quantityUnit = parseQuantityUnit(form.get(`qunit_${p.id}`));
+    const perPackRaw = Number(form.get(`perpack_${p.id}`));
+    const unitsPerPack = quantityUnit === "BASE" ? null : perPackRaw;
+    const quantity = toBaseQuantity(typed, quantityUnit, unitsPerPack);
+    if (quantity === null)
+      return {
+        error: `נא למלא כמה יחידות יש ב${PACK_UNIT_LABEL[quantityUnit as "CARTON" | "PALLET"]} של "${p.name}"`,
+      };
     const price = parseShekels(form.get(`price_${p.id}`));
     // מותג שהלקוח רוצה דווקא; ריק = כל מותג
     const brand =
       String(form.get(`brand_${p.id}`) ?? "")
         .trim()
         .slice(0, 60) || null;
-    items.push({ productId: p.id, monthlyQuantity: quantity, currentUnitPriceAgorot: price, preferredBrand: brand });
+    items.push({
+      productId: p.id,
+      monthlyQuantity: quantity,
+      currentUnitPriceAgorot: price,
+      preferredBrand: brand,
+      quantityUnit,
+      unitsPerPack,
+    });
   }
   if (items.length === 0) return { error: "נא לבחור לפחות מוצר אחד" };
 
@@ -509,4 +534,45 @@ export async function sendDealInquiry(_: FormState, form: FormData): Promise<For
   });
   revalidatePath("/customer", "layout");
   redirect(`/customer/inquiries/${inquiry.id}?sent=1`);
+}
+
+/** תעודת עוסק מורשה / תעודת התאגדות לאימות העסק. תעודה חדשה מחליפה את הקודמת וחוזרת לבדיקה */
+export async function uploadBusinessDocument(
+  _: FormState,
+  form: FormData,
+): Promise<FormState & { saved?: boolean }> {
+  const session = await requireRole("CUSTOMER");
+  const customer = await customerForUser(session.userId);
+  if (!(await isManager(session.userId))) return { error: "רק מנהל העסק יכול להעלות תעודה" };
+  if (customer.verifiedAt) return { error: "העסק כבר מאומת" };
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "נא לבחור קובץ" };
+  if (await overLimit("documentUploads", customer.id)) return { error: limitMessage("documentUploads") };
+  if (file.size > MAX_DOC_BYTES) return { error: "הקובץ גדול מדי (עד 5MB)" };
+  const data = Buffer.from(await file.arrayBuffer());
+  const contentType = detectDocType(data);
+  if (!contentType) return { error: "אפשר להעלות PDF, JPG או PNG" };
+  const fields = {
+    fileName: file.name.slice(0, 120) || "תעודה",
+    data,
+    contentType,
+    size: file.size,
+    status: "PENDING" as const,
+    rejectReason: null,
+    reviewedAt: null,
+  };
+  await db.customerDocument.upsert({
+    where: { customerId: customer.id },
+    create: { customerId: customer.id, ...fields },
+    update: fields,
+  });
+  await audit({
+    action: "business.document",
+    targetType: "customer",
+    targetId: customer.id,
+    details: { file: fields.fileName },
+  });
+  revalidatePath("/customer", "layout");
+  revalidatePath("/admin", "layout");
+  return { saved: true };
 }

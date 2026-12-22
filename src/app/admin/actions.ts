@@ -18,6 +18,7 @@ import { syncViolationStage } from "@/lib/price-violations-sync";
 import { notify, notifyPriceChange } from "@/lib/notifications";
 import { closeOpenPrices, lockOffer } from "@/lib/supplier/prices";
 import { decideDispute } from "@/lib/leads";
+import { checkCustomerRegistry } from "@/lib/customer/business-verification";
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
@@ -611,4 +612,70 @@ export async function decideLeadDispute(form: FormData) {
     },
   ]);
   revalidatePath("/admin", "layout");
+}
+
+/**
+ * אימות מסעדה: אישור או דחייה של תעודת העוסק, אישור ידני (למשל אחרי בדיקה ברשם החברות),
+ * ביטול אימות, או בדיקה חוזרת ברשם החברות
+ */
+export async function decideCustomerVerification(form: FormData) {
+  await adminAction();
+  const customerId = str(form, "customerId");
+  const decision = str(form, "decision");
+  const reason = str(form, "reason").slice(0, 200) || null;
+  const customer = await db.customer.findUnique({
+    where: { id: customerId },
+    select: { id: true, verifiedAt: true, document: { select: { id: true } } },
+  });
+  if (!customer) return;
+  const now = new Date();
+  if (decision === "RECHECK") {
+    const r = await checkCustomerRegistry(customerId, now);
+    await audit({
+      action: "business.registry_check",
+      targetType: "customer",
+      targetId: customerId,
+      details: { result: r?.kind ?? "אין ח.פ." },
+    });
+  } else if (decision === "APPROVE_DOC" || decision === "REJECT_DOC") {
+    if (!customer.document) return;
+    const approved = decision === "APPROVE_DOC";
+    await db.customerDocument.update({
+      where: { id: customer.document.id },
+      data: {
+        status: approved ? "APPROVED" : "REJECTED",
+        rejectReason: approved ? null : (reason ?? "התעודה לא קריאה או לא תואמת לפרטי העסק"),
+        reviewedAt: now,
+      },
+    });
+    if (approved && !customer.verifiedAt) {
+      await db.customer.update({ where: { id: customerId }, data: { verifiedAt: now, verifiedBy: "DOCUMENT" } });
+    }
+    await notify([
+      {
+        customerId,
+        kind: "VERIFICATION",
+        title: approved ? "העסק שלכם אומת ✓" : "תעודת העוסק לא אושרה",
+        body: approved
+          ? "הספקים יראו \"עסק מאומת ✓\" בפניות שלכם."
+          : (reason ?? "התעודה לא קריאה או לא תואמת לפרטי העסק. אפשר להעלות תעודה מעודכנת."),
+        href: "/customer/profile#verification",
+      },
+    ]);
+    await audit({
+      action: approved ? "business.document_approved" : "business.document_rejected",
+      targetType: "customer",
+      targetId: customerId,
+      details: { reason },
+    });
+  } else if (decision === "VERIFY") {
+    if (customer.verifiedAt) return;
+    await db.customer.update({ where: { id: customerId }, data: { verifiedAt: now, verifiedBy: "ADMIN" } });
+    await audit({ action: "business.verified", targetType: "customer", targetId: customerId, details: { by: "אדמין" } });
+  } else if (decision === "UNVERIFY") {
+    await db.customer.update({ where: { id: customerId }, data: { verifiedAt: null, verifiedBy: null } });
+    await audit({ action: "business.unverified", targetType: "customer", targetId: customerId, details: { reason } });
+  }
+  revalidatePath("/admin", "layout");
+  revalidatePath("/customer", "layout");
 }

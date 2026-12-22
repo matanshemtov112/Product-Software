@@ -9,6 +9,12 @@ import { normalize, searchItems } from "@/lib/search";
 import { QuantityInput } from "@/components/quantity-input";
 import { saveBasket } from "../actions";
 import { CATEGORY_TREE } from "@/lib/category-tree";
+import {
+  PACK_UNIT_LABEL,
+  PACK_UNIT_PLURAL,
+  toBaseQuantity,
+  type QuantityUnitKey,
+} from "@/lib/customer/quantity-unit";
 
 export interface CatalogItem {
   id: string;
@@ -28,6 +34,8 @@ export interface CatalogItem {
   brands?: string[];
   /** אחסון ותגיות לחיפוש: "קפואים", "טבעוני" */
   tags?: string[];
+  /** גודל הקרטון הנפוץ אצל הספקים, ביחידות בסיס; הצעה ראשונה כשהלקוח סופר בקרטונים */
+  cartonSize?: number;
 }
 
 const searchFields = (p: CatalogItem) => ({
@@ -51,7 +59,14 @@ export interface BuilderRow {
   included: boolean;
   /** מותג שהלקוח רוצה דווקא; ריק = כל מותג */
   brand?: string;
+  /** באיזו יחידה הכמות: יחידה (ק״ג/ליטר/יחידה), קרטון או משטח */
+  quantityUnit?: QuantityUnitKey;
+  /** כמה יחידות בסיס בקרטון או במשטח */
+  unitsPerPack?: string;
 }
+
+const fmt = (n: number) =>
+  n.toLocaleString("he-IL", { maximumFractionDigits: 2 });
 
 /**
  * בניית סל: מוצרים, כמות חודשית ומחיר נוכחי.
@@ -276,7 +291,7 @@ export function BasketBuilder({
                 <li
                   key={r.productId}
                   hidden={!visible.has(r.productId)}
-                  className={`flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-4 ${r.included ? "" : "opacity-60"}`}
+                  className={`flex flex-col gap-2 p-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 ${r.included ? "" : "opacity-60"}`}
                 >
                   <label className="flex min-w-0 flex-1 items-center gap-2">
                     {checklist && (
@@ -322,8 +337,31 @@ export function BasketBuilder({
                         aria-label={`כמות חודשית של ${p.name}`}
                         inputClassName="w-24 rounded-md border border-border bg-surface px-2 py-1.5 outline-none focus:border-accent sm:w-28"
                       />
-                      <span className="w-10 text-muted sm:w-12">{unit}</span>
                     </label>
+                    <select
+                      name={r.included ? `qunit_${r.productId}` : undefined}
+                      value={r.quantityUnit ?? "BASE"}
+                      onChange={(e) => {
+                        const next = e.target.value as QuantityUnitKey;
+                        update(r.productId, {
+                          quantityUnit: next,
+                          // קרטון: מציעים את גודל הקרטון הנפוץ אצל הספקים; משטח: הלקוח ממלא
+                          unitsPerPack:
+                            next === "CARTON" && p.cartonSize
+                              ? String(p.cartonSize)
+                              : next === (r.quantityUnit ?? "BASE")
+                                ? r.unitsPerPack
+                                : "",
+                        });
+                      }}
+                      disabled={!r.included && !checklist}
+                      aria-label={`יחידת הכמות של ${p.name}`}
+                      className="rounded-md border border-border bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
+                    >
+                      <option value="BASE">{unit}</option>
+                      <option value="CARTON">קרטון</option>
+                      <option value="PALLET">משטח</option>
+                    </select>
                     <label className="flex items-center gap-1.5 text-sm">
                       <span className="text-muted">₪</span>
                       <input
@@ -375,6 +413,17 @@ export function BasketBuilder({
                       </button>
                     )}
                   </div>
+                  {r.quantityUnit && r.quantityUnit !== "BASE" && (
+                      <PackSize
+                        row={r}
+                        unit={unit}
+                        productName={p.name}
+                        packUnit={r.quantityUnit}
+                        onValue={(v) =>
+                          update(r.productId, { unitsPerPack: v })
+                        }
+                      />
+                    )}
                 </li>
               );
             })}
@@ -499,5 +548,49 @@ export function BasketBuilder({
         <SubmitButton pending={pending}>{submitLabel}</SubmitButton>
       </div>
     </ActionForm>
+  );
+}
+
+/** כמה יחידות בקרטון או במשטח, ומה זה יוצא בחודש ביחידות בסיס */
+function PackSize({
+  row,
+  unit,
+  productName,
+  packUnit,
+  onValue,
+}: {
+  row: BuilderRow;
+  unit: string;
+  productName: string;
+  packUnit: Exclude<QuantityUnitKey, "BASE">;
+  onValue: (value: string) => void;
+}) {
+  const base = toBaseQuantity(
+    Number(row.quantity),
+    packUnit,
+    Number(row.unitsPerPack) || null,
+  );
+  return (
+    <span className="flex basis-full flex-wrap items-center gap-1.5 text-sm sm:justify-end">
+      <input
+        name={row.included ? `perpack_${row.productId}` : undefined}
+        type="number"
+        inputMode="decimal"
+        min="0"
+        step="any"
+        value={row.unitsPerPack ?? ""}
+        onChange={(e) => onValue(e.target.value)}
+        required={row.included}
+        placeholder="כמה"
+        aria-label={`כמה ${unit} יש ב${PACK_UNIT_LABEL[packUnit]} של ${productName}`}
+        className="w-20 rounded-md border border-border bg-surface px-2 py-1.5 outline-none focus:border-accent"
+        dir="ltr"
+      />
+      <span className="text-muted">
+        {unit} ב{PACK_UNIT_LABEL[packUnit]}
+        {base !== null &&
+          ` · ${fmt(Number(row.quantity))} ${PACK_UNIT_PLURAL[packUnit]} = ${fmt(base)} ${unit} בחודש`}
+      </span>
+    </span>
   );
 }

@@ -38,7 +38,7 @@ export default async function SupplierLeads() {
     leadFunnel({ since, supplierId: supplier.id }),
     db.lead.findMany({
       where: { supplierId: supplier.id, createdAt: { gte: since } },
-      include: { customer: { select: { businessName: true, city: true } } },
+      include: { customer: { select: { businessName: true, city: true, verifiedAt: true } } },
       orderBy: { createdAt: "desc" },
     }),
     billableLeadsThisMonth(supplier.id, now),
@@ -132,6 +132,7 @@ export default async function SupplierLeads() {
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <Link href={`/supplier/inquiries/${l.inquiryId}`} className="font-medium hover:underline">
                     {l.customer.businessName}
+                    {l.customer.verifiedAt && <span className="ms-1 text-xs text-good">מאומת ✓</span>}
                   </Link>
                   <span className="text-xs text-muted">
                     {l.customer.city} · {l.createdAt.toLocaleDateString("he-IL")} · שווי סל {shekels(l.valueAgorot)} לחודש
