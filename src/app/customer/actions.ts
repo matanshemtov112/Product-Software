@@ -18,7 +18,7 @@ import {
   customerProfile,
   inquiryVerification,
 } from "@/lib/customer/profile";
-import { CONSENT_VERSION, createLead, leadGate } from "@/lib/leads";
+import { CONSENT_VERSION, createLead, leadGate, recordLeadEvent } from "@/lib/leads";
 import { analyzeBasket, customerForUser, getBasket } from "@/lib/customer/quotes";
 import { CUISINES } from "@/lib/customer/templates";
 import { VOLUME_RANGES } from "@/lib/customer/volume";
@@ -28,6 +28,7 @@ import { checkCustomerIdentity } from "@/lib/customer/identity";
 import { notify } from "@/lib/notifications";
 import { shekels } from "@/lib/format";
 import { db } from "@/lib/db";
+import { servingSupplierIds } from "@/lib/coverage";
 import { parseLocation } from "@/lib/location";
 import { audit } from "@/lib/audit";
 import { BLOCKED_MESSAGE, blockOf } from "@/lib/supplier-blocks";
@@ -46,6 +47,16 @@ async function currentCustomer() {
   const session = await requireRole("CUSTOMER");
   await requirePermission("buy", session.userId);
   return customerForUser(session.userId);
+}
+
+/** חלון הפנייה בדף הסל נפתח לספק: נספר במשפך שלו (בלי לשנות דבר אחר) */
+export async function inquiryWindowOpened(basketId: string, supplierId: string): Promise<void> {
+  const customer = await currentCustomer();
+  const basket = await db.basket.findFirst({ where: { id: basketId, customerId: customer.id }, select: { id: true } });
+  if (!basket || typeof supplierId !== "string" || !supplierId) return;
+  // רק ספק שמגיע לעסק, כדי שלא אפשר יהיה לנפח את המשפך של ספק אחר
+  if (!(await servingSupplierIds(customer)).includes(supplierId)) return;
+  await recordLeadEvent({ kind: "FORM_OPENED", supplierId, customerId: customer.id, basketId: basket.id });
 }
 
 /** הגדרה ראשונה: סוג המסעדה */

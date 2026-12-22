@@ -25,6 +25,17 @@ import { ANONYMOUS_NOTE, supplierNamer } from "@/lib/customer/anonymity";
 import { shekels, UNIT_LABEL } from "@/lib/format";
 import { deleteBasket, recordCheck } from "../../actions";
 import { DeleteBasketButton } from "./delete-button";
+import { SendInquiryDialog, type DialogSupplier } from "./send-inquiry-dialog";
+import {
+  basketInquirySuppliers,
+  basketLimitReached,
+  BASKET_LIMIT_MESSAGE,
+  customerProfile,
+  inquiryVerification,
+} from "@/lib/customer/profile";
+import { CONSENT_TEXT, leadGate } from "@/lib/leads";
+import { OPEN_INQUIRY } from "@/lib/inquiries";
+import { seenQuote } from "@/lib/quote-changes";
 import { ConfirmForm } from "@/components/confirm-form";
 import { db } from "@/lib/db";
 import { retentionEnd } from "@/lib/invoices/retention";
@@ -215,6 +226,46 @@ export default async function BasketPage({
   // יש בהשוואה ספק שהעסק עוד לא פנה אליו (ולכן מוצג בלי שם)
   const anonymousShown =
     rows.some((r) => !namer.known(r.supplierId)) || analysis.belowMinimum.some((b) => !namer.known(b.supplierId));
+  // חלון "שליחת פנייה לספק" בראש הדף: הספקים מההשוואה, המומלץ ראשון, ומה מונע שליחה לכל אחד
+  const [profile, verification, usedSuppliers, openInquiries] = await Promise.all([
+    customerProfile(customer.id, basket),
+    inquiryVerification(customer, session.userId),
+    basketInquirySuppliers(basket.id),
+    db.negotiationRequest.findMany({
+      where: { customerId: customer.id, status: { in: OPEN_INQUIRY } },
+      select: { supplierId: true },
+    }),
+  ]);
+  const openWith = new Set(openInquiries.map((o) => o.supplierId));
+  const recommendedId = plan?.suppliers[0]?.supplierId ?? null;
+  const dialogRows = [...rows]
+    .sort(
+      (a, b) =>
+        Number(b.supplierId === recommendedId) - Number(a.supplierId === recommendedId) ||
+        b.snapshot.lines.length - a.snapshot.lines.length ||
+        a.quote.share.totalAgorot - b.quote.share.totalAgorot,
+    )
+    .slice(0, 6);
+  const dialogSuppliers: DialogSupplier[] = await Promise.all(
+    dialogRows.map(async (r) => {
+      const gate = await leadGate(r.supplierId, r.snapshot.totalAgorot);
+      const blocked = openWith.has(r.supplierId)
+        ? "כבר שלחתם לספק הזה פנייה, והיא ממתינה לתשובה"
+        : basketLimitReached(usedSuppliers, r.supplierId)
+          ? BASKET_LIMIT_MESSAGE
+          : gate.ok
+            ? null
+            : gate.reason;
+      return {
+        supplierId: r.supplierId,
+        name: r.supplierName,
+        totalAgorot: r.quote.share.totalAgorot,
+        covered: r.snapshot.lines.length,
+        seen: seenQuote(r.snapshot.lines, r.snapshot.totalAgorot),
+        blocked,
+      };
+    }),
+  );
   const sections = [
     comparison && lastRun ? { id: "changes", label: "מה השתנה" } : null,
     { id: "options", label: "שלוש אפשרויות" },
@@ -240,7 +291,23 @@ export default async function BasketPage({
               : "מדרגות המחיר חושבו לפי הסל בלבד. אם אתם קונים יותר בחודש, עדכנו את היקף הרכש בעריכת הסל."}
           </p>
         </div>
-        <div data-needs="buy" className="flex items-center gap-4 text-sm">
+        <div data-needs="buy" className="flex flex-wrap items-center gap-4 text-sm">
+          <SendInquiryDialog
+            basketId={basket.id}
+            itemCount={basket.items.length}
+            suppliers={dialogSuppliers}
+            defaultSupplierId={recommendedId}
+            businessName={customer.businessName}
+            contact={{
+              address: profile.address ?? "",
+              contactName: profile.contactName ?? "",
+              phone: profile.phone ?? "",
+            }}
+            consentText={CONSENT_TEXT}
+            defaultMessage={`שלום, אנחנו ${customer.businessName} ומעוניינים לעבוד איתכם על הסל החודשי שלנו. נשמח שתיצרו קשר.`}
+            loadedAt={Date.now()}
+            verification={verification}
+          />
           <Link href={`/customer/baskets/${basket.id}/edit`} className="text-accent-text hover:underline">
             עריכת הסל
           </Link>
@@ -379,7 +446,9 @@ export default async function BasketPage({
                           <Delta agorot={c.afterAgorot! - c.beforeAgorot!} />
                         </>
                       )}
-                      {c.kind === "new" && <span className="text-accent-text">הצעה חדשה: {shekels(c.afterAgorot!)}</span>}
+                      {c.kind === "new" && (
+                        <span className="text-accent-text">הצעה חדשה: {shekels(c.afterAgorot!)}</span>
+                      )}
                       {c.kind === "gone" && <span className="text-muted">כבר לא מציע את המוצרים האלה</span>}
                     </span>
                   </li>
