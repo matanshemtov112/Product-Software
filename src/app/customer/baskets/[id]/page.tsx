@@ -21,6 +21,7 @@ import { recordSupplierViews } from "@/lib/supplier/stats";
 import { recordDemand } from "@/lib/supplier/demand";
 import { RESTRICTED_NOTE, restrictedProductIds } from "@/lib/buying-account";
 import { analyzeBasket, customerForUser, getBasket, paidComparison } from "@/lib/customer/quotes";
+import { ANONYMOUS_NOTE, supplierNamer } from "@/lib/customer/anonymity";
 import { shekels, UNIT_LABEL } from "@/lib/format";
 import { deleteBasket, recordCheck } from "../../actions";
 import { DeleteBasketButton } from "./delete-button";
@@ -66,13 +67,14 @@ export default async function BasketPage({
   const session = await requireRole("CUSTOMER");
   const customer = await customerForUser(session.userId);
   // הסל והניתוח נטענים במקביל; ניתוח של סל שאינו של הלקוח (או שלא קיים) לא מוצג לעולם
-  const [basket, analysis, invoice] = await Promise.all([
+  const [basket, analysis, invoice, namer] = await Promise.all([
     getBasket(customer.id, id),
     analyzeBasket(id).catch(() => null),
     db.invoice.findFirst({
       where: { basketId: id, customerId: customer.id },
       select: { id: true, createdAt: true },
     }),
+    supplierNamer(customer.id),
   ]);
   if (!basket || !analysis) notFound();
   const restricted = await restrictedProductIds(customer.id);
@@ -108,9 +110,12 @@ export default async function BasketPage({
     lastRun && isCheckSnapshot(lastRun.result) && !checked
       ? compareChecks(lastRun.result, checkSnapshot(analysis))
       : null;
+  // בבדיקות ישנות נשמר השם האמיתי: מעבירים אותו שוב דרך השמות, כדי שספק שלא פניתם אליו יישאר "ספק א׳"
   const comparison = compared && {
     ...compared,
-    changes: compared.changes.filter((c) => !blocked.has(c.supplierId)),
+    changes: compared.changes
+      .filter((c) => !blocked.has(c.supplierId))
+      .map((c) => ({ ...c, name: namer.name(c.supplierId, c.name) })),
   };
   const current = basket.currentSupplierId ? rows.find((r) => r.supplierId === basket.currentSupplierId) : undefined;
   const responses = await responseStats(rows.map((r) => r.supplierId));
@@ -207,6 +212,9 @@ export default async function BasketPage({
             against: `מול ${current.supplierName}`,
           }
         : null;
+  // יש בהשוואה ספק שהעסק עוד לא פנה אליו (ולכן מוצג בלי שם)
+  const anonymousShown =
+    rows.some((r) => !namer.known(r.supplierId)) || analysis.belowMinimum.some((b) => !namer.known(b.supplierId));
   const sections = [
     comparison && lastRun ? { id: "changes", label: "מה השתנה" } : null,
     { id: "options", label: "שלוש אפשרויות" },
@@ -324,10 +332,11 @@ export default async function BasketPage({
                 <SendToSupplierLink
                   key={s.supplierId}
                   href={`/customer/baskets/${basket.id}/inquiry/${s.supplierId}`}
-                  label={`הודעה ל${s.supplierName}`}
+                  label={namer.known(s.supplierId) ? `הודעה ל${s.supplierName}` : `השאירו פנייה ל${s.supplierName}`}
                 />
               ))}
           </div>
+          {anonymousShown && <p className="mt-3 text-xs text-muted">{ANONYMOUS_NOTE}</p>}
         </section>
       )}
 

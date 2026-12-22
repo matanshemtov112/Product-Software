@@ -7,6 +7,7 @@ import { requireRole } from "@/lib/auth/current";
 import { supplierPriceList, suppliersServing } from "@/lib/customer/catalog";
 import { findCompetitors } from "@/lib/customer/competitors";
 import { customerForUser } from "@/lib/customer/quotes";
+import { ANONYMOUS_NOTE, supplierNamer } from "@/lib/customer/anonymity";
 import { shekels, UNIT_LABEL } from "@/lib/format";
 
 const domains = (s: { allCategories: boolean; categories: { category: { name: string } }[] }) =>
@@ -60,14 +61,17 @@ export default async function Competitors({ searchParams }: { searchParams: Prom
   const mine = current && (await supplierPriceList(current.id, customer.id));
   if (!current || !mine) notFound();
   const others = suppliers.filter((s) => s.id !== current.id);
-  const [lists, trust] = await Promise.all([
+  const [lists, trust, namer] = await Promise.all([
     Promise.all(others.map((s) => supplierPriceList(s.id, customer.id))),
     trustData(others.map((s) => s.id)),
+    supplierNamer(customer.id),
   ]);
+  // הספק שבחרתם מוצג בשמו; מתחרה שעוד לא פניתם אליו מוצג כ"ספק א׳"
   const competitors = findCompetitors(
     mine,
-    lists.filter((l) => l !== null),
+    lists.filter((l) => l !== null).map((l) => ({ ...l, name: namer.name(l.id, l.name) })),
   );
+  const anonymousShown = competitors.some((c) => !namer.known(c.supplierId));
   const info = new Map(others.map((s) => [s.id, s]));
 
   return (
@@ -82,6 +86,7 @@ export default async function Competitors({ searchParams }: { searchParams: Prom
             ? `${competitors.length} ספקים באזור שלכם מוכרים חלק מהמוצרים שלו. המחירים הם במדרגה הבסיסית, ללא מע״מ; המחיר שלכם בפועל תלוי בהיקף הקנייה החודשי.`
             : "לא מצאנו ספק אחר באזור שלכם שמוכר את אותם מוצרים."}
         </p>
+        {anonymousShown && <p className="text-sm text-muted">{ANONYMOUS_NOTE}</p>}
       </div>
 
       <div className="rounded-lg bg-accent-soft p-4 text-sm">

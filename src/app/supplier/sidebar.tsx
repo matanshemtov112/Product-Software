@@ -96,6 +96,11 @@ export function SupplierSidebar({
             </Link>
           </li>
           <li>
+            <Link href="/supplier/leads" className={item(pathname === "/supplier/leads")}>
+              הפניות שלי והחיובים
+            </Link>
+          </li>
+          <li>
             <Link href="/supplier/agreements" className={item(pathname.startsWith("/supplier/agreements"))}>
               <span>עסקאות</span>
               {agreements > 0 && <span className="text-xs text-muted">{agreements} בתוקף</span>}

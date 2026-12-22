@@ -17,7 +17,7 @@ import { isDealSnapshot } from "@/lib/customer/deals";
 import { customerForUser } from "@/lib/customer/quotes";
 import { db } from "@/lib/db";
 import { shekels } from "@/lib/format";
-import { isQuoteSnapshot } from "@/lib/inquiries";
+import { isCustomerProfile, isQuoteSnapshot, profileRows } from "@/lib/inquiries";
 import { notify } from "@/lib/notifications";
 import { canCancel, canDecide, inquiryStage, offerStageNote, ENDED_STAGES } from "@/lib/offer-status";
 import { paymentTermsLabel } from "@/lib/terms";
@@ -25,16 +25,18 @@ import { cancelInquiry, decideInquiry } from "../../offers/actions";
 import { GuaranteeBanner } from "@/components/guarantee-banner";
 import { FEEDBACK_TAGS, PROMISE_LABEL, starRatingsEnabled } from "@/lib/ratings/flags";
 import { OrderFeedbackForm } from "./order-feedback";
+import { shouldAskContact } from "@/lib/leads";
+import { answerContact } from "./contact-actions";
 
 export default async function CustomerInquiry({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ hold?: string }>;
+  searchParams: Promise<{ hold?: string; sent?: string; answered?: string }>;
 }) {
   const { id } = await params;
-  const { hold: holdResult } = await searchParams;
+  const { hold: holdResult, sent, answered } = await searchParams;
   const session = await requireRole("CUSTOMER");
   const customer = await customerForUser(session.userId);
   const inquiry = await db.negotiationRequest.findFirst({
@@ -88,6 +90,9 @@ export default async function CustomerInquiry({
         select: { answer: true },
       })
     : null;
+  // אחרי השליחה: שואלים אם הספק יצר קשר (לספירת הפניות שהספק מחויב עליהן)
+  const askContact = await shouldAskContact(inquiry.id);
+  // מסגרת אשראי מתבקשת רק כשהופעלה במפורש; כברירת מחדל עסקים לא מתבקשים לכרטיס
   const holdBefore =
     canDecide(stage) && holdsEnabled()
       ? holdAmountAgorot(inquiry.totalAgorot, await deliveriesFor(inquiry.basketId, inquiry.customerProfile))
@@ -106,6 +111,59 @@ export default async function CustomerInquiry({
         <p className="text-sm text-muted">נשלחה {inquiry.createdAt.toLocaleDateString("he-IL")} · המחירים ללא מע״מ</p>
       </div>
       <GuaranteeBanner side="CUSTOMER" inquiryId={inquiry.id} />
+
+      {sent && (
+        <p role="status" className="rounded-md bg-accent-soft px-4 py-3 text-sm">
+          הפנייה נשלחה ל{inquiry.supplier.companyName}. הספק קיבל את הפרטים שלכם ויחזור אליכם.
+        </p>
+      )}
+      {answered && (
+        <p role="status" className="rounded-md bg-accent-soft px-4 py-3 text-sm">
+          תודה על העדכון!
+        </p>
+      )}
+
+      {askContact && (
+        <Card title="הספק יצר איתכם קשר?">
+          <form action={answerContact} className="flex flex-wrap items-center gap-2">
+            <input type="hidden" name="id" value={inquiry.id} />
+            <button
+              type="submit"
+              name="contacted"
+              value="yes"
+              className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-white hover:opacity-90"
+            >
+              כן
+            </button>
+            <button
+              type="submit"
+              name="contacted"
+              value="no"
+              className="rounded-md border border-border px-4 py-2 text-sm hover:bg-background"
+            >
+              לא
+            </button>
+            <span className="text-xs text-muted">התשובה עוזרת לנו לוודא שהספקים חוזרים לעסקים שפונים אליהם.</span>
+          </form>
+        </Card>
+      )}
+
+      {(inquiry.supplier.contactPhone || inquiry.supplier.contactEmail) && (
+        <p className="rounded-md border border-border bg-surface px-4 py-3 text-sm">
+          הספק יחזור אליכם. אם תרצו לדבר איתו בעצמכם:{" "}
+          {inquiry.supplier.contactPhone && (
+            <a href={`tel:${inquiry.supplier.contactPhone}`} className="text-accent-text" dir="ltr">
+              {inquiry.supplier.contactPhone}
+            </a>
+          )}
+          {inquiry.supplier.contactPhone && inquiry.supplier.contactEmail && " · "}
+          {inquiry.supplier.contactEmail && (
+            <a href={`mailto:${inquiry.supplier.contactEmail}`} className="text-accent-text" dir="ltr">
+              {inquiry.supplier.contactEmail}
+            </a>
+          )}
+        </p>
+      )}
 
       {holdResult === "failed" && (
         <p role="alert" className="rounded-md border border-danger bg-[#fdecec] px-4 py-3 text-sm">
@@ -132,7 +190,7 @@ export default async function CustomerInquiry({
             {holdBefore && (
               <p className="basis-full text-xs text-muted">
                 בקבלת ההצעה תאשרו את ההזמנה הראשונה במסגרת אשראי של {shekels(holdBefore)} (כולל מע״מ). הכסף לא יורד,
-                והמסגרת משתחררת אחרי שההזמנה סופקה. כך הספק יודע שאתם רציניים, ורק אז מקבל את פרטי הקשר שלכם.
+                והמסגרת משתחררת אחרי שההזמנה סופקה. כך הספק יודע שאתם רציניים.
               </p>
             )}
             <OfferReasonAction
@@ -209,22 +267,6 @@ export default async function CustomerInquiry({
               <dd>{inquiry.repliedAt?.toLocaleDateString("he-IL")}</dd>
             </div>
           </dl>
-          {stage === "ACCEPTED" && (inquiry.supplier.contactPhone || inquiry.supplier.contactEmail) && (
-            <p className="mt-3 rounded-md bg-accent-soft px-3 py-2 text-sm">
-              ליצירת קשר עם הספק:{" "}
-              {inquiry.supplier.contactPhone && (
-                <a href={`tel:${inquiry.supplier.contactPhone}`} className="text-accent-text" dir="ltr">
-                  {inquiry.supplier.contactPhone}
-                </a>
-              )}
-              {inquiry.supplier.contactPhone && inquiry.supplier.contactEmail && " · "}
-              {inquiry.supplier.contactEmail && (
-                <a href={`mailto:${inquiry.supplier.contactEmail}`} className="text-accent-text" dir="ltr">
-                  {inquiry.supplier.contactEmail}
-                </a>
-              )}
-            </p>
-          )}
         </Card>
       )}
 
@@ -260,7 +302,20 @@ export default async function CustomerInquiry({
         )
       )}
 
-      <Card title="ההודעה ששלחתם">
+      {isCustomerProfile(inquiry.customerProfile) && (
+        <Card title="הפרטים שנשלחו לספק">
+          <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
+            {profileRows(inquiry.customerProfile).map(([label, value]) => (
+              <div key={label} className="flex gap-2">
+                <dt className="w-32 shrink-0 text-muted">{label}</dt>
+                <dd className="min-w-0 break-words">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+      )}
+
+      <Card title="ההערות ששלחתם">
         <p className="whitespace-pre-line text-sm">{inquiry.message}</p>
       </Card>
 

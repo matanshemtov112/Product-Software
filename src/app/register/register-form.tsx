@@ -94,6 +94,7 @@ export function RegisterForm({
               <option value="SERVICE">שירות קודם: מוכנים לשלם מעט יותר על אמינות</option>
             </Select>
           </Field>
+          <p className="text-sm text-muted">השימוש חינם לעסקים, ובלי כרטיס אשראי.</p>
         </>
       ) : (
         <>
@@ -103,7 +104,10 @@ export function RegisterForm({
           <Field label="ח.פ.">
             <Input name="companyNumber" inputMode="numeric" pattern="\d{9}" dir="ltr" required />
           </Field>
-          <p className="text-sm text-muted">ספק חדש מופיע בהשוואות רק אחרי אישור של צוות הפלטפורמה.</p>
+          <p className="text-sm text-muted">
+            ספק חדש מופיע בהשוואות רק אחרי אישור של צוות הפלטפורמה. ההצטרפות חינם; משלמים רק על פנייה מלקוח חדש, ועד
+            שנפרסם מחירים אין חיוב.
+          </p>
         </>
       )}
 
@@ -112,7 +116,7 @@ export function RegisterForm({
         <Link href="/privacy" target="_blank" className="text-accent-text underline">
           איך אנחנו משתמשים במידע
         </Link>
-        , כולל סטטיסטיקה מצטברת וחסויה לספקים על מוצרים מבוקשים, ואת{" "}
+        , כולל מה עובר לספק כשאתם שולחים לו פנייה וסטטיסטיקה מצטברת וחסויה לספקים על מוצרים מבוקשים, ואת{" "}
         <Link href="/cookies" target="_blank" className="text-accent-text underline">
           מדיניות העוגיות
         </Link>

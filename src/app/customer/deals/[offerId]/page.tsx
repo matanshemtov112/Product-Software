@@ -7,6 +7,7 @@ import { SaleMark } from "@/components/price-badge";
 import { requireRole } from "@/lib/auth/current";
 import { customerDeals } from "@/lib/customer/deals";
 import { customerForUser } from "@/lib/customer/quotes";
+import { ANONYMOUS_NOTE } from "@/lib/customer/anonymity";
 import { db } from "@/lib/db";
 import { shekels } from "@/lib/format";
 import { OPEN_INQUIRY } from "@/lib/inquiries";
@@ -86,13 +87,16 @@ export default async function DealPage({ params }: { params: Promise<{ offerId: 
               </Link>
             </p>
           ) : (
-            <DealInquiryForm
-              offerId={deal.offerId}
-              unitLabel={deal.unitLabel}
-              suggestedQuantity={String(suggested)}
-              deliveries={deliveries}
-              defaultMessage={`שלום, אנחנו ${customer.businessName} וראינו במערכת את המבצע שלכם על ${deal.productName}. נשמח לשמוע פרטים ולהתחיל לעבוד איתכם.`}
-            />
+            <>
+              {!deal.supplierKnown && <p className="mb-3 text-sm text-muted">{ANONYMOUS_NOTE}</p>}
+              <DealInquiryForm
+                offerId={deal.offerId}
+                unitLabel={deal.unitLabel}
+                suggestedQuantity={String(suggested)}
+                deliveries={deliveries}
+                defaultMessage={`שלום, אנחנו ${customer.businessName} וראינו במערכת את המבצע שלכם על ${deal.productName}. נשמח לשמוע פרטים ולהתחיל לעבוד איתכם.`}
+              />
+            </>
           )}
         </Card>
       </div>

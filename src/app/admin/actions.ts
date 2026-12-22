@@ -17,6 +17,7 @@ import { syncVerification } from "@/lib/verification-sync";
 import { syncViolationStage } from "@/lib/price-violations-sync";
 import { notify, notifyPriceChange } from "@/lib/notifications";
 import { closeOpenPrices, lockOffer } from "@/lib/supplier/prices";
+import { decideDispute } from "@/lib/leads";
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
@@ -578,5 +579,36 @@ export async function markFeedbackSeen(form: FormData) {
     targetId: id,
     details: { seen },
   });
+  revalidatePath("/admin", "layout");
+}
+
+/** ערעור של ספק על פנייה: אישור מוציא אותה מהחיוב (DISPUTE_APPROVED), דחייה משאירה אותה */
+export async function decideLeadDispute(form: FormData) {
+  await adminAction();
+  const id = str(form, "leadId");
+  const approve = form.get("approve") === "1";
+  const lead = await db.lead.findUnique({
+    where: { id },
+    select: { supplierId: true, inquiryId: true, customer: { select: { businessName: true } } },
+  });
+  if (!lead || !(await decideDispute(id, approve))) return;
+  await audit({
+    action: approve ? "lead.dispute_approved" : "lead.dispute_rejected",
+    targetType: "lead",
+    targetId: id,
+    details: { business: lead.customer.businessName },
+  });
+  await notify([
+    {
+      supplierId: lead.supplierId,
+      kind: "ACCOUNT_STATUS",
+      title: approve
+        ? `הערעור על הפנייה של ${lead.customer.businessName} התקבל`
+        : `הערעור על הפנייה של ${lead.customer.businessName} נדחה`,
+      body: approve ? "הפנייה לא תיספר לחיוב." : "הפנייה נשארת בין הפניות שנספרות. לפרטים נא לפנות לצוות הפלטפורמה.",
+      href: "/supplier/leads",
+      dedupeKey: `lead-dispute:${id}`,
+    },
+  ]);
   revalidatePath("/admin", "layout");
 }

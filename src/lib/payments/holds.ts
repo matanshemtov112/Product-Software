@@ -1,7 +1,7 @@
 import type { CardHold } from "@prisma/client";
 
 /**
- * תפיסת מסגרת באשראי בקבלת הצעה.
+ * תפיסת מסגרת באשראי בקבלת הצעה. כבויה כברירת מחדל (ראו holdsEnabled).
  *
  * חברת הסליקה נקבעת ב-PAYMENTS_PROVIDER:
  * - "demo": דף תשלום לדוגמה בתוך האתר, בלי חיוב אמיתי. ברירת המחדל בפיתוח (לא בייצור).
@@ -23,7 +23,13 @@ export function paymentsProvider(env: Record<string, string | undefined> = proce
   return env.NODE_ENV === "production" ? null : "demo";
 }
 
-export const holdsEnabled = () => paymentsProvider() !== null;
+/**
+ * תפיסת מסגרת בקבלת הצעה כבויה כברירת מחדל: מסעדות משתמשות באתר בחינם ובלי כרטיס אשראי.
+ * מופעלת רק כש-CUSTOMER_CARD_HOLDS=1 וגם יש חברת סליקה.
+ */
+export function holdsEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CUSTOMER_CARD_HOLDS?.trim() === "1" && paymentsProvider(env) !== null;
+}
 
 /** גובה המסגרת: ההזמנה הראשונה (החודשי חלקי מספר האספקות), כולל מע״מ, מעוגל לשקל */
 export function holdAmountAgorot(monthlyTotalAgorot: number, deliveriesPerMonth: number): number {

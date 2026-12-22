@@ -22,6 +22,10 @@ export async function clientIp(): Promise<string | null> {
 }
 
 export const AUDIT_LABEL: Record<string, string> = {
+  "supplier.lead_limits": "עדכון תקרת פניות",
+  "lead.dispute": "ערעור על פנייה",
+  "lead.dispute_approved": "ערעור על פנייה אושר",
+  "lead.dispute_rejected": "ערעור על פנייה נדחה",
   "login.success": "כניסה",
   "setting.changed": "שינוי הגדרת אתר",
   "image.landing_consent": "אישור תמונה למסך הכניסה",

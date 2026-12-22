@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { appUrl, deliverQueued, queueEmails, type OutgoingEmail } from "@/lib/email";
 import { closeUnanswered, remindUnanswered } from "@/lib/inquiry-deadlines";
 import { OPEN_INQUIRY } from "@/lib/inquiries";
+import { ASK_CONTACT_HOURS } from "@/lib/leads";
 import { israelDay, notify, type NewNotification } from "@/lib/notifications";
 import { supplierMarket } from "@/lib/supplier/market-load";
 import { CATEGORIES, CATEGORY_LABEL, FREQUENCY_LABEL, effectivePref } from "./categories";
@@ -64,6 +65,7 @@ export async function runNotificationJobs(now = new Date(), { force = false } = 
     ...(await expiredOffers(now)),
     ...(await staleSupplierPrices(now)),
     ...(await newInterest(now)),
+    ...(await leadContactQuestions(now)),
   ]);
   await weeklySupplierChecks(now);
   await demandAlerts(now);
@@ -174,6 +176,30 @@ async function staleSupplierPrices(now: Date): Promise<NewNotification[]> {
       href: `/customer/suppliers`,
       dedupeKey: `stale:${r.customerId}:${r.supplierId}:${month}`,
     }));
+}
+
+/**
+ * למסעדה, 48 שעות אחרי פנייה לספק: "הספק יצר איתכם קשר?" (פעם אחת לכל פנייה).
+ * התשובה נשמרת בפנייה (confirmContact) ונספרת במשפך של הספק.
+ */
+async function leadContactQuestions(now: Date): Promise<NewNotification[]> {
+  const leads = await db.lead.findMany({
+    where: {
+      customerConfirmed: null,
+      createdAt: { lte: new Date(now.getTime() - ASK_CONTACT_HOURS * HOUR), gt: new Date(now.getTime() - 14 * DAY) },
+    },
+    include: { supplier: { select: { companyName: true } } },
+  });
+  return leads.map((l) => ({
+    customerId: l.customerId,
+    aboutSupplierId: l.supplierId,
+    // שאלה אחת על הספק אחרי פנייה, כמו השאלה אחרי הזמנה ראשונה
+    kind: "ORDER_FEEDBACK_REQUEST" as const,
+    title: `${l.supplier.companyName} יצר איתכם קשר?`,
+    body: "ענו בלחיצה אחת. זה עוזר לנו לוודא שספקים חוזרים לעסקים שפונים אליהם.",
+    href: `/customer/inquiries/${l.inquiryId}`,
+    dedupeKey: `lead-contact:${l.inquiryId}`,
+  }));
 }
 
 /** לספק: עסקים שראו אותו בהשוואה בפעם הראשונה. התראה אחת ליום עם מספר העסקים, בלי שמות */

@@ -38,6 +38,13 @@ describe("priceChangeNotifications", () => {
     expect(n).toMatchObject({ kind: "CHEAPER_SUPPLIER", savingsAgorot: 5000 });
   });
 
+  it("uses the name this customer sees, so an unknown supplier stays anonymous", () => {
+    const [n] = priceChangeNotifications(change(3800, 3200), [item({ supplierName: "ספק ב׳" })]);
+    expect(n.body).toContain("ספק ב׳");
+    expect(n.body).not.toContain("בשרים");
+    expect(n.href).toBe("/customer/baskets/b1");
+  });
+
   it("skips customers outside the delivery area, without a price, already cheaper, or not beaten", () => {
     expect(priceChangeNotifications(change(3800, 3200), [item({ delivers: false })])).toEqual([]);
     expect(priceChangeNotifications(change(3800, 3200), [item({ paidAgorot: null })])).toEqual([]);

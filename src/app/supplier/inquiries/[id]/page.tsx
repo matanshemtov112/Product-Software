@@ -11,7 +11,9 @@ import { isDealSnapshot } from "@/lib/customer/deals";
 import { requireRole } from "@/lib/auth/current";
 import { db } from "@/lib/db";
 import { shekels } from "@/lib/format";
-import { CONTACT_HIDDEN_NOTE, isCustomerProfile, isQuoteSnapshot, profileRows } from "@/lib/inquiries";
+import { isCustomerProfile, isQuoteSnapshot, profileRows } from "@/lib/inquiries";
+import { markSupplierOpened, notBillableLabel } from "@/lib/leads";
+import { whatsappUrl } from "@/lib/whatsapp";
 import { canCancel, inquiryStage, offerStageNote } from "@/lib/offer-status";
 import { OfferReasonAction, OfferStatus } from "@/components/offer-actions";
 import { confirmFirstOrder, withdrawOffer } from "../../actions";
@@ -19,6 +21,7 @@ import { ConfirmForm } from "@/components/confirm-form";
 import { HOLD_STATE_LABEL, holdState } from "@/lib/payments/holds";
 import { supplierForUser } from "@/lib/supplier/catalog";
 import { ReplyForm } from "./reply-form";
+import { ContactLink } from "./contact-link";
 import { GuaranteeBanner } from "@/components/guarantee-banner";
 
 export default async function SupplierInquiry({ params }: { params: Promise<{ id: string }> }) {
@@ -38,9 +41,12 @@ export default async function SupplierInquiry({ params }: { params: Promise<{ id
           },
         },
       },
+      lead: true,
     },
   });
   if (!inquiry) notFound();
+  // הפתיחה הראשונה של הספק נספרת במשפך (פעם אחת)
+  if (inquiry.lead && !inquiry.lead.supplierOpenedAt) await markSupplierOpened(inquiry.id, supplier.id);
   // פתיחת פנייה חדשה מסמנת אותה כנקראה
   if (inquiry.status === "SENT") {
     await db.negotiationRequest.update({
@@ -53,15 +59,16 @@ export default async function SupplierInquiry({ params }: { params: Promise<{ id
   const stage = inquiryStage(inquiry);
   // איש הקשר כפי שנשלח עם הפנייה; לפניות ישנות בלי פרטים שמורים, מנהל העסק
   const sent = isCustomerProfile(inquiry.customerProfile) ? inquiry.customerProfile : null;
-  // פרטי הקשר נחשפים לספק רק אחרי שהלקוח קיבל את ההצעה
-  const revealed = inquiry.outcome === "ACCEPTED";
-  const contact = !revealed
-    ? null
-    : sent?.email != null
-      ? { name: sent.contactName ?? "", email: sent.email, phone: sent.phone }
-      : customer.users[0];
+  // פרטי הקשר מוצגים לספק מיד: העסק אישר להעביר אותם כדי שהספק ייצור איתו קשר
+  const accepted = inquiry.outcome === "ACCEPTED";
+  const contact =
+    sent?.email != null || sent?.phone != null
+      ? { name: sent?.contactName ?? "", email: sent?.email ?? null, phone: sent?.phone ?? null }
+      : (customer.users[0] ?? null);
+  const waText = `שלום${contact?.name ? ` ${contact.name}` : ""}, כאן ${supplier.companyName}. קיבלנו את הפנייה של ${customer.businessName} ונשמח לדבר על הסל שלכם.`;
+  const wa = contact?.phone ? whatsappUrl(contact.phone, waText) : null;
   const deal = isDealSnapshot(inquiry.deal) ? inquiry.deal : null;
-  const hold = revealed
+  const hold = accepted
     ? await db.cardHold.findFirst({
         where: {
           inquiryId: inquiry.id,
@@ -79,13 +86,24 @@ export default async function SupplierInquiry({ params }: { params: Promise<{ id
         <Link href="/supplier/inquiries" className="text-sm text-muted hover:text-foreground">
           → כל הפניות
         </Link>
-        <h1 className="text-2xl font-bold">פנייה מ{customer.businessName}</h1>
+        <p className="text-sm font-medium text-accent-text">פנייה מלקוח חדש</p>
+        <h1 className="text-2xl font-bold">{customer.businessName}</h1>
         <p className="text-sm text-muted">
           {customer.businessType} · {customer.city} · {customer.region.name} ·{" "}
           {inquiry.createdAt.toLocaleDateString("he-IL")}
         </p>
       </div>
       <GuaranteeBanner side="SUPPLIER" inquiryId={inquiry.id} />
+      <p className="rounded-md border border-accent bg-accent-soft px-4 py-3 text-sm">
+        <strong>העסק מחכה שתיצרו איתו קשר.</strong> הוא אישר להעביר לכם את פרטי הקשר שלו: התקשרו או שלחו וואטסאפ
+        עכשיו.
+        {inquiry.lead && !inquiry.lead.billable && (
+          <span className="text-muted"> פנייה זו לא נספרת לחיוב ({notBillableLabel(inquiry.lead.notBillableReason)}).</span>
+        )}{" "}
+        <Link href="/supplier/leads" className="text-accent-text underline">
+          הפניות שלי והחיובים
+        </Link>
+      </p>
 
       <OfferStatus stage={stage} note={offerStageNote(stage, "SUPPLIER", inquiry)}>
         {canCancel(stage, "SUPPLIER") && (
@@ -171,26 +189,49 @@ export default async function SupplierInquiry({ params }: { params: Promise<{ id
             </div>
           </>
         )}
-        <div className="rounded-lg border border-border bg-surface p-4 text-sm">
+        <div className="rounded-lg border border-accent bg-surface p-4 text-sm">
           <p className="text-muted">איש קשר</p>
           {contact ? (
-            <>
-              <p className="font-medium">{contact.name}</p>
-              {contact.phone && (
-                <a href={`tel:${contact.phone}`} className="block text-accent-text" dir="ltr">
-                  {contact.phone}
-                </a>
+            <div className="flex flex-col gap-1.5">
+              <p className="font-medium">{contact.name || customer.businessName}</p>
+              {sent?.address && (
+                <p className="text-muted">
+                  {sent.address}, {sent.city}
+                </p>
               )}
-              <a href={`mailto:${contact.email}`} className="block text-accent-text" dir="ltr">
-                {contact.email}
-              </a>
-            </>
-          ) : revealed ? (
-            <p>לא צוין</p>
+              {contact.phone && (
+                <ContactLink
+                  inquiryId={inquiry.id}
+                  via="call"
+                  href={`tel:${contact.phone}`}
+                  className="rounded-md bg-accent px-3 py-1.5 text-center font-medium text-accent-ink"
+                >
+                  📞 {contact.phone}
+                </ContactLink>
+              )}
+              {wa && (
+                <ContactLink
+                  inquiryId={inquiry.id}
+                  via="whatsapp"
+                  href={wa}
+                  className="rounded-md border border-accent px-3 py-1.5 text-center text-accent-text"
+                >
+                  וואטסאפ
+                </ContactLink>
+              )}
+              {contact.email && (
+                <ContactLink
+                  inquiryId={inquiry.id}
+                  via="email"
+                  href={`mailto:${contact.email}`}
+                  className="block text-accent-text"
+                >
+                  {contact.email}
+                </ContactLink>
+              )}
+            </div>
           ) : (
-            <p className="text-muted">
-              הטלפון והאימייל יוצגו אחרי שהלקוח יקבל את ההצעה שלכם. עד אז עונים לו כאן, דרך המערכת.
-            </p>
+            <p>לא צוין</p>
           )}
         </div>
       </div>
@@ -198,7 +239,7 @@ export default async function SupplierInquiry({ params }: { params: Promise<{ id
       {isCustomerProfile(inquiry.customerProfile) && (
         <Card title="פרטי הלקוח">
           <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
-            {profileRows(inquiry.customerProfile, revealed ? "show" : "hide").map(([label, value]) => (
+            {profileRows(inquiry.customerProfile, "show").map(([label, value]) => (
               <div key={label} className="flex gap-2">
                 <dt className="w-32 shrink-0 text-muted">{label}</dt>
                 <dd className="min-w-0 break-words">{value}</dd>
@@ -207,7 +248,6 @@ export default async function SupplierInquiry({ params }: { params: Promise<{ id
           </dl>
           <p className="mt-3 text-xs text-muted">
             כפי שהלקוח מסר בהרשמה ובסל, ביום הפנייה.
-            {revealed ? "" : ` ${CONTACT_HIDDEN_NOTE}`}
           </p>
         </Card>
       )}

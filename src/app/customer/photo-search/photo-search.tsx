@@ -168,7 +168,7 @@ export function PhotoSearch() {
               <Link href="/customer/baskets/new?mode=manual" className="text-accent-text">
                 בנו סל עם המוצר
               </Link>
-              .
+              . שמות הספקים נחשפים אחרי שתשאירו פנייה מדף הסל.
             </p>
           )}
         </div>

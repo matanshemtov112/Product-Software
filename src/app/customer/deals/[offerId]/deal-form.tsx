@@ -1,12 +1,16 @@
-"use client";
+import Link from "next/link";
+import { requireRole } from "@/lib/auth/current";
+import { customerProfile, inquiryVerification } from "@/lib/customer/profile";
+import { customerDeals } from "@/lib/customer/deals";
+import { customerForUser } from "@/lib/customer/quotes";
+import { CONSENT_TEXT, recordLeadEvent } from "@/lib/leads";
+import { DealInquiryFormClient } from "../../inquiries/deal-inquiry-form";
 
-import { useActionState } from "react";
-import { ActionForm } from "@/components/action-form";
-import { Field, FormError, Input } from "@/components/form";
-import { SendToSupplierButton } from "@/components/send-to-supplier";
-import { sendDealInquiry } from "../../actions";
-
-export function DealInquiryForm({
+/**
+ * חלון הפנייה בעקבות מבצע: פרטי הקשר ממולאים מראש מפרטי העסק, תיבת הסכמה, ובדיקה שהעסק מאומת.
+ * רכיב שרת שטוען את הפרטים בעצמו, כדי שהדף רק יעביר את פרטי המבצע.
+ */
+export async function DealInquiryForm({
   offerId,
   unitLabel,
   suggestedQuantity,
@@ -19,32 +23,48 @@ export function DealInquiryForm({
   deliveries: number;
   defaultMessage: string;
 }) {
-  const [state, action, pending] = useActionState(sendDealInquiry, {});
+  const session = await requireRole("CUSTOMER");
+  const customer = await customerForUser(session.userId);
+  const verification = await inquiryVerification(customer, session.userId);
+  if (!verification.ok) {
+    return (
+      <p role="alert" className="text-sm">
+        {verification.reason}{" "}
+        <Link href={verification.href} className="text-accent-text">
+          {verification.linkText}
+        </Link>
+      </p>
+    );
+  }
+  const deal = (await customerDeals(customer.id)).find((d) => d.offerId === offerId);
+  if (deal) {
+    await recordLeadEvent({
+      kind: "FORM_OPENED",
+      supplierId: deal.supplierId,
+      customerId: customer.id,
+      via: "deal",
+    });
+  }
+  const profile = await customerProfile(customer.id, {
+    name: "",
+    deliveriesPerMonth: deliveries,
+    monthlyVolumeMinAgorot: null,
+    items: [],
+  });
   return (
-    <ActionForm action={action} className="flex flex-col gap-3">
-      <input type="hidden" name="offerId" value={offerId} />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={`כמה ${unitLabel} בכל הזמנה (לא חובה)`}>
-          <Input name="quantity" type="number" step="any" min="0" defaultValue={suggestedQuantity} dir="ltr" />
-        </Field>
-        <Field label="הזמנות בחודש">
-          <Input name="deliveries" type="number" min="1" max="31" defaultValue={deliveries} dir="ltr" />
-        </Field>
-      </div>
-      <textarea
-        name="message"
-        defaultValue={defaultMessage}
-        rows={4}
-        maxLength={1000}
-        aria-label="ההודעה לספק"
-        className="rounded-md border border-border bg-surface px-3 py-2 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
-        required
-      />
-      <p className="text-xs text-muted">הספק יקבל את פרטי העסק שלכם, את המבצע והכמות. שם הספק הנוכחי שלכם לא נשלח.</p>
-      <FormError message={state.error} />
-      <div>
-        <SendToSupplierButton pending={pending} />
-      </div>
-    </ActionForm>
+    <DealInquiryFormClient
+      offerId={offerId}
+      unitLabel={unitLabel}
+      suggestedQuantity={suggestedQuantity}
+      deliveries={deliveries}
+      defaultMessage={defaultMessage}
+      businessName={customer.businessName}
+      contact={{
+        address: profile.address ?? "",
+        contactName: profile.contactName ?? "",
+        phone: profile.phone ?? "",
+      }}
+      consentText={CONSENT_TEXT}
+    />
   );
 }

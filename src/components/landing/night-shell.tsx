@@ -100,7 +100,7 @@ export function GuestCta({ className = "" }: { className?: string }) {
       <span className="min-w-0 flex-1">
         <strong className="block text-[17px]">נסו עכשיו, בלי הרשמה</strong>
         <span className="block text-[13px] leading-[1.3]">
-          צלמו חשבונית של ספק ותראו כמה הייתם חוסכים. שמות הספקים נחשפים אחרי הרשמה
+          צלמו חשבונית של ספק ותראו כמה הייתם חוסכים. ההשוואה בלי שמות, ושם הספק נחשף כשפונים אליו
         </span>
       </span>
       <span className="rounded-full bg-[#f4efe6] px-4 py-2.5 text-center text-sm font-bold whitespace-nowrap text-[#2a4209] max-sm:w-full">
