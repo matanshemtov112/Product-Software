@@ -17,9 +17,6 @@ export function NightHeader({ home, nav = true }: { home: string | null; nav?: b
           <Link href="/#how" className="hover:text-foreground">
             איך זה עובד
           </Link>
-          <Link href="/#suppliers" className="hover:text-foreground">
-            לספקים
-          </Link>
           <Link href="/#faq" className="hover:text-foreground">
             שאלות נפוצות
           </Link>
