@@ -1,5 +1,6 @@
 "use client";
 
+import { BusyOverlay } from "@/components/brand-logo";
 import { useActionState, useMemo, useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Field, FormError, Input, SubmitButton } from "@/components/form";
@@ -548,6 +549,7 @@ export function BasketBuilder({
 
       <FormError message={state.error} />
       <div>
+        <BusyOverlay show={pending} label="שומרים את הסל ומחפשים לכם את ההצעות הטובות ביותר…" />
         <SubmitButton pending={pending}>{submitLabel}</SubmitButton>
       </div>
     </ActionForm>

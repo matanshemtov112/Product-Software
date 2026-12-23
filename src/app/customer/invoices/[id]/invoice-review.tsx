@@ -1,5 +1,6 @@
 "use client";
 
+import { BusyOverlay } from "@/components/brand-logo";
 import { useActionState, useMemo, useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Field, FormError, Input, Select, SubmitButton } from "@/components/form";
@@ -459,6 +460,7 @@ export function InvoiceReview({
             <p className="text-xs text-muted">המחירים מהחשבונית לא יישמרו בסל</p>
           )}
           <FormError message={state.error} />
+          <BusyOverlay show={pending} label="משווים את החשבונית מול כל הספקים…" />
           <SubmitButton pending={pending || included.length === 0 || age.kind === "future"}>
             {pending ? "משווים…" : "השוואת המחירים"}
           </SubmitButton>

@@ -1,5 +1,6 @@
 "use client";
 
+import { BusyOverlay } from "@/components/brand-logo";
 import { userMessage } from "@/lib/user-message";
 import { type FormEvent, type ReactNode, startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { FormError, SubmitButton } from "@/components/form";
@@ -139,6 +140,7 @@ export function InvoiceUpload({
       )}
       <FormError message={state.error} />
       <div>
+        <BusyOverlay show={pending} label="קוראים את החשבונית… זה לוקח עד דקה" />
         <SubmitButton pending={pending || busy || pages.length === 0}>
           {pending ? "קוראים את החשבונית… (עד דקה)" : submitLabel}
         </SubmitButton>
