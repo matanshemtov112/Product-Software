@@ -274,3 +274,6 @@ nav[data-navigating] a[data-pending] .text-muted {
 
 /* סרגל הצד נגלל בנפרד מהדף, עם פס גלילה דק */
 .sidebar-scroll { scrollbar-width: thin; scrollbar-color: var(--border) transparent; scrollbar-gutter: stable; }
+
+/* דף הנחיתה: לחיצה על "איך זה עובד" או "שאלות נפוצות" גוללת מהר וברכות לחלק המתאים */
+html:has(#how) { scroll-behavior: smooth; }
