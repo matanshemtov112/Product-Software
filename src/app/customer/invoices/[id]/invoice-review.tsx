@@ -1,5 +1,6 @@
 "use client";
 
+import { SelectAll } from "@/app/customer/baskets/basket-builder";
 import { BusyOverlay } from "@/components/brand-logo";
 import { useActionState, useMemo, useState } from "react";
 import { ActionForm } from "@/components/action-form";
@@ -293,6 +294,11 @@ export function InvoiceReview({
         </p>
       </div>
 
+      <SelectAll
+        checked={lines.every((l) => l.included)}
+        onChange={(on) => setLines((current) => current.map((l) => ({ ...l, included: on })))}
+        label="סימון כל השורות"
+      />
       <ul className="flex flex-col gap-3">
         {lines.map((l, i) => {
           const product = byId.get(l.productId);

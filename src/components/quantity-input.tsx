@@ -52,7 +52,7 @@ export function QuantityInput({
         list={preferred?.length ? listId : undefined}
         value={value}
         onChange={(e) => onValue(e.target.value)}
-        className={`order-2 ${inputClassName}`}
+        className={`no-spin order-2 ${inputClassName}`}
         dir="ltr"
       />
       <button

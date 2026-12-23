@@ -266,3 +266,8 @@ nav[data-navigating] a[data-pending] {
 nav[data-navigating] a[data-pending] .text-muted {
   color: var(--color-ink-muted);
 }
+
+/* שדה מספר בלי החצים של הדפדפן (יש כפתורי + ו-−) */
+.no-spin { -moz-appearance: textfield; appearance: textfield; }
+.no-spin::-webkit-outer-spin-button,
+.no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
