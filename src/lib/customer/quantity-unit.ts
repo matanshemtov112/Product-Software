@@ -1,13 +1,14 @@
 /**
- * יחידת הכמות בסל: הלקוח סופר ביחידה (ק״ג/ליטר/יחידה), בקרטונים או במשטחים.
+ * יחידת הכמות בסל: הלקוח סופר ביחידת הבסיס (ק״ג/ליטר/יחידה), ביחידות בודדות של מוצר במשקל, בקרטונים או במשטחים.
  * המנוע תמיד עובד ביחידות בסיס, אז קרטון ומשטח מומרים לפי "כמה יחידות בקרטון/במשטח" שהלקוח הזין.
  * גודל קרטון שונה מספק לספק, לכן זה מספר של הלקוח; כשהוא לא ידוע מציעים את גודל הקרטון הנפוץ אצל הספקים.
  */
-export const QUANTITY_UNITS = ["BASE", "CARTON", "PALLET"] as const;
+export const QUANTITY_UNITS = ["BASE", "ITEM", "CARTON", "PALLET"] as const;
 export type QuantityUnitKey = (typeof QUANTITY_UNITS)[number];
 
-export const PACK_UNIT_LABEL = { CARTON: "קרטון", PALLET: "משטח" } as const;
-export const PACK_UNIT_PLURAL = { CARTON: "קרטונים", PALLET: "משטחים" } as const;
+/** ITEM = יחידה בודדת של מוצר שנמכר בק״ג או בליטר (למשל גוש גבינה של 5 ק״ג) */
+export const PACK_UNIT_LABEL = { ITEM: "יחידה", CARTON: "קרטון", PALLET: "משטח" } as const;
+export const PACK_UNIT_PLURAL = { ITEM: "יחידות", CARTON: "קרטונים", PALLET: "משטחים" } as const;
 
 export function parseQuantityUnit(value: unknown): QuantityUnitKey {
   return QUANTITY_UNITS.includes(value as QuantityUnitKey) ? (value as QuantityUnitKey) : "BASE";

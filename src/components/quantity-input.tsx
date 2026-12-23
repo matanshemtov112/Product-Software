@@ -19,7 +19,7 @@ export function stepQuantity(value: string, direction: 1 | -1): string {
 }
 
 /**
- * שדה כמות: מקלידים כל מספר, או בוחרים מרשימה (נפתחת בלחיצה על השדה), או מוסיפים ומורידים בכפתורים.
+ * שדה כמות: מקלידים כל מספר, או מוסיפים ומורידים בכפתורים. כשיש כמות מוצעת, גם בוחרים מרשימה.
  */
 export function QuantityInput({
   value,
@@ -49,7 +49,7 @@ export function QuantityInput({
         inputMode="decimal"
         min={0}
         step="any"
-        list={listId}
+        list={preferred?.length ? listId : undefined}
         value={value}
         onChange={(e) => onValue(e.target.value)}
         className={`order-2 ${inputClassName}`}
@@ -77,11 +77,14 @@ export function QuantityInput({
       >
         +
       </button>
-      <datalist id={listId}>
-        {quantityChoices(preferred).map((n) => (
-          <option key={n} value={n} />
-        ))}
-      </datalist>
+      {/* רשימת בחירה רק כשיש כמות מוצעת (למשל מהחשבונית); בלי זה היא קופצת בכל שינוי של המספר */}
+      {preferred?.length ? (
+        <datalist id={listId}>
+          {quantityChoices(preferred).map((n) => (
+            <option key={n} value={n} />
+          ))}
+        </datalist>
+      ) : null}
     </span>
   );
 }

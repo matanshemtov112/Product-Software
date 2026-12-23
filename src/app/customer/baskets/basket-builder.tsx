@@ -359,6 +359,9 @@ export function BasketBuilder({
                       className="rounded-md border border-border bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
                     >
                       <option value="BASE">{unit}</option>
+                      {p.unit !== "UNIT" && (
+                        <option value="ITEM">יחידה</option>
+                      )}
                       <option value="CARTON">קרטון</option>
                       <option value="PALLET">משטח</option>
                     </select>

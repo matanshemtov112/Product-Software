@@ -6,6 +6,7 @@ describe("quantity unit", () => {
     expect(toBaseQuantity(4, "BASE", null)).toBe(4);
     expect(toBaseQuantity(3, "CARTON", 12)).toBe(36);
     expect(toBaseQuantity(1.5, "PALLET", 480)).toBe(720);
+    expect(toBaseQuantity(4, "ITEM", 2.5)).toBe(10);
   });
   it("refuses a carton without a size", () => {
     expect(toBaseQuantity(3, "CARTON", null)).toBeNull();

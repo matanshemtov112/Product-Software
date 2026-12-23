@@ -209,7 +209,7 @@ export async function saveBasket(_: FormState, form: FormData): Promise<FormStat
     const quantity = toBaseQuantity(typed, quantityUnit, unitsPerPack);
     if (quantity === null)
       return {
-        error: `נא למלא כמה יחידות יש ב${PACK_UNIT_LABEL[quantityUnit as "CARTON" | "PALLET"]} של "${p.name}"`,
+        error: `נא למלא כמה יחידות יש ב${PACK_UNIT_LABEL[quantityUnit as Exclude<QuantityUnitKey, "BASE">]} של "${p.name}"`,
       };
     const price = parseShekels(form.get(`price_${p.id}`));
     // מותג שהלקוח רוצה דווקא; ריק = כל מותג
