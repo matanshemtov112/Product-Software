@@ -28,7 +28,7 @@ const STEPS = [
   {
     n: 3,
     title: "משאירים פנייה, הספק חוזר אליכם",
-    body: "בחינם לעסקים, ובלי כרטיס אשראי",
+    body: "בחינם לעסקים, וללא התחייבות",
     icon: { src: "/landing/step-jar.svg", w: 58, h: 96 },
     card: "bg-good text-background",
     tilt: "-rotate-2",

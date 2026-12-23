@@ -33,7 +33,7 @@ const BENEFITS = [
 const FAQ_BUSINESS = [
   {
     q: "כמה זה עולה?",
-    a: "לעסקים זה בחינם, ובלי כרטיס אשראי. משווים, בונים סלים ושולחים פניות לספקים בלי לשלם. בעתיד תהיה גם גרסת פרימיום עם התראות אוטומטיות, למי שירצה.",
+    a: "לעסקים זה בחינם, וללא התחייבות. משווים, בונים סלים ושולחים פניות לספקים בלי לשלם. בעתיד תהיה גם גרסת פרימיום עם התראות אוטומטיות, למי שירצה.",
   },
   { q: "המחירים כוללים מע״מ?", a: "לא. כל המחירים באתר מוצגים ללא מע״מ, כמו שספקים מתמחרים לעסקים." },
   {
@@ -112,7 +112,7 @@ export default async function Home() {
             )}
           </div>
           <ul className="mt-3.5 flex flex-wrap gap-x-4 gap-y-1.5 text-sm text-muted">
-            {["חינם לעסקים, בלי כרטיס אשראי", "הספקים לא רואים מחירים של מתחרים", "מחירים לפני מע״מ"].map((t) => (
+            {["חינם לעסקים, ללא התחייבות", "הספקים לא רואים מחירים של מתחרים", "מחירים לפני מע״מ"].map((t) => (
               <li key={t}>
                 <span className="font-bold text-accent" aria-hidden="true">
                   ✓{" "}
@@ -139,7 +139,7 @@ export default async function Home() {
             <div className="kind-customer relative flex flex-col gap-1">
               <h2 className="text-lg leading-[1.3] font-bold">כל הספקים באזור, בהשוואה אחת</h2>
               <p className="text-sm leading-[1.55] text-muted">
-                בלי טלפונים ובלי הצעות מחיר. רואים מי הכי זול לכל מוצר, ומשאירים פנייה. חינם, בלי כרטיס אשראי.
+                בלי טלפונים ובלי הצעות מחיר. רואים מי הכי זול לכל מוצר, ומשאירים פנייה. חינם, ללא התחייבות.
               </p>
             </div>
           </div>
@@ -167,7 +167,7 @@ export default async function Home() {
         <div className="flex flex-col items-center gap-8 text-center">
           <h2 className="text-[30px] leading-[1.15] font-bold sm:text-[40px]">איך זה עובד? שלוש תגיות, וזה סגור</h2>
           <p className="text-lg opacity-70">
-            מהחשבונית הראשונה ועד פנייה לספק שחוזר אליכם. חינם לעסקים, בלי כרטיס אשראי.
+            מהחשבונית הראשונה ועד פנייה לספק שחוזר אליכם. חינם לעסקים, ללא התחייבות.
           </p>
         </div>
         <StepTags />

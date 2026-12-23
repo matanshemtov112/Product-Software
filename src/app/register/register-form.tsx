@@ -94,7 +94,7 @@ export function RegisterForm({
               <option value="SERVICE">שירות קודם: מוכנים לשלם מעט יותר על אמינות</option>
             </Select>
           </Field>
-          <p className="text-sm text-muted">השימוש חינם לעסקים, ובלי כרטיס אשראי.</p>
+          <p className="text-sm text-muted">השימוש חינם לעסקים, וללא התחייבות.</p>
         </>
       ) : (
         <>
