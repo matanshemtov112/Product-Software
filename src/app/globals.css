@@ -271,3 +271,6 @@ nav[data-navigating] a[data-pending] .text-muted {
 .no-spin { -moz-appearance: textfield; appearance: textfield; }
 .no-spin::-webkit-outer-spin-button,
 .no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* סרגל הצד נגלל בנפרד מהדף, עם פס גלילה דק */
+.sidebar-scroll { scrollbar-width: thin; scrollbar-color: var(--border) transparent; scrollbar-gutter: stable; }
