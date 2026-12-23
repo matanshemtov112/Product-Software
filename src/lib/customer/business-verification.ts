@@ -67,6 +67,8 @@ export async function checkCustomerRegistry(customerId: string, now = new Date()
   if (match && !c.verifiedAt) {
     await audit({
       action: "business.verified",
+      // רץ ברקע (after), בלי בקשה ובלי עוגיות, אז לא מחפשים משתמש מחובר
+      actor: "בדיקה אוטומטית",
       targetType: "customer",
       targetId: customerId,
       details: { by: "רשם החברות", name: r.name },

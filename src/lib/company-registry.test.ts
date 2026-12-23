@@ -17,7 +17,9 @@ describe("company registry", () => {
   it("tells active from closed", () => {
     expect(isActiveStatus("פעילה")).toBe(true);
     expect(isActiveStatus("לא פעילה")).toBe(false);
-    expect(isActiveStatus("מחוסלת")).toBe(false);
+    expect(isActiveStatus("מחוסלת מרצון")).toBe(false);
+    expect(isActiveStatus("פעילה זמנית")).toBe(true);
+    expect(isActiveStatus("פעילה/בפירוק - בכינוס נכסים")).toBe(false);
   });
   it("finds an active company", async () => {
     const r = await lookupCompany("516000017", reply([{ "מספר חברה": "516000017", "שם חברה": "פיצה טובה בע\"מ", "סטטוס חברה": "פעילה" }]));
@@ -28,6 +30,11 @@ describe("company registry", () => {
     expect((await lookupCompany("012345674", reply([]))).kind).toBe("NOT_COMPANY");
     const down = (async () => new Response("", { status: 503 })) as unknown as typeof fetch;
     expect((await lookupCompany("516000017", down)).kind).toBe("UNAVAILABLE");
+  });
+  it("reads the registry's ~ as a quote mark", () => {
+    expect(parseRegistryRow({ "מספר חברה": 510000011, "שם חברה": "אולימפיה אוטו בע~מ", "סטטוס חברה": "פעילה", "קוד סטטוס חברה": 0 }))
+      .toEqual({ number: "510000011", name: "אולימפיה אוטו בע״מ", status: "פעילה" });
+    expect(namesMatch("אולימפיה אוטו בע״מ", "אולימפיה אוטו")).toBe(true);
   });
   it("matches business names loosely", () => {
     expect(namesMatch('פיצה טובה בע"מ', "פיצה טובה")).toBe(true);

@@ -28,13 +28,22 @@ const field = (row: Row, test: (key: string) => boolean) => {
 export function parseRegistryRow(row: Row): { number: string; name: string; status: string } {
   return {
     number: field(row, (k) => k.includes("מספר") && k.includes("חברה")).replace(/\D/g, ""),
-    name: field(row, (k) => k.includes("שם") && k.includes("חברה") && !k.includes("אנגלית")),
-    status: field(row, (k) => k.includes("סטטוס") && !k.includes("תת")),
+    name: fixQuotes(field(row, (k) => k.includes("שם") && k.includes("חברה") && !k.includes("אנגלית"))),
+    status: fixQuotes(field(row, (k) => k.includes("סטטוס") && !k.includes("תת") && !k.includes("קוד"))),
   };
 }
 
-/** חברה פעילה: הסטטוס "פעילה" (ולא "לא פעילה", "מחוסלת", "מחוקה", "בפירוק") */
-export const isActiveStatus = (status: string) => /פעיל/.test(status) && !/לא פעיל/.test(status);
+/**
+ * חברה פעילה: "פעילה" או "פעילה זמנית". לא פעילה: "מחוסלת", "מחוקה", "נגרעה מהמרשם", "בפרוק",
+ * וגם "פעילה/בפירוק - ..." (בכינוס נכסים או בהסדר)
+ */
+export const isActiveStatus = (status: string) => {
+  const s = status.trim();
+  return s === "פעילה" || s === "פעילה זמנית";
+};
+
+/** המאגר כותב גרשיים כ־~ ("בע~מ"); מחזירים לגרשיים */
+const fixQuotes = (text: string) => text.replace(/~/g, "״");
 
 async function query(params: Record<string, string>, fetcher: typeof fetch): Promise<Row[]> {
   const url = `${API}?${new URLSearchParams({ resource_id: REGISTRY_RESOURCE_ID, limit: "5", ...params })}`;
