@@ -15,7 +15,7 @@ import { ProductComparison } from "@/components/product-comparison";
 import { SendToSupplierLink } from "@/components/send-to-supplier";
 import { requireRole } from "@/lib/auth/current";
 import { checkSnapshot, compareChecks, isCheckSnapshot } from "@/lib/customer/checks";
-import { rankSuppliers } from "@/lib/customer/fit";
+import { rankSuppliers, suppliersToShow } from "@/lib/customer/fit";
 import { volumeRangeFor } from "@/lib/customer/volume";
 import { recordSupplierViews } from "@/lib/supplier/stats";
 import { recordDemand } from "@/lib/supplier/demand";
@@ -57,6 +57,16 @@ const PREFERENCE_LABEL = {
 const date = (d: Date) => d.toLocaleDateString("he-IL");
 
 /** סכום שינוי עם סימן וצבע: ירידה בירוק, עלייה באדום */
+/** מספר העמודות לפי מספר הספקים שמוצגים זה לצד זה */
+const SUPPLIER_COLUMNS: Record<number, string> = {
+  0: "",
+  1: "",
+  2: "md:grid-cols-2",
+  3: "md:grid-cols-3",
+  4: "md:grid-cols-2 xl:grid-cols-4",
+  5: "md:grid-cols-3 xl:grid-cols-5",
+};
+
 function Delta({ agorot }: { agorot: number }) {
   if (agorot === 0) return <span className="text-muted">ללא שינוי</span>;
   return (
@@ -274,6 +284,63 @@ export default async function BasketPage({
     routing.length > 0 ? { id: "routing", label: "ספק לכל סוג מוצר" } : null,
     { id: "items", label: `המוצרים (${basket.items.length})` },
   ].filter((x) => x !== null);
+
+  // כל ספק בעמודה משלו, זה לצד זה: שלושה, או כל הספקים הקרובים במחיר (עד ₪200) כשיש יותר משלושה
+  const shownSuppliers = suppliersToShow(ranked);
+  const supplierCard = (r: (typeof ranked)[number], i: number) => (
+    <li
+      key={r.supplierId}
+      className={`flex min-w-0 flex-col gap-3 rounded-lg border p-4 ${i === 0 ? "border-accent bg-accent-soft/40" : "border-border"}`}
+    >
+      <div className="flex items-start gap-2">
+        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-background text-sm font-semibold">
+          {i + 1}
+        </span>
+        <div className="min-w-0">
+          <p className="font-medium">
+            {r.supplierName}
+            <VerifiedBadge supplierId={r.supplierId} />
+          </p>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {r.promiseBadge && (
+              <span className="rounded bg-good-soft px-2 py-0.5 text-xs text-good">{r.promiseBadge}</span>
+            )}
+            {r.supplierId === basket.currentSupplierId && (
+              <span className="rounded bg-background px-2 py-0.5 text-xs text-muted">הספק שלכם</span>
+            )}
+            {r.labels.map((l) => (
+              <span key={l} className="rounded bg-accent px-2 py-0.5 text-xs text-accent-ink">
+                {l}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div>
+        <span className="text-2xl font-bold">{shekels(r.totalAgorot)}</span>
+        <span className="block text-xs text-muted">לחודש ל-{r.covered} מוצרים</span>
+      </div>
+      <div className="flex items-center gap-2" aria-label={`התאמה ${r.score}%`}>
+        <span className="h-2 flex-1 overflow-hidden rounded-full bg-background">
+          <span className="block h-full rounded-full bg-accent" style={{ width: `${r.score}%` }} />
+        </span>
+        <span className="shrink-0 text-xs text-muted">התאמה {r.score}%</span>
+      </div>
+      <ul className="flex flex-col gap-0.5 text-sm text-muted">
+        {r.reasons.map((reason) => (
+          <li key={reason}>· {reason}</li>
+        ))}
+      </ul>
+      <OfferFacts
+        supplierId={r.supplierId}
+        totalAgorot={r.totalAgorot}
+        lines={rows.find((row) => row.supplierId === r.supplierId)?.quote.share.lines ?? []}
+      />
+      <div className="mt-auto">
+        <SendToSupplierLink href={`/customer/baskets/${basket.id}/inquiry/${r.supplierId}`} />
+      </div>
+    </li>
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -622,68 +689,19 @@ export default async function BasketPage({
               בלעדיהן. הסיבה מופיעה ליד כל ספק שזז.
             </p>
           )}
-          <ol className="flex flex-col gap-3">
-            {ranked.map((r, i) => (
-              <li
-                key={r.supplierId}
-                className={`rounded-lg border p-4 ${i === 0 ? "border-accent bg-accent-soft/40" : "border-border"}`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-background text-sm font-semibold">
-                      {i + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="font-medium">
-                        {r.supplierName}
-                        <VerifiedBadge supplierId={r.supplierId} />
-                        {r.promiseBadge && (
-                          <span className="ms-2 rounded bg-good-soft px-2 py-0.5 text-xs text-good">
-                            {r.promiseBadge}
-                          </span>
-                        )}
-                        {r.supplierId === basket.currentSupplierId && (
-                          <span className="ms-2 rounded bg-background px-2 py-0.5 text-xs text-muted">הספק שלכם</span>
-                        )}
-                      </p>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {r.labels.map((l) => (
-                          <span key={l} className="rounded bg-accent px-2 py-0.5 text-xs text-accent-ink">
-                            {l}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-end">
-                    <span className="text-xl font-bold">{shekels(r.totalAgorot)}</span>
-                    <span className="text-xs text-muted">לחודש ל-{r.covered} מוצרים</span>
-                  </div>
-                </div>
-                <div className="mt-3 flex items-center gap-2" aria-label={`התאמה ${r.score}%`}>
-                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-background">
-                    <span className="block h-full rounded-full bg-accent" style={{ width: `${r.score}%` }} />
-                  </span>
-                  <span className="w-20 text-xs text-muted">התאמה {r.score}%</span>
-                </div>
-                <ul className="mt-2 grid gap-x-4 gap-y-0.5 text-sm text-muted sm:grid-cols-2">
-                  {r.reasons.map((reason) => (
-                    <li key={reason}>· {reason}</li>
-                  ))}
-                </ul>
-                <div className="mt-3">
-                  <OfferFacts
-                    supplierId={r.supplierId}
-                    totalAgorot={r.totalAgorot}
-                    lines={rows.find((row) => row.supplierId === r.supplierId)?.quote.share.lines ?? []}
-                  />
-                </div>
-                <div className="mt-3">
-                  <SendToSupplierLink href={`/customer/baskets/${basket.id}/inquiry/${r.supplierId}`} />
-                </div>
-              </li>
-            ))}
+          <ol className={`grid gap-3 ${SUPPLIER_COLUMNS[Math.min(shownSuppliers.shown.length, 5)]}`}>
+            {shownSuppliers.shown.map((r) => supplierCard(r, ranked.indexOf(r)))}
           </ol>
+          {shownSuppliers.more.length > 0 && (
+            <details className="mt-3">
+              <summary className="cursor-pointer text-sm font-medium text-accent-text">
+                {shownSuppliers.more.length === 1 ? "עוד ספק אחד" : `עוד ${shownSuppliers.more.length} ספקים`}
+              </summary>
+              <ol className={`mt-3 grid gap-3 ${SUPPLIER_COLUMNS[Math.min(shownSuppliers.more.length, 3)]}`}>
+                {shownSuppliers.more.map((r) => supplierCard(r, ranked.indexOf(r)))}
+              </ol>
+            </details>
+          )}
         </Card>
       )}
 
