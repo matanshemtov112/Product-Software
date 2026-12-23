@@ -165,7 +165,7 @@ export default async function Home() {
       {/* איך זה עובד */}
       <section id="how" className={`${container} flex scroll-mt-4 flex-col items-center gap-8 pt-24 pb-16`}>
         <div className="flex flex-col items-center gap-8 text-center">
-          <h2 className="text-[30px] leading-[1.15] font-bold sm:text-[40px]">איך זה עובד? שלוש תגיות, וזה סגור</h2>
+          <h2 className="text-[30px] leading-[1.15] font-bold sm:text-[40px]">3 פעולות וסיימתם!</h2>
           <p className="text-lg opacity-70">
             מהחשבונית הראשונה ועד פנייה לספק שחוזר אליכם. חינם לעסקים, ללא התחייבות.
           </p>
