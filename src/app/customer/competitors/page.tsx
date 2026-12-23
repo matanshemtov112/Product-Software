@@ -29,7 +29,7 @@ export default async function Competitors({ searchParams }: { searchParams: Prom
     return (
       <div className="flex flex-col gap-4">
         <div>
-          <h1 className="text-2xl font-bold">מתחרים לספק שלי</h1>
+          <h1 className="text-2xl font-bold">השוואה לספק שלי</h1>
           <p className="text-sm text-muted">
             בחרו את הספק שאתם עובדים איתו היום, ונראה לכם אילו ספקים באזור {customer.region.name} מוכרים את אותם מוצרים
             ובכמה.

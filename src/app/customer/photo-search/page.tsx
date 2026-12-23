@@ -11,7 +11,7 @@ export default async function PhotoSearchPage() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold">חיפוש מוצר בצילום</h1>
+        <h1 className="text-2xl font-bold">חיפוש לפי צילום</h1>
         <p className="text-sm text-muted">
           לא יודעים מי מוכר מוצר מסוים? צלמו אותו או בחרו תמונה, ונראה לכם אילו ספקים באזור שלכם מוכרים אותו או מוצר
           דומה.
