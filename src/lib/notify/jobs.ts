@@ -221,13 +221,15 @@ async function weeklySupplierChecks(now: Date) {
   const notes: NewNotification[] = [];
   for (const s of suppliers) {
     if (!done.has(`expensive:${s.id}:${week}`)) {
-      const high = (await supplierMarket(s.id, now)).filter((r) => r.position?.band === "HIGH").length;
-      if (high > 0)
+      const far = (await supplierMarket(s.id, now)).filter(
+        (r) => r.position?.band === "FAR" || r.position?.band === "VERY_FAR",
+      ).length;
+      if (far > 0)
         notes.push({
           supplierId: s.id,
           kind: "EXPENSIVE_PRODUCTS",
-          title: high === 1 ? "מוצר אחד שלכם יקר ביחס לשוק" : `${high} מוצרים שלכם יקרים ביחס לשוק`,
-          body: "המחיר גבוה ב-10% ומעלה מהספק הזול. לקוחות רואים את זה בהשוואה.",
+          title: far === 1 ? "מוצר אחד שלכם רחוק מהזולים" : `${far} מוצרים שלכם רחוקים מהזולים`,
+          body: "צריך להוריד יותר מ-5% כדי להיכנס ל-3 הזולים באזור. מסעדות רואות את הזולים קודם.",
           href: "/supplier/market",
           dedupeKey: `expensive:${s.id}:${week}`,
         });
