@@ -72,6 +72,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   "business.number_added": "ח.פ. נוסף לעסק",
   "price.changed": "שינוי מחיר",
   "price.held": "שינוי מחיר גדול ממתין לאישור",
+  "price.tier_removed": "מחיר מדרגה הוסר (המדרגה מקבלת את המחיר שמתחתיה)",
   "price.promotion-ended": "סיום מבצע",
   "deal.saved": "מבצע כמות נשמר",
   "deal.removed": "מבצע כמות הוסר",

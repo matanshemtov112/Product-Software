@@ -35,7 +35,7 @@ const GROUPS: { key: string; label: string; actions: string[] }[] = [
     label: "כניסות",
     actions: ["login.success", "login.failed", "login.blocked", "register", "side.switched"],
   },
-  { key: "prices", label: "מחירים", actions: ["price.changed", "price.held", "price.approved", "price.rejected"] },
+  { key: "prices", label: "מחירים", actions: ["price.changed", "price.held", "price.approved", "price.rejected", "price.tier_removed"] },
   {
     key: "admin",
     label: "פעולות אדמין",

@@ -110,8 +110,12 @@ export async function saveOffer(_: FormState, form: FormData): Promise<FormState
         packSizeMax: typeof data.packSizeMax === "number" ? data.packSizeMax : null,
       })
     : 1;
+  // "single" = ללא מדרגות: מחיר אחד לכל הלקוחות; "tiers" = מחיר לפי גודל הקנייה בחודש.
+  // בלי השדה (טפסים ישנים) מתנהגים כמו קודם: שדה ריק משאיר את המחיר הקיים
+  const tierMode = form.get("tierMode") === "single" ? "single" : form.get("tierMode") === "tiers" ? "tiers" : null;
   // לספק בלי מדרגות הטופס שולח את המחיר בשדה price_new
-  const prices = tiers.map((t) => {
+  const prices = tiers.map((t, i) => {
+    if (tierMode === "single" && i > 0) return { tier: t, agorot: null, packAgorot: null };
     const entered = parseShekels(form.get(`price_${t.id}`) ?? form.get("price_new"));
     // מחיר לאריזה נשמר גם כפי שהוזן, כדי שיוצג בדיוק ולא יזוז בגלל עיגול המחיר ליחידה
     return {
@@ -469,6 +473,36 @@ export async function saveOffer(_: FormState, form: FormData): Promise<FormState
               oldAgorot: before,
               newAgorot: after,
             });
+          }
+        }
+        // מדרגות שהמחיר שלהן הוסר: "ללא מדרגות" מסיר את כל המדרגות מעל הבסיס, ובמצב מדרגות שדה שרוקן מסיר את המדרגה.
+        // הלקוח במדרגה כזו מקבל את המחיר של המדרגה שמתחתיה
+        if (tierMode && !replacing) {
+          for (const [i, { tier, agorot }] of prices.entries()) {
+            if (i === 0 || agorot !== null) continue;
+            const kinds: ("REGULAR" | "PROMOTION")[] =
+              tierMode === "single" ? ["REGULAR", "PROMOTION"] : [promotion ? "PROMOTION" : "REGULAR"];
+            for (const k of kinds) {
+              const open = livePrices.find((p) => p.tierId === tier.id && p.kind === k);
+              await tx.offerPrice.updateMany({
+                where: { offerId: saved.id, tierId: tier.id, kind: k, status: "PENDING_APPROVAL" },
+                data: { status: "REJECTED" },
+              });
+              if (!open) continue;
+              await closeOpenPrices(tx, { offerId: saved.id, tierId: tier.id, kind: k, at });
+              audits.push({
+                action: "price.tier_removed",
+                targetType: "offer",
+                targetId: saved.id,
+                details: {
+                  supplier: supplier.companyName,
+                  tier: tier.name,
+                  from: open.unitPriceAgorot,
+                  kind: k,
+                  mode: tierMode,
+                },
+              });
+            }
           }
         }
         return saved;

@@ -13,6 +13,10 @@ export const OPEN_INQUIRY: NegotiationStatus[] = ["SENT", "READ"];
 /** ההצעה שהלקוח קיבל, כפי שנשמרת עם הפנייה */
 export interface QuoteSnapshot {
   tierName: string;
+  /** טווח הקנייה החודשית של המדרגה (בהצעות שנשמרו לפני כן אין) */
+  tierRange?: string;
+  /** המדרגה הבאה, כשהיא מוזילה את המוצרים */
+  nextTier?: { range: string; missingAgorot: number; savingAgorot: number };
   lines: {
     productName: string;
     unit: Unit;

@@ -1,3 +1,4 @@
+import { isRangeName, tierRangeLabel } from "@/lib/supplier/tiers";
 import { ConfirmButton } from "@/components/confirm-button";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -200,16 +201,21 @@ export default async function ProductDetails({
               </tr>
             </thead>
             <tbody>
-              {supplier.priceTiers.map((t) => {
+              {supplier.priceTiers.map((t, i) => {
                 const p = byTier.get(t.id);
+                const starts = supplier.priceTiers.map((x) => x.minMonthlyAgorot / 100);
                 return (
                   <tr key={t.id} className="border-t border-border">
                     <td className="py-2">
-                      {t.name}
-                      <span className="block text-xs text-muted">מ-{shekels(t.minMonthlyAgorot)} בחודש</span>
+                      {supplier.priceTiers.length > 1 ? `קנייה ${tierRangeLabel(starts, i)} בחודש` : "כל הלקוחות"}
+                      {!isRangeName(t.name) && <span className="block text-xs text-muted">{t.name}</span>}
                     </td>
                     <td className="py-2">
-                      {p?.live != null ? `${shekels(p.live, 2)} / ${unit}` : "—"}
+                      {p?.live != null ? `${shekels(p.live, 2)} / ${unit}` : i > 0 && !p?.expired ? (
+                        <span className="text-muted">כמו המדרגה שמתחת</span>
+                      ) : (
+                        "—"
+                      )}
                       {p?.live != null && pricedPerPack(offer) && (
                         <span className="block text-xs text-muted">{packPriceLabel(p.live, pack, p.livePack)}</span>
                       )}
