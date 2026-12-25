@@ -18,7 +18,8 @@ export interface ViolationProduct {
 
 const field =
   "rounded-md border border-border bg-surface px-3 py-2 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft";
-const toShekels = (agorot: number | null) => (agorot === null ? "" : (agorot / 100).toFixed(2));
+const toShekels = (agorot: number | null) =>
+  agorot === null ? "" : (agorot / 100).toFixed(2);
 
 /** דיווח על ספק שגבה מחיר גבוה מהמחיר שהופיע במערכת או שסוכם */
 export function PriceViolationButton({
@@ -40,13 +41,16 @@ export function PriceViolationButton({
   // המחיר שהיה במערכת ביום האספקה (לא המחיר של היום, שאולי השתנה מאז)
   const priceFor = (id: string, on: string) => {
     const p = products.find((x) => x.id === id);
-    return toShekels(p ? (priceOn(p.history ?? [], on) ?? p.priceAgorot) : null);
+    return toShekels(
+      p ? (priceOn(p.history ?? [], on) ?? p.priceAgorot) : null,
+    );
   };
 
   if (state.sent) {
     return (
       <p role="status" className="rounded-md bg-accent-soft px-4 py-3 text-sm">
-        תודה. הדיווח על הפרת המחיר אצל {supplierName} הגיע לצוות הפלטפורמה. הספק לא יודע מי דיווח.
+        תודה. הדיווח על הפרת המחיר אצל {supplierName} הגיע לצוות הפלטפורמה. הספק
+        יקבל הודעה על המוצר והמחירים, בלי שם העסק שלכם, ויוכל להגיב לפני שנבדוק.
       </p>
     );
   }
@@ -63,11 +67,15 @@ export function PriceViolationButton({
     );
   }
   return (
-    <ActionForm action={action} className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4">
+    <ActionForm
+      action={action}
+      className="flex flex-col gap-3 rounded-lg border border-border bg-surface p-4"
+    >
       <p className="font-medium">דיווח על הפרת מחיר אצל {supplierName}</p>
       <p className="text-sm text-muted">
-        הספק גבה מכם מחיר גבוה יותר מהמחיר שמופיע במערכת או שסוכם איתכם? ספרו לנו. הדיווח מגיע לצוות הפלטפורמה, והספק לא
-        יודע מי דיווח. המחירים ללא מע״מ.
+        הספק גבה מכם מחיר גבוה יותר מהמחיר שמופיע במערכת או שסוכם איתכם? ספרו
+        לנו. הדיווח מגיע לצוות הפלטפורמה. הספק רואה את המוצר והמחירים ויכול
+        להגיב, אבל לא רואה מי דיווח. המחירים ללא מע״מ.
       </p>
       <input type="hidden" name="supplierId" value={supplierId} />
       <label className="flex flex-col gap-1 text-sm">
@@ -92,7 +100,9 @@ export function PriceViolationButton({
       </label>
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted">המחיר במערכת או שסוכם (₪{product ? ` ל${product.unitLabel}` : ""})</span>
+          <span className="text-muted">
+            המחיר במערכת או שסוכם (₪{product ? ` ל${product.unitLabel}` : ""})
+          </span>
           <input
             name="shownPrice"
             inputMode="decimal"
@@ -104,8 +114,16 @@ export function PriceViolationButton({
           />
         </label>
         <label className="flex flex-col gap-1 text-sm">
-          <span className="text-muted">המחיר שנגבה בפועל (₪{product ? ` ל${product.unitLabel}` : ""})</span>
-          <input name="chargedPrice" inputMode="decimal" required className={field} dir="ltr" />
+          <span className="text-muted">
+            המחיר שנגבה בפועל (₪{product ? ` ל${product.unitLabel}` : ""})
+          </span>
+          <input
+            name="chargedPrice"
+            inputMode="decimal"
+            required
+            className={field}
+            dir="ltr"
+          />
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-muted">תאריך האספקה</span>
@@ -130,7 +148,11 @@ export function PriceViolationButton({
       <FormError message={state.error} />
       <div className="flex items-center gap-3">
         <SubmitButton pending={pending}>שליחת הדיווח</SubmitButton>
-        <button type="button" onClick={() => setOpen(false)} className="text-sm text-muted">
+        <button
+          type="button"
+          onClick={() => setOpen(false)}
+          className="text-sm text-muted"
+        >
           ביטול
         </button>
       </div>
