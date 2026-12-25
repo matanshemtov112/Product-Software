@@ -1081,25 +1081,28 @@ enum ViolationStatus {
 
 /// דיווח של לקוח שהספק גבה מחיר שונה מהמחיר שהופיע במערכת או שסוכם
 model PriceViolationReport {
-  id                 String          @id @default(cuid())
-  supplierId         String
-  supplier           Supplier        @relation(fields: [supplierId], references: [id], onDelete: Cascade)
-  customerId         String
-  customer           Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  productId          String?
-  productName        String
-  unit               String
+  id                  String          @id @default(cuid())
+  supplierId          String
+  supplier            Supplier        @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  customerId          String
+  customer            Customer        @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId           String?
+  productName         String
+  unit                String
   /// המחיר ליחידה שהופיע במערכת או שסוכם, ללא מע״מ
-  shownPriceAgorot   Int
+  shownPriceAgorot    Int
   /// המחיר ליחידה שנגבה בפועל, ללא מע״מ
-  chargedPriceAgorot Int
+  chargedPriceAgorot  Int
   /// תאריך האספקה או החשבונית
-  occurredOn         DateTime
-  text               String?
-  status             ViolationStatus @default(OPEN)
-  adminNote          String?
-  reviewedAt         DateTime?
-  createdAt          DateTime        @default(now())
+  occurredOn          DateTime
+  text                String?
+  status              ViolationStatus @default(OPEN)
+  adminNote           String?
+  reviewedAt          DateTime?
+  /// תגובת הספק לדיווח (בלי לראות מי דיווח). עד שהוא מגיב או שעוברים 7 ימים, הדיווח לא נספר ולא מוכרע
+  supplierResponse    String?
+  supplierRespondedAt DateTime?
+  createdAt           DateTime        @default(now())
 
   @@index([supplierId, createdAt])
   @@index([status, createdAt])

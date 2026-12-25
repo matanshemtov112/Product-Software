@@ -1,14 +1,28 @@
+import { syncAllViolationStages } from "@/lib/price-violations-sync";
 import { supplierCanUse } from "@/lib/billing/plans";
 import { demandForSupplier } from "@/lib/supplier/demand";
-import type { NotificationCategory, NotificationFrequency } from "@prisma/client";
+import type {
+  NotificationCategory,
+  NotificationFrequency,
+} from "@prisma/client";
 import { after } from "next/server";
 import { db } from "@/lib/db";
-import { appUrl, deliverQueued, queueEmails, type OutgoingEmail } from "@/lib/email";
+import {
+  appUrl,
+  deliverQueued,
+  queueEmails,
+  type OutgoingEmail,
+} from "@/lib/email";
 import { closeUnanswered, remindUnanswered } from "@/lib/inquiry-deadlines";
 import { OPEN_INQUIRY } from "@/lib/inquiries";
 import { israelDay, notify, type NewNotification } from "@/lib/notifications";
 import { supplierMarket } from "@/lib/supplier/market-load";
-import { CATEGORIES, CATEGORY_LABEL, FREQUENCY_LABEL, effectivePref } from "./categories";
+import {
+  CATEGORIES,
+  CATEGORY_LABEL,
+  FREQUENCY_LABEL,
+  effectivePref,
+} from "./categories";
 import { STALE_PRICE_DAYS } from "./limits";
 import { emailFooter, emailSubject, unsubscribeUrl } from "./unsubscribe";
 
@@ -37,18 +51,29 @@ export function weekKey(d: Date) {
 }
 
 /** מתי מגיע הסיכום הבא: יומי כל בוקר מ-7, שבועי ביום ראשון מ-7 */
-export function digestDue(frequency: NotificationFrequency, lastDigestAt: Date | null, now: Date) {
+export function digestDue(
+  frequency: NotificationFrequency,
+  lastDigestAt: Date | null,
+  now: Date,
+) {
   const { hour, weekday } = israelClock(now);
   if (hour < 7) return false;
-  if (frequency === "DAILY") return !lastDigestAt || israelDay(lastDigestAt) !== israelDay(now);
+  if (frequency === "DAILY")
+    return !lastDigestAt || israelDay(lastDigestAt) !== israelDay(now);
   if (frequency === "WEEKLY")
-    return weekday === 0 && (!lastDigestAt || now.getTime() - lastDigestAt.getTime() > 5 * DAY);
+    return (
+      weekday === 0 &&
+      (!lastDigestAt || now.getTime() - lastDigestAt.getTime() > 5 * DAY)
+    );
   return false;
 }
 
 /** רק פעם בשעה, גם כשהרבה בקשות מפעילות את זה באותו זמן */
 async function claim(key: string) {
-  const { count } = await db.notificationEvent.createMany({ data: [{ key }], skipDuplicates: true });
+  const { count } = await db.notificationEvent.createMany({
+    data: [{ key }],
+    skipDuplicates: true,
+  });
   return count > 0;
 }
 
@@ -56,8 +81,15 @@ async function claim(key: string) {
  * המשימות התקופתיות של ההתראות. אין תהליך מתוזמן קבוע: זה רץ אחרי בקשות של משתמשים (פעם בשעה לכל היותר),
  * ואפשר להפעיל גם משירות חיצוני דרך /api/cron/notifications.
  */
-export async function runNotificationJobs(now = new Date(), { force = false } = {}) {
-  if (!force && !(await claim(`job:${israelDay(now)}:${israelClock(now).hour}`))) return false;
+export async function runNotificationJobs(
+  now = new Date(),
+  { force = false } = {},
+) {
+  if (
+    !force &&
+    !(await claim(`job:${israelDay(now)}:${israelClock(now).hour}`))
+  )
+    return false;
   await deadlines(now);
   await notify([
     ...(await expiringOffers(now)),
@@ -66,6 +98,7 @@ export async function runNotificationJobs(now = new Date(), { force = false } = 
     ...(await newInterest(now)),
   ]);
   await weeklySupplierChecks(now);
+  await syncAllViolationStages(now);
   await demandAlerts(now);
   await digests(now);
   await deliverQueued();
@@ -153,7 +186,14 @@ async function expiredOffers(now: Date): Promise<NewNotification[]> {
 
 /** למסעדה: הספק הנוכחי שלה לא עדכן את המחירים של המוצרים שלה יותר מחודש (פעם בחודש) */
 async function staleSupplierPrices(now: Date): Promise<NewNotification[]> {
-  const rows = await db.$queryRaw<{ customerId: string; supplierId: string; companyName: string; newest: Date }[]>`
+  const rows = await db.$queryRaw<
+    {
+      customerId: string;
+      supplierId: string;
+      companyName: string;
+      newest: Date;
+    }[]
+  >`
     SELECT b."customerId", b."currentSupplierId" AS "supplierId", s."companyName", MAX(p."createdAt") AS newest
     FROM "Basket" b
     JOIN "BasketItem" bi ON bi."basketId" = b.id
@@ -164,7 +204,10 @@ async function staleSupplierPrices(now: Date): Promise<NewNotification[]> {
     GROUP BY 1, 2, 3`;
   const month = israelDay(now).slice(0, 7);
   return rows
-    .filter((r) => now.getTime() - new Date(r.newest).getTime() > STALE_PRICE_DAYS * DAY)
+    .filter(
+      (r) =>
+        now.getTime() - new Date(r.newest).getTime() > STALE_PRICE_DAYS * DAY,
+    )
     .map((r) => ({
       customerId: r.customerId,
       aboutSupplierId: r.supplierId,
@@ -179,7 +222,9 @@ async function staleSupplierPrices(now: Date): Promise<NewNotification[]> {
 /** לספק: עסקים שראו אותו בהשוואה בפעם הראשונה. התראה אחת ליום עם מספר העסקים, בלי שמות */
 async function newInterest(now: Date): Promise<NewNotification[]> {
   const since = new Date(now.getTime() - 2 * DAY);
-  const firsts = await db.$queryRaw<{ supplierId: string; customerId: string; first: Date }[]>`
+  const firsts = await db.$queryRaw<
+    { supplierId: string; customerId: string; first: Date }[]
+  >`
     SELECT "supplierId", "customerId", MIN(day) AS first FROM "SupplierView" GROUP BY 1, 2
     HAVING MIN(day) >= ${since}`;
   return firsts.map((f) => ({
@@ -191,7 +236,8 @@ async function newInterest(now: Date): Promise<NewNotification[]> {
     dedupeKey: `interest:${f.supplierId}:${f.customerId}`,
     group: {
       key: `interest:${f.supplierId}:${israelDay(now)}`,
-      title: (count: number) => `${count} עסקים חדשים ראו את המחירים שלכם בהשוואות`,
+      title: (count: number) =>
+        `${count} עסקים חדשים ראו את המחירים שלכם בהשוואות`,
     },
   }));
 }
@@ -201,12 +247,22 @@ async function weeklySupplierChecks(now: Date) {
   const week = weekKey(now);
   const suppliers = await db.supplier.findMany({
     where: { status: "APPROVED" },
-    select: { id: true, _count: { select: { deliveryAreas: true, deliveryZones: true } } },
+    select: {
+      id: true,
+      _count: { select: { deliveryAreas: true, deliveryZones: true } },
+    },
   });
   const done = new Set(
     (
       await db.notification.findMany({
-        where: { dedupeKey: { in: suppliers.flatMap((s) => [`expensive:${s.id}:${week}`, `update:${s.id}:${week}`]) } },
+        where: {
+          dedupeKey: {
+            in: suppliers.flatMap((s) => [
+              `expensive:${s.id}:${week}`,
+              `update:${s.id}:${week}`,
+            ]),
+          },
+        },
         select: { dedupeKey: true },
       })
     ).map((n) => n.dedupeKey),
@@ -221,13 +277,18 @@ async function weeklySupplierChecks(now: Date) {
   const notes: NewNotification[] = [];
   for (const s of suppliers) {
     if (!done.has(`expensive:${s.id}:${week}`)) {
-      const high = (await supplierMarket(s.id, now)).filter((r) => r.position?.band === "HIGH").length;
-      if (high > 0)
+      const far = (await supplierMarket(s.id, now)).filter(
+        (r) => r.position?.band === "FAR" || r.position?.band === "VERY_FAR",
+      ).length;
+      if (far > 0)
         notes.push({
           supplierId: s.id,
           kind: "EXPENSIVE_PRODUCTS",
-          title: high === 1 ? "מוצר אחד שלכם יקר ביחס לשוק" : `${high} מוצרים שלכם יקרים ביחס לשוק`,
-          body: "המחיר גבוה ב-10% ומעלה מהספק הזול. לקוחות רואים את זה בהשוואה.",
+          title:
+            far === 1
+              ? "מוצר אחד שלכם רחוק מהזולים"
+              : `${far} מוצרים שלכם רחוקים מהזולים`,
+          body: "צריך להוריד יותר מ-5% כדי להיכנס ל-3 הזולים באזור. מסעדות רואות את הזולים קודם.",
           href: "/supplier/market",
           dedupeKey: `expensive:${s.id}:${week}`,
         });
@@ -239,7 +300,10 @@ async function weeklySupplierChecks(now: Date) {
         notes.push({
           supplierId: s.id,
           kind: "UPDATE_NEEDED",
-          title: count > 0 ? `${count} מחירים לא עודכנו יותר מ-${STALE_PRICE_DAYS} יום` : "עוד לא סימנתם אזורי חלוקה",
+          title:
+            count > 0
+              ? `${count} מחירים לא עודכנו יותר מ-${STALE_PRICE_DAYS} יום`
+              : "עוד לא סימנתם אזורי חלוקה",
           body:
             count > 0
               ? `לקוחות רואים אותם כ"מחירון" ולא כמחיר מעודכן.${noAreas ? " וגם עוד לא סימנתם אזורי חלוקה." : ""}`
@@ -258,26 +322,45 @@ async function weeklySupplierChecks(now: Date) {
  */
 async function demandAlerts(now: Date) {
   const week = weekKey(now);
-  const suppliers = await db.supplier.findMany({ where: { status: "APPROVED" }, select: { id: true } });
+  const suppliers = await db.supplier.findMany({
+    where: { status: "APPROVED" },
+    select: { id: true },
+  });
   const done = new Set(
     (
       await db.notification.findMany({
-        where: { dedupeKey: { in: suppliers.map((s) => `demand:${s.id}:${week}`) } },
+        where: {
+          dedupeKey: { in: suppliers.map((s) => `demand:${s.id}:${week}`) },
+        },
         select: { dedupeKey: true },
       })
     ).map((n) => n.dedupeKey),
   );
-  if (!(await db.demandSignal.count({ where: { day: { gte: new Date(now.getTime() - 14 * DAY) } } }))) return;
+  if (
+    !(await db.demandSignal.count({
+      where: { day: { gte: new Date(now.getTime() - 14 * DAY) } },
+    }))
+  )
+    return;
   const notes: NewNotification[] = [];
   for (const s of suppliers) {
-    if (done.has(`demand:${s.id}:${week}`) || !(await supplierCanUse(s.id, "demandInsights", now))) continue;
-    const hot = (await demandForSupplier(s.id, now)).filter((r) => r.trend !== "steady" || !r.sells);
+    if (
+      done.has(`demand:${s.id}:${week}`) ||
+      !(await supplierCanUse(s.id, "demandInsights", now))
+    )
+      continue;
+    const hot = (await demandForSupplier(s.id, now)).filter(
+      (r) => r.trend !== "steady" || !r.sells,
+    );
     if (hot.length === 0) continue;
     const names = hot.slice(0, 3).map((r) => r.name);
     notes.push({
       supplierId: s.id,
       kind: "DEMAND_RISING",
-      title: hot.length === 1 ? `ביקוש למוצר באזור שלכם: ${names[0]}` : `ביקוש ל-${hot.length} מוצרים באזור שלכם`,
+      title:
+        hot.length === 1
+          ? `ביקוש למוצר באזור שלכם: ${names[0]}`
+          : `ביקוש ל-${hot.length} מוצרים באזור שלכם`,
       body: `עסקים באזור בדקו לאחרונה ${names.join(", ")}${hot.length > 3 ? " ועוד" : ""}. זה הזמן לעדכן מחיר או להציע מבצע.`,
       href: "/supplier/demand",
       dedupeKey: `demand:${s.id}:${week}`,
@@ -303,10 +386,16 @@ async function digests(now: Date) {
   const emails: OutgoingEmail[] = [];
   for (const u of users) {
     const org = u.role === "CUSTOMER" ? "CUSTOMER" : "SUPPLIER";
-    const orgWhere = u.customerId ? { customerId: u.customerId } : u.supplierId ? { supplierId: u.supplierId } : null;
+    const orgWhere = u.customerId
+      ? { customerId: u.customerId }
+      : u.supplierId
+        ? { supplierId: u.supplierId }
+        : null;
     if (!orgWhere) continue;
     for (const category of CATEGORIES) {
-      const saved = u.notificationPreferences.find((p) => p.category === category);
+      const saved = u.notificationPreferences.find(
+        (p) => p.category === category,
+      );
       const pref = effectivePref(category, saved);
       if (pref.email !== "DAILY" && pref.email !== "WEEKLY") continue;
       const last = saved?.lastDigestAt ?? null;
@@ -314,7 +403,9 @@ async function digests(now: Date) {
       // חוק הספאם: סיכום פרסומי רק למי שנתן הסכמה מפורשת
       if (category === "MARKETING" && !u.marketingConsentAt) continue;
       const period = pref.email === "DAILY" ? DAY : 7 * DAY;
-      const from = new Date(Math.max(last?.getTime() ?? 0, now.getTime() - period));
+      const from = new Date(
+        Math.max(last?.getTime() ?? 0, now.getTime() - period),
+      );
       const items = await db.notification.findMany({
         where: { ...orgWhere, category, createdAt: { gt: from } },
         orderBy: { createdAt: "desc" },
@@ -324,13 +415,17 @@ async function digests(now: Date) {
       if (items.length === 0) continue;
       const area = org === "CUSTOMER" ? "/customer" : "/supplier";
       const label = CATEGORY_LABEL[org][category].title;
-      const unsubscribe = category === "CRITICAL" ? undefined : unsubscribeUrl(u.id, category);
+      const unsubscribe =
+        category === "CRITICAL" ? undefined : unsubscribeUrl(u.id, category);
       emails.push({
         userId: u.id,
         to: u.email,
         kind: pref.email,
         unsubscribeUrl: unsubscribe,
-        subject: emailSubject(category, `${FREQUENCY_LABEL[pref.email]}: ${label} (${items.length})`),
+        subject: emailSubject(
+          category,
+          `${FREQUENCY_LABEL[pref.email]}: ${label} (${items.length})`,
+        ),
         text: [
           `${label}, ${pref.email === "DAILY" ? "מאתמול" : "מהשבוע האחרון"}:`,
           "",
@@ -368,7 +463,11 @@ async function markDigest(
 /** מפעיל את המשימות אחרי שהדף כבר נשלח למשתמש, כדי שלא יאט אותו */
 export function kickNotificationJobs() {
   try {
-    after(() => runNotificationJobs().catch((e) => console.error("notification jobs failed", e)));
+    after(() =>
+      runNotificationJobs().catch((e) =>
+        console.error("notification jobs failed", e),
+      ),
+    );
   } catch {
     // מחוץ לבקשה (סקריפטים ובדיקות): לא מפעילים
   }

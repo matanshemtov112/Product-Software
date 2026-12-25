@@ -27,7 +27,13 @@ export async function recordDemand(
   const ids = [...new Set(productIds.filter(Boolean))];
   if (ids.length === 0) return;
   await db.demandSignal.createMany({
-    data: ids.map((productId) => ({ customerId, productId, kind, hasSupplier, day: dayOf(now) })),
+    data: ids.map((productId) => ({
+      customerId,
+      productId,
+      kind,
+      hasSupplier,
+      day: dayOf(now),
+    })),
     skipDuplicates: true,
   });
 }
@@ -78,8 +84,6 @@ export interface DemandRow {
   trend: Trend;
   /** הספק כבר מוכר את המוצר */
   sells: boolean;
-  /** לרוב העסקים שבדקו את המוצר יש לכל היותר ספק אחד אחר באזור שמוכר אותו */
-  fewAlternatives: boolean;
   /** רוב העסקים כבר עובדים עם ספק ובודקים חלופה */
   seekingAlternative: boolean;
   /** לצורך מיון בלבד; לא מוצג לספק */
@@ -92,16 +96,18 @@ export interface DemandRow {
  */
 export function computeDemand(input: {
   supplier: SupplierReach;
-  others: SupplierReach[];
   signals: DemandSignalRow[];
   customers: Map<string, CustomerPlace>;
   productFilter: Set<string> | null;
   now: Date;
 }): DemandRow[] {
-  const { supplier, others, signals, customers, productFilter, now } = input;
+  const { supplier, signals, customers, productFilter, now } = input;
   const windowStart = now.getTime() - WINDOW_DAYS * DAY;
   const reach = (s: SupplierReach, c: CustomerPlace) =>
-    servesCustomer({ areas: s.areas, regionIds: s.regionIds }, { regionId: c.regionId, point: c.point });
+    servesCustomer(
+      { areas: s.areas, regionIds: s.regionIds },
+      { regionId: c.regionId, point: c.point },
+    );
 
   const inArea = new Map<string, boolean>();
   const covered = (customerId: string) => {
@@ -112,11 +118,18 @@ export function computeDemand(input: {
     return inArea.get(customerId)!;
   };
 
-  const byProduct = new Map<string, { current: Set<string>; previous: Set<string>; hasSupplier: Set<string> }>();
+  const byProduct = new Map<
+    string,
+    { current: Set<string>; previous: Set<string>; hasSupplier: Set<string> }
+  >();
   for (const s of signals) {
     if (productFilter && !productFilter.has(s.productId)) continue;
     if (!covered(s.customerId)) continue;
-    const entry = byProduct.get(s.productId) ?? { current: new Set(), previous: new Set(), hasSupplier: new Set() };
+    const entry = byProduct.get(s.productId) ?? {
+      current: new Set(),
+      previous: new Set(),
+      hasSupplier: new Set(),
+    };
     if (s.day.getTime() >= windowStart) {
       entry.current.add(s.customerId);
       if (s.hasSupplier) entry.hasSupplier.add(s.customerId);
@@ -128,19 +141,12 @@ export function computeDemand(input: {
   for (const [productId, e] of byProduct) {
     const level = demandLevel(e.current.size);
     if (!level) continue;
-    // כמה ספקים אחרים שמוכרים את המוצר מגיעים לכל עסק
-    let few = 0;
-    for (const customerId of e.current) {
-      const c = customers.get(customerId)!;
-      const alternatives = others.filter((o) => o.productIds.has(productId) && reach(o, c)).length;
-      if (alternatives <= 1) few++;
-    }
+    // בכוונה לא מחשבים כמה ספקים מתחרים מגיעים לעסקים: מידע כזה עלול לעודד העלאת מחיר (מדיניות תחרות)
     rows.push({
       productId,
       level,
       trend: demandTrend(e.current.size, e.previous.size),
       sells: supplier.productIds.has(productId),
-      fewAlternatives: few * 2 > e.current.size,
       seekingAlternative: e.hasSupplier.size * 2 > e.current.size,
       score: e.current.size + (e.current.size - e.previous.size),
     });
@@ -150,9 +156,20 @@ export function computeDemand(input: {
 
 const reachSelect = {
   id: true,
-  deliveryAreas: { select: { lat: true, lng: true, radiusKm: true, shape: true, polygon: true } },
+  deliveryAreas: {
+    select: {
+      lat: true,
+      lng: true,
+      radiusKm: true,
+      shape: true,
+      polygon: true,
+    },
+  },
   deliveryZones: { select: { regionId: true } },
-  offers: { where: { archivedAt: null, available: true }, select: { productId: true } },
+  offers: {
+    where: { archivedAt: null, available: true },
+    select: { productId: true },
+  },
 } as const;
 
 type ReachRecord = {
@@ -177,26 +194,40 @@ export interface DemandProduct extends DemandRow {
 }
 
 /** הביקוש באזור של הספק, עם פרטי המוצרים, ממוין מהחזק לחלש */
-export async function demandForSupplier(supplierId: string, now = new Date()): Promise<DemandProduct[]> {
+export async function demandForSupplier(
+  supplierId: string,
+  now = new Date(),
+): Promise<DemandProduct[]> {
   const since = dayOf(new Date(now.getTime() - 2 * WINDOW_DAYS * DAY));
-  const [suppliers, signals, me] = await Promise.all([
-    db.supplier.findMany({ where: { status: "APPROVED" }, select: reachSelect }),
+  const [signals, me] = await Promise.all([
     db.demandSignal.findMany({
       where: { day: { gte: since } },
-      select: { customerId: true, productId: true, hasSupplier: true, day: true },
+      select: {
+        customerId: true,
+        productId: true,
+        hasSupplier: true,
+        day: true,
+      },
     }),
     db.supplier.findUnique({
       where: { id: supplierId },
-      select: { allCategories: true, categories: { select: { categoryId: true } }, ...reachSelect },
+      select: {
+        allCategories: true,
+        categories: { select: { categoryId: true } },
+        ...reachSelect,
+      },
     }),
   ]);
   if (!me || signals.length === 0) return [];
 
   // עסקים שחסמו את הספק לא נספרים אצלו
   const blocked = new Set(
-    (await db.supplierBlock.findMany({ where: { supplierId, mode: "BLOCK" }, select: { customerId: true } })).map(
-      (b) => b.customerId,
-    ),
+    (
+      await db.supplierBlock.findMany({
+        where: { supplierId, mode: "BLOCK" },
+        select: { customerId: true },
+      })
+    ).map((b) => b.customerId),
   );
   const customerRows = await db.customer.findMany({
     where: { id: { in: [...new Set(signals.map((s) => s.customerId))] } },
@@ -205,7 +236,11 @@ export async function demandForSupplier(supplierId: string, now = new Date()): P
   const customers = new Map<string, CustomerPlace>();
   for (const c of customerRows) {
     if (blocked.has(c.id)) continue;
-    customers.set(c.id, { id: c.id, regionId: c.regionId, point: await customerPoint(c) });
+    customers.set(c.id, {
+      id: c.id,
+      regionId: c.regionId,
+      point: await customerPoint(c),
+    });
   }
 
   let productFilter: Set<string> | null = null;
@@ -214,13 +249,15 @@ export async function demandForSupplier(supplierId: string, now = new Date()): P
       await categoryTree(),
       me.categories.map((c) => c.categoryId),
     );
-    const inDomain = await db.product.findMany({ where: { categoryId: { in: categoryIds } }, select: { id: true } });
+    const inDomain = await db.product.findMany({
+      where: { categoryId: { in: categoryIds } },
+      select: { id: true },
+    });
     productFilter = new Set(inDomain.map((p) => p.id));
   }
 
   const rows = computeDemand({
     supplier: toReach(me),
-    others: suppliers.filter((s) => s.id !== supplierId).map(toReach),
     signals,
     customers,
     productFilter,
@@ -233,15 +270,29 @@ export async function demandForSupplier(supplierId: string, now = new Date()): P
       select: { id: true, name: true, category: { select: { name: true } } },
     }),
     db.supplierOffer.findMany({
-      where: { supplierId, archivedAt: null, productId: { in: rows.map((r) => r.productId) } },
+      where: {
+        supplierId,
+        archivedAt: null,
+        productId: { in: rows.map((r) => r.productId) },
+      },
       select: { id: true, productId: true },
     }),
   ]);
   const product = new Map(products.map((p) => [p.id, p]));
   const offer = new Map<string, string>();
-  for (const o of offers) if (!offer.has(o.productId)) offer.set(o.productId, o.id);
+  for (const o of offers)
+    if (!offer.has(o.productId)) offer.set(o.productId, o.id);
   return rows.flatMap((r) => {
     const p = product.get(r.productId);
-    return p ? [{ ...r, name: p.name, category: p.category.name, offerId: offer.get(r.productId) ?? null }] : [];
+    return p
+      ? [
+          {
+            ...r,
+            name: p.name,
+            category: p.category.name,
+            offerId: offer.get(r.productId) ?? null,
+          },
+        ]
+      : [];
   });
 }

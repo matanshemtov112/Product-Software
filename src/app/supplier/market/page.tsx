@@ -2,26 +2,36 @@ import Link from "next/link";
 import { requireRole } from "@/lib/auth/current";
 import { shekels } from "@/lib/format";
 import { supplierForUser } from "@/lib/supplier/catalog";
-import { MARKET_BAND_LABEL, MIN_SUPPLIERS, type MarketBand } from "@/lib/supplier/market";
+import {
+  MARKET_BAND_HINT,
+  MARKET_BAND_LABEL,
+  MARKET_BANDS,
+  MIN_SUPPLIERS,
+  TOP_CHEAPEST,
+  nextMarketUpdate,
+  type MarketBand,
+} from "@/lib/supplier/market";
 import { supplierMarket } from "@/lib/supplier/market-load";
 
 const BAND_STYLE: Record<MarketBand, string> = {
-  CHEAPEST: "bg-good-soft text-good",
-  CLOSE: "bg-accent-soft text-foreground",
-  MID: "bg-[#fff4c2] text-[#6b5500]",
-  HIGH: "bg-background text-danger",
+  TOP: "bg-good-soft text-good",
+  NEAR: "bg-accent-soft text-foreground",
+  FAR: "bg-[#fff4c2] text-[#6b5500]",
+  VERY_FAR: "bg-background text-danger",
 };
 
-const BANDS: MarketBand[] = ["CHEAPEST", "CLOSE", "MID", "HIGH"];
+const dayLabel = (d: Date) =>
+  d.toLocaleDateString("he-IL", { timeZone: "Asia/Jerusalem", weekday: "long", day: "numeric", month: "numeric" });
 
 export default async function SupplierMarket() {
   const session = await requireRole("SUPPLIER");
   const supplier = await supplierForUser(session.userId);
-  const rows = await supplierMarket(supplier.id);
+  const now = new Date();
+  const rows = await supplierMarket(supplier.id, now);
   const ranked = rows.filter((r) => r.position);
   const count = (band: MarketBand) => ranked.filter((r) => r.position!.band === band).length;
-  // היקרים קודם: שם יש הכי הרבה מה לעשות
-  const order = (r: (typeof rows)[number]) => (r.position ? -BANDS.indexOf(r.position.band) : 1);
+  // הרחוקים קודם: שם יש הכי הרבה מה לעשות
+  const order = (r: (typeof rows)[number]) => (r.position ? -MARKET_BANDS.indexOf(r.position.band) : 1);
   const sorted = [...rows].sort((a, b) => order(a) - order(b));
 
   return (
@@ -29,14 +39,17 @@ export default async function SupplierMarket() {
       <div>
         <h1 className="text-2xl font-bold">מיקום מול השוק</h1>
         <p className="text-sm text-muted">
-          איפה המחיר שלכם עומד מול ספקים אחרים שמוכרים את אותו מוצר, לפי המחירון הבסיסי וללא מע״מ. מחיר השוק הוא המחיר
-          האמצעי מבין כל הספקים. לא מוצגים שמות של ספקים אחרים או המחיר של ספק מסוים, ומוצר שמוכרים פחות מ-
+          לכל מוצר: האם המחיר שלכם בין {TOP_CHEAPEST} הזולים באזור, וכמה בערך צריך להוריד כדי להיכנס אליהם. לפי
+          המחירון הבסיסי וללא מע״מ. לא מוצגים שמות, מחירים או דירוג של ספקים אחרים, ומוצר שמוכרים פחות מ-
           {MIN_SUPPLIERS} ספקים לא מדורג.
+        </p>
+        <p className="mt-1 text-sm text-muted">
+          המיקום מתעדכן פעם בשבוע, ביום ראשון. שינוי מחיר שתעשו היום יופיע כאן בעדכון הבא, {dayLabel(nextMarketUpdate(now))}.
         </p>
       </div>
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {BANDS.map((band) => (
+        {MARKET_BANDS.map((band) => (
           <div key={band} className="rounded-lg border border-border bg-surface p-4">
             <p className="text-sm text-muted">{MARKET_BAND_LABEL[band]}</p>
             <p className="text-2xl font-bold">{count(band)}</p>
@@ -48,7 +61,7 @@ export default async function SupplierMarket() {
       <section className="rounded-lg border border-border bg-surface p-5">
         <h2 className="mb-1 font-semibold">המוצרים שלכם</h2>
         <p className="mb-3 text-sm text-muted">
-          מוצר שהמחיר שלו גבוה ביותר מ-10% מהזול כמעט לא ייבחר בהשוואה. שווה לבדוק אותו קודם.
+          מסעדות רואות בהשוואה קודם את הזולים. מוצר שרחוק מהזולים כמעט לא ייבחר, ושווה לבדוק אותו קודם.
         </p>
         {rows.length === 0 ? (
           <p className="text-sm text-muted">עדיין אין לכם מוצרים עם מחיר פעיל.</p>
@@ -68,13 +81,10 @@ export default async function SupplierMarket() {
                       <span className={`rounded-full px-2 py-0.5 ${BAND_STYLE[r.position.band]}`}>
                         {MARKET_BAND_LABEL[r.position.band]}
                       </span>
-                      <span className="text-muted">
-                        מקום {r.position.rank} מתוך {r.position.suppliers} · מחיר שוק{" "}
-                        {shekels(r.position.medianAgorot, 2)}
-                      </span>
+                      <span className="text-muted">{MARKET_BAND_HINT[r.position.band]}</span>
                     </>
                   ) : (
-                    <span className="text-muted">מעט מדי ספקים להשוואה</span>
+                    <span className="text-muted">אין דירוג למוצר הזה</span>
                   )}
                   <Link href={`/supplier/products/${r.offerId}/edit`} className="text-accent-text hover:underline">
                     עדכון מחיר

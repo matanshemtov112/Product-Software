@@ -1,22 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { marketPosition } from "./market";
+import { marketPosition, marketSnapshotTime, nextMarketUpdate } from "./market";
 
 describe("marketPosition", () => {
-  it("hides products with fewer than three suppliers", () => {
-    expect(marketPosition(1000, [900])).toBeNull();
+  it("hides products with fewer than five suppliers", () => {
+    expect(marketPosition(1000, [900, 950, 980])).toBeNull();
     expect(marketPosition(1000, [])).toBeNull();
   });
-  it("cheapest when at or below every competitor", () => {
-    expect(marketPosition(900, [900, 1000])).toEqual({ band: "CHEAPEST", rank: 1, suppliers: 3, medianAgorot: 900 });
+
+  it("among the three cheapest: only TOP, no numbers", () => {
+    expect(marketPosition(900, [1000, 1100, 1200, 1300])).toEqual({ band: "TOP" });
+    expect(marketPosition(1100, [1000, 1050, 1200, 1300])).toEqual({ band: "TOP" });
+    // שוויון למחיר השלישי עדיין בין הזולים
+    expect(marketPosition(1100, [1000, 1050, 1100, 1300])).toEqual({ band: "TOP" });
   });
-  it("bands by the gap above the cheapest competitor", () => {
-    expect(marketPosition(1030, [1000, 1100])?.band).toBe("CLOSE");
-    expect(marketPosition(1080, [1000, 1100])).toEqual({ band: "MID", rank: 2, suppliers: 3, medianAgorot: 1080 });
-    expect(marketPosition(1200, [1000, 1100, 1150])).toEqual({
-      band: "HIGH",
-      rank: 4,
-      suppliers: 4,
-      medianAgorot: 1125,
-    });
+
+  it("bands by the cut needed to reach the third cheapest", () => {
+    const others = [900, 950, 1000, 1500];
+    expect(marketPosition(1040, others)).toEqual({ band: "NEAR" }); // ~3.8%
+    expect(marketPosition(1100, others)).toEqual({ band: "FAR" }); // ~9.1%
+    expect(marketPosition(1300, others)).toEqual({ band: "VERY_FAR" }); // ~23%
+  });
+
+  it("never exposes a market price, rank or supplier count", () => {
+    const p = marketPosition(1300, [900, 950, 1000, 1500, 1600])!;
+    expect(Object.keys(p)).toEqual(["band"]);
+  });
+});
+
+describe("marketSnapshotTime", () => {
+  it("is Sunday 00:00 Israel time (winter, UTC+2)", () => {
+    // יום חמישי 24.12.2026 16:25 שעון ישראל
+    expect(marketSnapshotTime(new Date("2026-12-24T14:25:00Z")).toISOString()).toBe("2026-12-19T22:00:00.000Z");
+  });
+  it("is Sunday 00:00 Israel time (summer, UTC+3)", () => {
+    expect(marketSnapshotTime(new Date("2026-07-15T09:00:00Z")).toISOString()).toBe("2026-07-11T21:00:00.000Z");
+  });
+  it("on Sunday just after midnight it is that same Sunday", () => {
+    expect(marketSnapshotTime(new Date("2026-12-19T22:30:00Z")).toISOString()).toBe("2026-12-19T22:00:00.000Z");
+    // שבת בערב עדיין שייך לשבוע הקודם
+    expect(marketSnapshotTime(new Date("2026-12-19T21:30:00Z")).toISOString()).toBe("2026-12-12T22:00:00.000Z");
+  });
+  it("next update is the following Sunday", () => {
+    expect(nextMarketUpdate(new Date("2026-12-24T14:25:00Z")).toISOString()).toBe("2026-12-26T22:00:00.000Z");
   });
 });

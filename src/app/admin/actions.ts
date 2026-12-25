@@ -14,6 +14,7 @@ import { db } from "@/lib/db";
 import { shekels, UNIT_LABEL } from "@/lib/format";
 import { DOC_LABEL } from "@/lib/verification";
 import { syncVerification } from "@/lib/verification-sync";
+import { canDecide } from "@/lib/price-violations";
 import { syncViolationStage } from "@/lib/price-violations-sync";
 import { notify, notifyPriceChange } from "@/lib/notifications";
 import { closeOpenPrices, lockOffer } from "@/lib/supplier/prices";
@@ -448,6 +449,8 @@ export async function reviewViolation(form: FormData) {
     return;
   const report = await db.priceViolationReport.findUnique({ where: { id } });
   if (!report) return;
+  // לפני שהספק הגיב או שעברו 7 ימים אין הכרעה (הסכם הספקים, סעיף 8.3)
+  if (status !== "OPEN" && !canDecide(report)) return;
   await db.priceViolationReport.update({
     where: { id },
     data: {
@@ -467,6 +470,23 @@ export async function reviewViolation(form: FormData) {
       product: report.productName,
     },
   });
+  if (status !== "OPEN") {
+    await notify([
+      {
+        supplierId: report.supplierId,
+        kind: "PRICE_VIOLATION",
+        title:
+          status === "CONFIRMED"
+            ? `הדיווח על המחיר של ${report.productName} נמצא מוצדק`
+            : `הדיווח על המחיר של ${report.productName} בוטל`,
+        body:
+          status === "CONFIRMED"
+            ? "הדיווח נספר. כדאי לבדוק שהמחיר במערכת מתאים למה שאתם גובים."
+            : undefined,
+        href: "/supplier/violations",
+      },
+    ]);
+  }
   await syncViolationStage(report.supplierId);
   revalidatePath("/admin", "layout");
 }
