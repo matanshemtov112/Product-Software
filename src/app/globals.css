@@ -19,7 +19,8 @@
   --accent-strong: #f2643f;
   --accent-soft: #ffe6dc;
   --accent-ink: #2a0d05;
-  --accent-text: #c4452a;
+  /* כהה מספיק לניגודיות 4.5:1 גם על רקע accent-soft (תקן 5568 / WCAG AA) */
+  --accent-text: #a83a22;
   --good: #3f6212;
   --good-soft: #e6efd9;
   --danger: #b42318;
@@ -214,7 +215,13 @@ input[type="number"] {
 
 /* פס המוצרים הזז: התוכן מוכפל, וזז חצי מהרוחב כדי שהלולאה תהיה רציפה */
 .marquee {
-  mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 6%,
+    #000 94%,
+    transparent
+  );
 }
 .marquee-track {
   animation: marquee 70s linear infinite;

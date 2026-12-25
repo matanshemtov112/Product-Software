@@ -1338,6 +1338,10 @@ model OrderFeedback {
   /// תגיות מהירות (שלב 3), למשל "הגיע בזמן"
   tags        String[]           @default([])
   adminSeenAt DateTime?
+  /// מנהל הסתיר את התשובה: לא נספרת ולא מוצגת ללקוחות (אפשר להחזיר)
+  hiddenAt    DateTime?
+  /// מנהל מחק: ההערה, הכוכבים והתגיות נמחקו, והתשובה לא נספרת. השורה נשארת כדי שאי אפשר יהיה לענות שוב
+  deletedAt   DateTime?
   createdAt   DateTime           @default(now())
 
   @@index([supplierId, createdAt])
