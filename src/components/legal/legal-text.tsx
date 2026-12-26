@@ -26,7 +26,7 @@ export function LegalText({ text }: { text: string }) {
         <Tag
           key={key}
           id={anchor?.[1]}
-          className={Tag === "h2" ? "mt-4 scroll-mt-4 text-lg font-bold" : "mt-2 scroll-mt-4 font-semibold"}
+          className={Tag === "h2" ? "mt-2 scroll-mt-4 text-[15px] font-bold" : "mt-1 scroll-mt-4 font-semibold"}
         >
           {inline(title)}
         </Tag>,
@@ -44,11 +44,11 @@ export function LegalText({ text }: { text: string }) {
       const [head, ...body] = rows;
       blocks.push(
         <div key={key} className="overflow-x-auto">
-          <table className="w-full border-collapse text-sm">
+          <table className="w-full border-collapse">
             <thead>
               <tr>
                 {head.map((c, j) => (
-                  <th key={j} scope="col" className="border-b border-border px-2 py-1.5 text-start font-semibold">
+                  <th key={j} scope="col" className="border-b border-border px-2 py-1 text-start font-semibold">
                     {inline(c)}
                   </th>
                 ))}
@@ -58,7 +58,7 @@ export function LegalText({ text }: { text: string }) {
               {body.map((r, k) => (
                 <tr key={k}>
                   {r.map((c, j) => (
-                    <td key={j} className="border-b border-border px-2 py-1.5 align-top">
+                    <td key={j} className="border-b border-border px-2 py-1 align-top">
                       {inline(c)}
                     </td>
                   ))}
@@ -82,7 +82,7 @@ export function LegalText({ text }: { text: string }) {
       }
       const List = ordered ? "ol" : "ul";
       blocks.push(
-        <List key={key} className={`${ordered ? "list-decimal" : "list-disc"} flex flex-col gap-1 ps-5`}>
+        <List key={key} className={`${ordered ? "list-decimal" : "list-disc"} flex flex-col gap-0.5 ps-5`}>
           {items.map((it, j) => (
             <li key={j}>{inline(it)}</li>
           ))}
@@ -93,7 +93,7 @@ export function LegalText({ text }: { text: string }) {
     blocks.push(<p key={key}>{inline(line)}</p>);
     i++;
   }
-  return <div className="flex flex-col gap-3 leading-relaxed">{blocks}</div>;
+  return <div className="flex flex-col gap-1 leading-normal">{blocks}</div>;
 }
 
 /** **הדגשה** ו-[טקסט](כתובת) בתוך שורה */
