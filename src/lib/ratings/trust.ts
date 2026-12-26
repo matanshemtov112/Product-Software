@@ -9,7 +9,10 @@ const DAY = 86_400_000;
  * אותות אמינות אוטומטיים לכמה ספקים: תגובה לפניות, עמידה במה שהובטח (לפי הלקוחות),
  * שמירה על מחיר מובטח, ודיווחים מאושרים על חיוב יתר. להצגה בלבד: לא משנה את סדר ההמלצות.
  */
-export async function trustData(supplierIds: string[], now = new Date()): Promise<Map<string, TrustData>> {
+export async function trustData(
+  supplierIds: string[],
+  now = new Date(),
+): Promise<Map<string, TrustData>> {
   const ids = [...new Set(supplierIds)];
   const out = new Map<string, TrustData>();
   if (!ids.length) return out;
@@ -18,6 +21,9 @@ export async function trustData(supplierIds: string[], now = new Date()): Promis
     db.orderFeedback.groupBy({
       by: ["supplierId", "answer"],
       where: {
+        // תשובות שמנהל הסתיר או מחק לא נספרות
+        hiddenAt: null,
+        deletedAt: null,
         supplierId: { in: ids },
         createdAt: { gte: new Date(now.getTime() - 365 * DAY) },
       },
@@ -50,16 +56,22 @@ export async function trustData(supplierIds: string[], now = new Date()): Promis
   }
   for (const f of feedback) {
     const d = out.get(f.supplierId)!;
-    d.promises[f.answer === "YES" ? "yes" : f.answer === "PARTIAL" ? "partial" : "no"] += f._count;
+    d.promises[
+      f.answer === "YES" ? "yes" : f.answer === "PARTIAL" ? "partial" : "no"
+    ] += f._count;
   }
   const recent = new Date(now.getTime() - 90 * DAY);
-  for (const v of violations) if (v.createdAt >= recent) out.get(v.supplierId)!.confirmedViolations++;
+  for (const v of violations)
+    if (v.createdAt >= recent) out.get(v.supplierId)!.confirmedViolations++;
   // לכל לקוח של הספק: שמר על המחיר אם אין חריגה מחשבונית ואין דיווח מאושר מאז שההצעה התקבלה
   const perCustomer = new Map<string, boolean>();
   for (const g of guarantees) {
     const key = `${g.supplierId}:${g.customerId}`;
     const reported = violations.some(
-      (v) => v.supplierId === g.supplierId && v.customerId === g.customerId && v.createdAt >= g.acceptedAt,
+      (v) =>
+        v.supplierId === g.supplierId &&
+        v.customerId === g.customerId &&
+        v.createdAt >= g.acceptedAt,
     );
     const kept = g._count.breaches === 0 && !reported;
     perCustomer.set(key, (perCustomer.get(key) ?? true) && kept);
@@ -73,4 +85,7 @@ export async function trustData(supplierIds: string[], now = new Date()): Promis
 }
 
 /** לספק אחד, פעם אחת לכל בקשה */
-export const trustFor = cache(async (supplierId: string) => (await trustData([supplierId])).get(supplierId)!);
+export const trustFor = cache(
+  async (supplierId: string) =>
+    (await trustData([supplierId])).get(supplierId)!,
+);

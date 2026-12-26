@@ -585,6 +585,42 @@ export async function decideSuspectCustomer(form: FormData) {
   revalidatePath("/admin/users");
 }
 
+/**
+ * הסתרה (אפשר להחזיר) או מחיקה (סופית) של תשובת "עמד במה שהבטיח?". תשובה מוסתרת או מחוקה לא נספרת ולא מוצגת.
+ * מחיקה מוחקת את ההערה, הכוכבים והתגיות, אבל משאירה את השורה כדי שהלקוח לא יוכל לענות שוב. אף אחד לא יכול לשנות תשובה.
+ */
+export async function moderateFeedback(form: FormData) {
+  await adminAction();
+  const id = str(form, "feedbackId");
+  const action = str(form, "action");
+  if (action !== "hide" && action !== "unhide" && action !== "delete") return;
+  const feedback = await db.orderFeedback.findUnique({
+    where: { id },
+    select: { deletedAt: true },
+  });
+  if (!feedback || feedback.deletedAt) return;
+  const now = new Date();
+  await db.orderFeedback.update({
+    where: { id },
+    data:
+      action === "delete"
+        ? {
+            deletedAt: now,
+            note: null,
+            stars: null,
+            tags: [],
+            adminSeenAt: now,
+          }
+        : { hiddenAt: action === "hide" ? now : null },
+  });
+  await audit({
+    action: `order_feedback.${action}`,
+    targetType: "order_feedback",
+    targetId: id,
+  });
+  revalidatePath("/admin", "layout");
+}
+
 /** משוב של לקוח אחרי הזמנה ראשונה: המנהל מסמן שקרא וטיפל (או מחזיר לחדש) */
 export async function markFeedbackSeen(form: FormData) {
   await adminAction();
