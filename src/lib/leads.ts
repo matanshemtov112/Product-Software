@@ -231,6 +231,15 @@ export async function attachLeadInvoice(inquiryId: string, customerId: string, i
     where: { inquiryId, customerId, invoiceUploadedAt: null },
     data: { invoiceId, invoiceUploadedAt: new Date() },
   });
+  await markInvoiceRequestRead(inquiryId, customerId);
+}
+
+/** הבקשה כבר טופלה: ההתראה עליה לא נשארת כלא נקראה */
+async function markInvoiceRequestRead(inquiryId: string, customerId: string) {
+  await db.notification.updateMany({
+    where: { dedupeKey: `lead-invoice:${inquiryId}`, customerId, read: false },
+    data: { read: true },
+  });
 }
 
 /** העסק אמר שבסוף לא הזמין מהספק: לא מבקשים ממנו חשבונית */
@@ -239,6 +248,7 @@ export async function declineLeadInvoice(inquiryId: string, customerId: string) 
     where: { inquiryId, customerId, invoiceUploadedAt: null, invoiceDeclinedAt: null },
     data: { invoiceDeclinedAt: new Date() },
   });
+  await markInvoiceRequestRead(inquiryId, customerId);
 }
 
 /** ההתראה לעסק: להעלות את החשבונית של הספק. פעם אחת לכל פנייה */
