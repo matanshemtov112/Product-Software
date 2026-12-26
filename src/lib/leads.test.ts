@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  invoiceRequestNotification,
   invoiceRequestText,
   weekReminder,
   billability,
@@ -138,6 +139,17 @@ describe("weekReminder", () => {
   it("still asks for the invoice when the restaurant says yes after 14 days", () => {
     expect(weekReminder({ createdAt: ago(30), customerConfirmed: true }, now)).toBe("UPLOAD_INVOICE");
   });
+  it("stops asking for the invoice once it was uploaded or declined", () => {
+    const base = { createdAt: ago(8), customerConfirmed: true };
+    expect(weekReminder({ ...base, invoiceUploadedAt: ago(1) }, now)).toBeNull();
+    expect(weekReminder({ ...base, invoiceDeclinedAt: ago(1) }, now)).toBeNull();
+    expect(weekReminder({ ...base, invoiceUploadedAt: null, invoiceDeclinedAt: null }, now)).toBe("UPLOAD_INVOICE");
+  });
+  it("an invoice state does not cancel the contact question on an unanswered lead", () => {
+    expect(weekReminder({ createdAt: ago(8), customerConfirmed: null, invoiceDeclinedAt: ago(1) }, now)).toBe(
+      "ASK_AGAIN",
+    );
+  });
 });
 
 describe("invoiceRequestText", () => {
@@ -146,5 +158,15 @@ describe("invoiceRequestText", () => {
   });
   it("offers a free premium month after the pilot", () => {
     expect(invoiceRequestText("בשרים", true).title).toContain("חודש פרמיום חינם");
+  });
+});
+
+describe("invoiceRequestNotification", () => {
+  it("links to the upload page for this inquiry and is sent once per inquiry", () => {
+    const n = invoiceRequestNotification({ customerId: "c1", supplierId: "s1", inquiryId: "q1" }, "בשרים");
+    expect(n.href).toBe("/customer/invoices/new?lead=q1");
+    expect(n.dedupeKey).toBe("lead-invoice:q1");
+    expect(n.customerId).toBe("c1");
+    expect(n.aboutSupplierId).toBe("s1");
   });
 });
