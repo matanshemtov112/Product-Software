@@ -21,7 +21,7 @@ export function LegalPage({
         {version && <p className="text-sm text-muted">גרסה: {version}</p>}
         {intro && <p className="text-sm text-muted">{intro}</p>}
       </header>
-      <div className="rounded-lg border border-border bg-surface p-5 text-sm sm:p-7">
+      <div className="rounded-lg border border-border bg-surface p-5 text-[13px] sm:p-7">
         <LegalText text={fillDetails(text, companyDetails())} />
       </div>
       <nav aria-label="מסמכים נוספים" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
