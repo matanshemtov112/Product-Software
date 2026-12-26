@@ -24,6 +24,9 @@ import { ImageField } from "./image-field";
 import { KOSHER_LABELS, KOSHER_LEVELS } from "@/lib/kosher";
 import {
   STORAGE_OPTIONS,
+  frozenCategoryChoice,
+  type CategoryPlace,
+  type MarketProduct,
   suggestCategory,
   suggestStorage,
 } from "@/lib/product-tags";
@@ -120,7 +123,13 @@ export function ProductForm({
   openDeal,
   imageSuggestions,
   kosherDefault,
+  market,
+  places,
 }: {
+  /** המוצרים של כל הספקים, להמלצה על סוג למוצר קפוא (רק בהוספת מוצר) */
+  market?: MarketProduct[];
+  /** כל הסוגים במערכת עם המחלקה שלהם, גם מחוץ לתחומים של הספק */
+  places?: CategoryPlace[];
   /** הכשרות הכללית של הספק, כפי שתוצג ללקוח, למשל "כשר · רבנות חיפה"; null = לא סומנה */
   kosherDefault?: string | null;
   /** להציע תמונות ממאגרים פתוחים (לא ליצרנים) */
@@ -147,6 +156,12 @@ export function ProductForm({
   // מוצר בשם חדש: המערכת מציעה סוג ואחסון לפי השם, כל עוד הספק לא בחר בעצמו
   const [isNew, setIsNew] = useState(false);
   const [suggested, setSuggested] = useState(false);
+  const [frozenChoice, setFrozenChoice] = useState<ReturnType<
+    typeof frozenCategoryChoice
+  >>(null);
+  const allowedIds = new Set(
+    categories.flatMap((g) => g.options.map((o) => o.id)),
+  );
   const [pickedCategory, setPickedCategory] = useState(false);
   const [storage, setStorage] = useState("");
   const [pickedStorage, setPickedStorage] = useState(false);
@@ -217,9 +232,16 @@ export function ProductForm({
       setSuggested(false);
       return;
     }
+    const choice =
+      market && places ? frozenCategoryChoice(name, market, places) : null;
+    setFrozenChoice(choice);
     if (!pickedCategory) {
       const options = categories.flatMap((g) => g.options);
-      const guess = suggestCategory(name, catalog, options);
+      const rec = choice?.options.find((o) => o.recommended);
+      const guess =
+        rec && options.some((o) => o.id === rec.id)
+          ? rec.id
+          : suggestCategory(name, catalog, options);
       setSuggested(Boolean(guess));
       setCategoryId(guess ?? "");
     }
@@ -313,7 +335,20 @@ export function ProductForm({
           )}
           {!productLocked && isNew && (
             <div className="flex flex-col gap-1 text-xs text-muted sm:col-span-2 -mt-2">
-              {suggested && <p>הצענו סוג לפי שם המוצר. אפשר לשנות.</p>}
+              {frozenChoice ? (
+                <FrozenChoiceBox
+                  choice={frozenChoice}
+                  selected={categoryId}
+                  allowed={allowedIds}
+                  onPick={(id) => {
+                    setCategoryId(id);
+                    setPickedCategory(true);
+                    setSuggested(false);
+                  }}
+                />
+              ) : (
+                suggested && <p>הצענו סוג לפי שם המוצר. אפשר לשנות.</p>
+              )}
               {askCategory ? (
                 <Field label="בחרו למעלה את הסוג הכי קרוב, וכתבו כאן איזה סוג חסר">
                   <Input
@@ -797,5 +832,83 @@ export function ProductForm({
         </Link>
       </div>
     </ActionForm>
+  );
+}
+
+/** מוצר קפוא שמתאים לשני מקומות: מסמנים את המומלץ ומראים איפה ספקים אחרים שמו מוצרים דומים */
+function FrozenChoiceBox({
+  choice,
+  selected,
+  allowed,
+  onPick,
+}: {
+  choice: NonNullable<ReturnType<typeof frozenCategoryChoice>>;
+  selected: string;
+  allowed: Set<string>;
+  onPick: (id: string) => void;
+}) {
+  const single = choice.options.length === 1;
+  const rec = choice.options.find((o) => o.recommended)!;
+  return (
+    <div
+      role="status"
+      className="flex flex-col gap-2 rounded-lg border border-[var(--cat-frozen)] bg-[var(--cat-frozen)]/40 p-3 text-sm text-foreground"
+    >
+      <p className="font-semibold">
+        {single
+          ? "מוצר קפוא: איפה הוא נמצא במערכת"
+          : "המוצר הזה מתאים לשתי קטגוריות. סימנו את המומלצת"}
+      </p>
+      {single ? (
+        <p className="text-muted">
+          בשר, עוף ודגים קפואים נשארים במחלקה שלהם ({rec.department} ›{" "}
+          {rec.name}) עם אחסון &quot;קפוא&quot;. לקוח שמחפש &quot;קפואים&quot;
+          ימצא אותו גם שם.
+          {rec.suppliers > 0 &&
+            ` ${rec.suppliers === 1 ? "ספק אחד כבר מוכר" : `${rec.suppliers} ספקים כבר מוכרים`} מוצר קפוא דומה בסוג הזה.`}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {choice.options.map((o) => {
+            const ok = allowed.has(o.id);
+            const on = selected === o.id;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                disabled={!ok}
+                onClick={() => onPick(o.id)}
+                aria-pressed={on}
+                className={`flex flex-col items-start gap-0.5 rounded-lg border p-2 text-start ${
+                  on ? "border-ink bg-surface" : "border-border bg-surface/60"
+                } disabled:opacity-60`}
+              >
+                <span className="font-medium">
+                  {o.department} › {o.name}
+                  {o.recommended && (
+                    <span className="ms-2 rounded-full bg-good px-2 py-0.5 text-xs text-white">
+                      מומלץ
+                    </span>
+                  )}
+                </span>
+                <span className="text-xs text-muted">
+                  {o.suppliers === 0
+                    ? "עוד אין ספקים עם מוצר קפוא דומה כאן"
+                    : o.suppliers === 1
+                      ? "ספק אחד כבר שם כאן מוצר קפוא דומה"
+                      : `${o.suppliers} ספקים כבר שמים כאן מוצר קפוא דומה`}
+                  {!ok && " · לא בתחומים של העסק שלכם (אפשר להוסיף בפרופיל)"}
+                </span>
+              </button>
+            );
+          })}
+          <p className="text-xs text-muted">
+            {choice.byData
+              ? "המלצנו לפי רוב הספקים במערכת, ששמים מוצרים כאלה בקטגוריה הזו."
+              : "לפי המבנה של המערכת: פירות, ירקות ומאפים קפואים נמצאים במחלקת קפואים, כדי שלקוח ימצא את כל הקפואים במקום אחד."}
+          </p>
+        </div>
+      )}
+    </div>
   );
 }

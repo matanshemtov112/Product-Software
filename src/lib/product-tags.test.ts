@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATEGORY_TREE } from "./category-tree";
 import {
+  frozenCategoryChoice,
   CATEGORY_KEYWORDS,
   cleanTags,
   suggestCategory,
@@ -65,5 +66,56 @@ describe("storage and tags", () => {
       "טבעוני",
       "אורגני",
     ]);
+  });
+});
+
+describe("frozenCategoryChoice", () => {
+  const places = [
+    { id: "fruit", name: "פירות", department: "פירות וירקות" },
+    { id: "veg", name: "ירקות פרי", department: "פירות וירקות" },
+    { id: "chicken", name: "עוף והודו", department: "בשר ועוף" },
+    { id: "ffruit", name: "פירות קפואים", department: "קפואים" },
+    { id: "fveg", name: "ירקות קפואים", department: "קפואים" },
+    { id: "fries", name: "צ׳יפס ותפוחי אדמה", department: "קפואים" },
+  ];
+  const m = (name: string, categoryId: string, suppliers: number[], storage: "FROZEN" | null = null) => ({
+    name,
+    categoryId,
+    storage,
+    suppliers,
+  });
+
+  it("frozen mango: two places, frozen department recommended by structure", () => {
+    const c = frozenCategoryChoice("מנגו קפוא", [m("מנגו", "fruit", [1, 2, 3])], places)!;
+    expect(c.options.map((o) => o.id)).toEqual(["ffruit", "fruit"]);
+    expect(c.options[0].recommended).toBe(true);
+    expect(c.byData).toBe(false);
+    // מנגו טרי לא נספר: רק מוצרים קפואים דומים
+    expect(c.options[1].suppliers).toBe(0);
+  });
+
+  it("frozen chicken breast: one place (chicken) with frozen storage", () => {
+    const c = frozenCategoryChoice(
+      "חזה עוף קפוא",
+      [m("חזה עוף", "chicken", [1]), m("חזה עוף קפוא", "chicken", [2, 3], "FROZEN")],
+      places,
+    )!;
+    expect(c.options).toHaveLength(1);
+    expect(c.options[0]).toMatchObject({ id: "chicken", recommended: true, suppliers: 2 });
+  });
+
+  it("supplier data overrides the structure when most suppliers disagree clearly", () => {
+    const c = frozenCategoryChoice(
+      "אננס קפוא",
+      [m("אננס קפוא חתוך", "fruit", [1, 2, 3], "FROZEN"), m("אננס קפוא", "ffruit", [4])],
+      places,
+    )!;
+    expect(c.byData).toBe(true);
+    expect(c.options[0]).toMatchObject({ id: "fruit", recommended: true, suppliers: 3 });
+  });
+
+  it("not frozen or fries: no dilemma", () => {
+    expect(frozenCategoryChoice("מנגו", [], places)).toBeNull();
+    expect(frozenCategoryChoice("ציפס קפוא", [], places)).toBeNull();
   });
 });
