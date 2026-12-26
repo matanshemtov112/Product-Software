@@ -16,7 +16,7 @@ import { areaTermsText } from "@/lib/terms";
 
 /**
  * מה עוזר ה-AI של הספק יכול לקרוא. הכול מסונן לספק המחובר בלבד, ובאותם כללים כמו המסכים:
- * בלי מחירים של מתחרים (רק מיקום, טווח וחציון כשיש לפחות 3 ספקים), ובלי פרטי קשר של לקוחות.
+ * בלי מחירים של מתחרים (רק טווח גס כשיש לפחות 3 ספקים), ובלי פרטי קשר של לקוחות.
  * הערכים הם טקסט ומספרים פשוטים, מוכנים להעברה למודל כ-JSON.
  */
 
@@ -143,25 +143,20 @@ export async function priceAttention(supplier: SupplierRef, now = new Date()) {
   return { count: rows.length, products: rows.slice(0, 30) };
 }
 
-/** המיקום מול השוק: דירוג, טווח וחציון בלבד. מוצר עם פחות מ-3 ספקים לא מוצג (אחרת קל לנחש את המתחרה) */
+/** המיקום מול השוק: טווח גס בלבד. מוצר עם פחות מ-3 ספקים לא מוצג (אחרת קל לנחש את המתחרה) */
 export async function marketPositions(supplier: SupplierRef, query = "") {
   const rows = await supplierMarket(supplier.id);
   const q = query.trim();
   const filtered = q ? rows.filter((r) => r.productName.includes(q) || r.category.includes(q)) : rows;
   return {
-    rule: `מוצגים רק מוצרים שלפחות ${MIN_SUPPLIERS} ספקים מוכרים. אין מחירים של ספק מסוים ואין שמות של מתחרים.`,
+    rule: `מוצגים רק מוצרים שלפחות ${MIN_SUPPLIERS} ספקים מוכרים, ורק טווח גס (מתעדכן פעם בשבוע). אין דירוג, חציון, מחירים של ספק מסוים או שמות של מתחרים.`,
     products: filtered.slice(0, 30).map((r) => ({
       offerId: r.offerId,
       product: r.productName,
       unit: r.unitLabel,
       myBasePrice: nis(r.ownAgorot),
       position: r.position
-        ? {
-            rank: r.position.rank,
-            suppliers: r.position.suppliers,
-            band: MARKET_BAND_LABEL[r.position.band],
-            marketMedian: nis(r.position.medianAgorot),
-          }
+        ? { band: MARKET_BAND_LABEL[r.position.band] }
         : "פחות מ-3 ספקים מוכרים את המוצר, ולכן אין נתוני שוק",
     })),
   };

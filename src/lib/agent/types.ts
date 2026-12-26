@@ -43,7 +43,7 @@ interface ToolBase<Org, Input> {
   /** הסכמה שנשלחת למודל */
   input_schema: Anthropic.Beta.BetaTool.InputSchema;
   /** בדיקת הקלט בשרת לפני הרצה (המודל יכול לטעות) */
-  input: z.ZodType<Input, z.ZodTypeDef, unknown>;
+  input: z.ZodType<Input, unknown>;
   /** ההרשאה שהכלי דורש מעבר לכניסה למערכת; נבדקת בכל הרצה */
   allowed?: (ctx: AgentContext<Org>) => Promise<string | null>;
 }

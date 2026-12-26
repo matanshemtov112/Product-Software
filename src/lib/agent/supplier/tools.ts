@@ -120,7 +120,7 @@ const readTools: Tool[] = [
     kind: "read",
     name: "market_position",
     description:
-      "The supplier's position against the market for its products: rank (1 = cheapest), number of suppliers, price band (cheapest / up to 3% above / 3-10% / more than 10% above the cheapest) and the market median. Only for products sold by at least 3 suppliers. Never contains a specific competitor's price or name.",
+      "The supplier's position against the market for its products: only a coarse band (among the cheapest, or how far above them), updated weekly. No rank, median or number of suppliers. Only for products sold by at least 3 suppliers. Never contains a specific competitor's price or name.",
     input_schema: {
       type: "object",
       properties: { query: { type: "string", description: "Optional product or category name to filter by." } },
