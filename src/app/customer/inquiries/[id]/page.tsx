@@ -93,9 +93,14 @@ export default async function CustomerInquiry({
   // אחרי השליחה: שואלים אם הספק יצר קשר (לספירת הפניות שהספק מחויב עליהן)
   const askContact = await shouldAskContact(inquiry.id);
   // העסק אמר שהספק יצר קשר: מציעים להעלות את החשבונית של הספק
-  const contacted = (await db.lead.findUnique({ where: { inquiryId: inquiry.id }, select: { customerConfirmed: true } }))
-    ?.customerConfirmed;
-  const invoiceAsk = contacted ? invoiceRequestText(inquiry.supplier.companyName) : null;
+  const leadState = await db.lead.findUnique({
+    where: { inquiryId: inquiry.id },
+    select: { customerConfirmed: true, invoiceUploadedAt: true, invoiceDeclinedAt: true },
+  });
+  const invoiceAsk =
+    leadState?.customerConfirmed && !leadState.invoiceUploadedAt && !leadState.invoiceDeclinedAt
+      ? invoiceRequestText(inquiry.supplier.companyName)
+      : null;
   // מסגרת אשראי מתבקשת רק כשהופעלה במפורש; כברירת מחדל עסקים לא מתבקשים לכרטיס
   const holdBefore =
     canDecide(stage) && holdsEnabled()
@@ -131,7 +136,7 @@ export default async function CustomerInquiry({
         <Card title={invoiceAsk.title}>
           <p className="text-sm text-muted">{invoiceAsk.body}</p>
           <Link
-            href="/customer/invoices/new"
+            href={`/customer/invoices/new?lead=${inquiry.id}`}
             className="mt-2 inline-block rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-ink"
           >
             העלאת חשבונית

@@ -93,7 +93,7 @@ export function InvoiceUpload({
           disabled={busy || pending}
           className="rounded-md border border-border px-4 py-2 text-sm hover:bg-background"
         >
-          בחירת קובץ (תמונה או PDF)
+          בחירת קבצים או תמונות (גם PDF)
         </button>
       </div>
       <p className="text-xs text-muted">

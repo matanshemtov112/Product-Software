@@ -217,6 +217,8 @@ async function leadWeekReminders(now: Date): Promise<NewNotification[]> {
         { customerConfirmed: null, createdAt: { gt: new Date(now.getTime() - STOP_ASKING_DAYS * DAY) } },
         {
           customerConfirmed: true,
+          invoiceUploadedAt: null,
+          invoiceDeclinedAt: null,
           OR: [
             { createdAt: { gt: new Date(now.getTime() - STOP_ASKING_DAYS * DAY) } },
             { customerConfirmedAt: { gt: new Date(now.getTime() - DAY) } },

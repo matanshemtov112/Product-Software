@@ -1484,6 +1484,11 @@ model Lead {
   disputeStatus       LeadDisputeStatus?
   disputeDecidedAt    DateTime?
   disputeNote         String?
+  /// החשבונית של הספק שהעסק העלה אחרי הפנייה (לבדיקה מול ההצעה)
+  invoiceId           String?
+  invoiceUploadedAt   DateTime?
+  /// העסק אמר שבסוף לא הזמין מהספק: לא מבקשים ממנו חשבונית
+  invoiceDeclinedAt   DateTime?
 
   @@index([supplierId, createdAt])
   @@index([customerId, supplierId, createdAt])

@@ -170,13 +170,75 @@ export const invoiceRewardActive = () => process.env.INVOICE_REWARD === "1";
  * - ענה שלא: כלום.
  */
 export function weekReminder(
-  lead: { createdAt: Date; customerConfirmed: boolean | null },
+  lead: {
+    createdAt: Date;
+    customerConfirmed: boolean | null;
+    invoiceUploadedAt?: Date | null;
+    invoiceDeclinedAt?: Date | null;
+  },
   now = new Date(),
 ): "ASK_AGAIN" | "UPLOAD_INVOICE" | null {
   const age = now.getTime() - lead.createdAt.getTime();
   if (age < REMIND_DAYS * DAY) return null;
   if (lead.customerConfirmed === null) return age < STOP_ASKING_DAYS * DAY ? "ASK_AGAIN" : null;
+  if (lead.invoiceUploadedAt || lead.invoiceDeclinedAt) return null;
   return lead.customerConfirmed ? "UPLOAD_INVOICE" : null;
+}
+
+/** החלון הקופץ לעסק: שאלה אחת בכל פעם */
+export type LeadPrompt =
+  | { kind: "CONTACT"; inquiryId: string; supplierName: string }
+  | { kind: "INVOICE"; inquiryId: string; supplierName: string; title: string; body: string };
+
+/**
+ * מה להקפיץ לעסק על המסך, באותו זמן שנשלחות ההודעות:
+ * - "הספק יצר איתכם קשר?" מ-48 שעות אחרי הפנייה, עד שעונים (ועד 14 יום).
+ * - "העלו את החשבונית" מיום 7 למי שענה "כן", עד שמעלים חשבונית או אומרים שלא הזמינו.
+ */
+export async function leadPrompt(customerId: string, now = new Date()): Promise<LeadPrompt | null> {
+  const contact = await db.lead.findFirst({
+    where: {
+      customerId,
+      customerConfirmed: null,
+      createdAt: {
+        lte: new Date(now.getTime() - ASK_CONTACT_HOURS * HOUR),
+        gt: new Date(now.getTime() - STOP_ASKING_DAYS * DAY),
+      },
+    },
+    orderBy: { createdAt: "asc" },
+    include: { supplier: { select: { companyName: true } } },
+  });
+  if (contact) return { kind: "CONTACT", inquiryId: contact.inquiryId, supplierName: contact.supplier.companyName };
+  const invoice = await db.lead.findFirst({
+    where: {
+      customerId,
+      customerConfirmed: true,
+      invoiceUploadedAt: null,
+      invoiceDeclinedAt: null,
+      createdAt: { lte: new Date(now.getTime() - REMIND_DAYS * DAY) },
+    },
+    orderBy: { createdAt: "asc" },
+    include: { supplier: { select: { companyName: true } } },
+  });
+  if (!invoice) return null;
+  const name = invoice.supplier.companyName;
+  return { kind: "INVOICE", inquiryId: invoice.inquiryId, supplierName: name, ...invoiceRequestText(name) };
+}
+
+/** העסק העלה חשבונית מתוך הבקשה של הפנייה: הבקשה נעלמת */
+export async function attachLeadInvoice(inquiryId: string, customerId: string, invoiceId: string) {
+  await db.lead.updateMany({
+    where: { inquiryId, customerId, invoiceUploadedAt: null },
+    data: { invoiceId, invoiceUploadedAt: new Date() },
+  });
+}
+
+/** העסק אמר שבסוף לא הזמין מהספק: לא מבקשים ממנו חשבונית */
+export async function declineLeadInvoice(inquiryId: string, customerId: string) {
+  await db.lead.updateMany({
+    where: { inquiryId, customerId, invoiceUploadedAt: null, invoiceDeclinedAt: null },
+    data: { invoiceDeclinedAt: new Date() },
+  });
 }
 
 /** ההתראה לעסק: להעלות את החשבונית של הספק. פעם אחת לכל פנייה */
@@ -189,7 +251,7 @@ export function invoiceRequestNotification(
     aboutSupplierId: lead.supplierId,
     kind: "ORDER_FEEDBACK_REQUEST",
     ...invoiceRequestText(supplierName),
-    href: "/customer/invoices/new",
+    href: `/customer/invoices/new?lead=${lead.inquiryId}`,
     dedupeKey: `lead-invoice:${lead.inquiryId}`,
   };
 }
