@@ -18,9 +18,14 @@ import {
   newRecoveryCodes,
   newTotpSecret,
   readMfaPending,
+  totpSetup,
   consumeRecoveryCode,
   verifyTotp,
 } from "./two-factor";
+
+export interface TotpStartState {
+  setup?: { qr: string; secret: string };
+}
 
 export interface MfaFormState {
   error?: string;
@@ -83,12 +88,17 @@ async function me() {
   return user;
 }
 
-/** תחילת הפעלה: יוצר סוד חדש (עוד לא פעיל) ומציג אותו כקוד QR */
-export async function startTotpSetup() {
+/**
+ * תחילת הפעלה: יוצר סוד חדש (עוד לא פעיל) ומחזיר אותו כקוד QR להצגה מיד.
+ * מחזיר את הנתונים במקום הפניה ל-?setup=1: הפניה מפעולת שרת לאותו דף עם פרמטר אחר לא תמיד הוחלה בדפדפן,
+ * והכפתור נראה כאילו לא עשה כלום. הדף עם ?setup=1 עדיין מציג את ההגדרה הממתינה אחרי רענון.
+ */
+export async function startTotpSetup(): Promise<TotpStartState> {
   const user = await me();
   if (user.totpEnabledAt) redirect(SECURITY_PAGE);
-  await db.user.update({ where: { id: user.id }, data: { totpPendingSecret: encryptSecret(newTotpSecret()) } });
-  redirect(`${SECURITY_PAGE}?setup=1`);
+  const secret = newTotpSecret();
+  await db.user.update({ where: { id: user.id }, data: { totpPendingSecret: encryptSecret(secret) } });
+  return { setup: await totpSetup(secret, user.email) };
 }
 
 /** אישור ההפעלה בקוד הראשון מהאפליקציה; מחזיר קודי גיבוי להצגה פעם אחת */

@@ -3,6 +3,7 @@ import {
   billingActive,
   billingAllowsLeads,
   freeDays,
+  graceDays,
   freeUntilFrom,
   billingState,
   cardExpired,
@@ -154,6 +155,9 @@ describe("free first month", () => {
   it("30 days by default, BILLING_FREE_DAYS overrides", () => {
     expect(freeDays({})).toBe(30);
     expect(freeDays({ BILLING_FREE_DAYS: "0" })).toBe(0);
+    // שורה ריקה בקובץ ההגדרות לא מבטלת את החודש החינם
+    expect(freeDays({ BILLING_FREE_DAYS: "" })).toBe(30);
+    expect(graceDays({ BILLING_GRACE_DAYS: " " })).toBe(7);
     expect(freeUntilFrom(now, 30).toISOString()).toBe(
       "2027-03-03T10:00:00.000Z",
     );

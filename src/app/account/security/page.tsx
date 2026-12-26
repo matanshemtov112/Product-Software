@@ -5,7 +5,6 @@ import { getSession } from "@/lib/auth/current";
 import { logoutEverywhere } from "@/lib/auth/password-actions";
 import { HOME_BY_ROLE } from "@/lib/auth/session";
 import { decryptSecret, totpSetup } from "@/lib/auth/two-factor";
-import { startTotpSetup } from "@/lib/auth/two-factor-actions";
 import { db } from "@/lib/db";
 import { shortDate } from "@/lib/price-status";
 import { ChangePasswordForm, TwoFactorPanel } from "./forms";
@@ -52,7 +51,6 @@ export default async function SecurityPage({
           recoveryLeft={user.recoveryCodes.length}
           setup={qr}
           isAdmin={user.role === "ADMIN"}
-          startAction={startTotpSetup}
         />
       </Card>
 

@@ -28,22 +28,25 @@ export const CHARGE_DAY = 8;
 export const MAX_ATTEMPTS = 3;
 export const RETRY_DAYS = 3;
 
+/** מספר ימים ממשתנה סביבה; ריק או לא תקין = ברירת המחדל (שורה ריקה בקובץ ההגדרות לא תבטל את תקופת החינם) */
+function daysFromEnv(raw: string | undefined, fallback: number): number {
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
 /** כמה ימים חיוב יכול להישאר לא משולם לפני שהספק מפסיק לקבל פניות (נספח א׳.6) */
 export function graceDays(
   env: Record<string, string | undefined> = process.env,
 ): number {
-  const n = Number(env.BILLING_GRACE_DAYS);
-  return Number.isFinite(n) && n >= 0 ? n : 7;
+  return daysFromEnv(env.BILLING_GRACE_DAYS, 7);
 }
 
 /** כמה ימים חינם מקבל ספק חדש מרגע אישור ההצטרפות (נספח א׳.2) */
 export function freeDays(
   env: Record<string, string | undefined> = process.env,
 ): number {
-  const n = Number(env.BILLING_FREE_DAYS);
-  return env.BILLING_FREE_DAYS !== undefined && Number.isFinite(n) && n >= 0
-    ? n
-    : 30;
+  return daysFromEnv(env.BILLING_FREE_DAYS, 30);
 }
 
 /** תאריך סוף תקופת החינם לתצוגה, בשעון ישראל */

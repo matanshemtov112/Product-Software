@@ -8,7 +8,9 @@ import {
   confirmTotpSetup,
   disableTotp,
   type MfaFormState,
+  type TotpStartState,
   regenerateRecoveryCodes,
+  startTotpSetup,
 } from "@/lib/auth/two-factor-actions";
 
 const codeInput = (
@@ -96,15 +98,15 @@ export function TwoFactorPanel({
   recoveryLeft,
   setup,
   isAdmin,
-  startAction,
 }: {
   enabledSince: string | null;
   recoveryLeft: number;
   setup: { qr: string; secret: string } | null;
   isAdmin: boolean;
-  startAction: () => Promise<void>;
 }) {
   const [state, action, pending] = useActionState<MfaFormState, FormData>(confirmTotpSetup, {});
+  const [started, start, starting] = useActionState<TotpStartState>(startTotpSetup, {});
+  setup = started.setup ?? setup;
   if (state.codes) return <RecoveryCodes codes={state.codes} />;
   if (enabledSince) {
     return (
@@ -159,9 +161,12 @@ export function TwoFactorPanel({
       <p className="text-sm">
         גם אם מישהו ישיג את הסיסמה שלכם, הוא לא יוכל להיכנס בלי הקוד שמופיע בטלפון שלכם. מומלץ מאוד, במיוחד למנהלים.
       </p>
-      <form action={startAction}>
-        <button className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:opacity-90">
-          הפעלת אימות דו-שלבי
+      <form action={start}>
+        <button
+          disabled={starting}
+          className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink hover:opacity-90 disabled:opacity-60"
+        >
+          {starting ? "מכינים…" : "הפעלת אימות דו-שלבי"}
         </button>
       </form>
     </div>
