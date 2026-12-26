@@ -317,3 +317,32 @@ describe("exact pack price", () => {
     expect(l.packAgorot).toBe(1235);
   });
 });
+
+describe("price tiers by monthly purchase", () => {
+  // עד ₪30,000 בחודש השמן ב-₪12, מ-₪30,000 ב-₪10, מ-₪50,000 ב-₪9; המלח בלי מדרגות (מחיר אחד)
+  const a = supplier("A", { oil: [12, 10, 9], salt: 3 }, { tierMins: [0, 30_000, 50_000] });
+
+  it("shows the tier range and what the next tier would save", () => {
+    const r = optimizeBasket([line("oil", 2_000)], [a], opts);
+    const share = r.lowestCost!.suppliers[0];
+    expect(share.tierRange).toBe("עד ₪30,000");
+    expect(share.productsAgorot).toBe(ils(24_000));
+    // במחיר ₪10 הסל שווה ₪20,000: חסרים ₪10,000 כדי להגיע ל-₪30,000, והחיסכון ₪4,000
+    expect(share.nextTier).toEqual({ range: "₪30,000–50,000", missingAgorot: ils(10_000), savingAgorot: ils(4_000) });
+  });
+
+  it("moves to the higher tier once the month's purchase reaches it", () => {
+    const r = optimizeBasket([line("oil", 3_200), line("salt", 100)], [a], opts);
+    const share = r.lowestCost!.suppliers[0];
+    expect(share.tierRange).toBe("₪30,000–50,000");
+    // מלח בלי מדרגות: אותו מחיר בכל מדרגה
+    expect(share.lines.find((l) => l.productId === "salt")!.unitPriceAgorot).toBe(ils(3));
+    expect(share.lines.find((l) => l.productId === "oil")!.unitPriceAgorot).toBe(ils(10));
+  });
+
+  it("has no range for a supplier without tiers", () => {
+    const r = optimizeBasket([line("salt", 10)], [supplier("B", { salt: 3 })], opts);
+    expect(r.lowestCost!.suppliers[0].tierRange).toBeUndefined();
+    expect(r.lowestCost!.suppliers[0].nextTier).toBeUndefined();
+  });
+});

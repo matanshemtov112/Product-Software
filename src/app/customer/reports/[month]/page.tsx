@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/auth/current";
 import { reportMonth, reportMonths, type PriceMove } from "@/lib/customer/monthly-report";
 import { loadMonthlyReport } from "@/lib/customer/monthly-report-load";
 import { customerForUser } from "@/lib/customer/quotes";
+import { ANONYMOUS_NOTE } from "@/lib/customer/anonymity";
 import { shekels } from "@/lib/format";
 
 function Stat({ label, value, note, highlight }: { label: string; value: string; note?: string; highlight?: boolean }) {
@@ -156,6 +157,7 @@ export default async function MonthlyReportPage({ params }: { params: Promise<{ 
               </Link>{" "}
               כדי לפנות לספק הזול, או לבקש מהספק שלכם להשוות.
             </p>
+            <p className="mt-1 text-xs text-muted">{ANONYMOUS_NOTE}</p>
           </>
         )}
       </Card>

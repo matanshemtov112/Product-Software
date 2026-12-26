@@ -12,6 +12,7 @@ import {
   type PackPriceRow,
 } from "@/lib/pack";
 import type { CatalogItem } from "@/app/customer/baskets/basket-builder";
+import { commonCartonSize } from "@/lib/customer/quantity-unit";
 import { sameBrand } from "@/lib/engine";
 
 /** המותגים השונים שספקים מוכרים לכל מוצר (בלי כפילויות של רווחים או גרשיים) */
@@ -56,7 +57,13 @@ export async function catalogForBasket(): Promise<CatalogItem[]> {
       // השמות שספקים נותנים למוצר, כדי שלקוח ימצא אותו גם כשהוא מכיר אותו בשם של הספק שלו
       offers: {
         where: { available: true },
-        select: { supplierProductName: true, brand: true },
+        select: {
+          supplierProductName: true,
+          brand: true,
+          packType: true,
+          packSize: true,
+          packSizeMax: true,
+        },
       },
     },
     orderBy: [{ category: { name: "asc" } }, { name: "asc" }],
@@ -64,6 +71,7 @@ export async function catalogForBasket(): Promise<CatalogItem[]> {
   const brands = await productBrands();
   return products.map((p) => ({
     brands: brands.get(p.id),
+    cartonSize: commonCartonSize(p.offers),
     id: p.id,
     name: p.name,
     unit: p.unit,
@@ -154,6 +162,7 @@ export async function supplierPriceList(
       ),
       supplierName: o.supplierProductName ?? undefined,
       brands: brands.get(o.product.id),
+      cartonSize: commonCartonSize([o]),
       pack: packLabel({ ...o, unit: o.product.unit }),
       minOrder: minOrderLabel({ ...o, unit: o.product.unit }) ?? undefined,
       packPrice: packPriceOf(

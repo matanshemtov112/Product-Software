@@ -15,6 +15,16 @@ function since(days: number | null) {
   return "הגיע הזמן לבדוק";
 }
 
+/** קטגוריה בתפריט: כותרת ומתחתיה הדפים שלה */
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="border-t border-border pt-3">
+      <p className="px-3 pb-1.5 text-sm font-semibold">{title}</p>
+      <ul className="flex flex-col gap-0.5">{children}</ul>
+    </div>
+  );
+}
+
 export function CustomerSidebar({
   businessName,
   cuisine,
@@ -41,7 +51,12 @@ export function CustomerSidebar({
     `flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-sm ${selected ? "bg-ink font-medium text-highlight [&_.text-muted]:text-ink-muted" : "hover:bg-sand"}`;
 
   return (
-    <nav ref={pendingNav.ref} onClickCapture={pendingNav.onClickCapture} aria-label="תפריט מסעדה" className="flex flex-col gap-4">
+    <nav
+      ref={pendingNav.ref}
+      onClickCapture={pendingNav.onClickCapture}
+      aria-label="תפריט מסעדה"
+      className="flex flex-col gap-4"
+    >
       <div className="flex items-center justify-between gap-2 px-3 pt-2 max-md:pb-2">
         <div className="min-w-0">
           <p className="truncate font-semibold">{businessName}</p>
@@ -55,11 +70,24 @@ export function CustomerSidebar({
           className="flex shrink-0 items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm md:hidden"
         >
           {open ? "סגירת התפריט" : "תפריט"}
-          {!open && unread > 0 && <span className="rounded-full bg-accent px-1.5 text-xs text-accent-ink">{unread}</span>}
+          {!open && unread > 0 && (
+            <span className="rounded-full bg-accent px-1.5 text-xs text-accent-ink">
+              {unread}
+            </span>
+          )}
         </button>
       </div>
-      <div id="customer-menu" className={`${open ? "flex" : "hidden"} flex-col gap-4 md:flex`}>
+      <div
+        id="customer-menu"
+        className={`${open ? "flex" : "hidden"} flex-col gap-4 md:flex`}
+      >
         <BellLink href="/customer/notifications" unread={unread} />
+        <Link
+          href="/customer/assistant"
+          className={`mx-1 -mt-2 rounded-md border px-3 py-2 text-center text-sm font-medium ${pathname === "/customer/assistant" ? "border-accent bg-accent-soft text-accent" : "border-border hover:border-accent hover:text-accent"}`}
+        >
+          ✦ העוזר החכם
+        </Link>
         <Needs p="buy">
           <Link
             href="/customer/baskets/new"
@@ -75,9 +103,13 @@ export function CustomerSidebar({
           </Link>
         </Needs>
         <div>
-          <p className="px-3 pb-1 text-xs font-medium text-muted">הסלים השמורים שלי</p>
+          <p className="px-3 pb-1 text-xs font-medium text-muted">
+            הסלים השמורים שלי
+          </p>
           {saved.length === 0 ? (
-            <p className="px-3 text-xs text-muted">אחרי בדיקה אפשר לשמור את הסל ולבדוק אותו שוב כל חודש.</p>
+            <p className="px-3 text-xs text-muted">
+              אחרי בדיקה אפשר לשמור את הסל ולבדוק אותו שוב כל חודש.
+            </p>
           ) : (
             <ul className="flex flex-col gap-0.5">
               {saved.map((b) => {
@@ -86,11 +118,15 @@ export function CustomerSidebar({
                   <li key={b.id}>
                     <Link
                       href={`/customer/baskets/${b.id}`}
-                      className={item(pathname.startsWith(`/customer/baskets/${b.id}`))}
+                      className={item(
+                        pathname.startsWith(`/customer/baskets/${b.id}`),
+                      )}
                     >
                       <span className="min-w-0">
                         <span className="block truncate">{b.name}</span>
-                        <span className={`block text-xs ${stale ? "text-accent-text" : "text-muted"}`}>
+                        <span
+                          className={`block text-xs ${stale ? "text-accent-text" : "text-muted"}`}
+                        >
                           {since(b.checkedDaysAgo)}
                         </span>
                       </span>
@@ -101,83 +137,83 @@ export function CustomerSidebar({
             </ul>
           )}
         </div>
-        <div>
-          <p className="px-3 pb-1 text-xs font-medium text-muted">חיפוש ספקים</p>
-          <ul className="flex flex-col gap-0.5">
-            <li>
-              <Link href="/customer/suppliers" className={item(pathname.startsWith("/customer/suppliers"))}>
-                הספקים שלי
-              </Link>
-            </li>
-            <li>
-              <Link href="/customer/deals" className={item(pathname.startsWith("/customer/deals"))}>
-                מבצעים
-              </Link>
-            </li>
-            <li>
-              <Link href="/customer/competitors" className={item(pathname === "/customer/competitors")}>
-                מתחרים לספק שלי
-              </Link>
-            </li>
-            <Needs p="buy">
-              <li>
-                <Link href="/customer/photo-search" className={item(pathname === "/customer/photo-search")}>
-                  חיפוש מוצר בצילום
-                </Link>
-              </li>
-            </Needs>
-          </ul>
-        </div>
-        <div>
-          <p className="px-3 pb-1 text-xs font-medium text-muted">החשבון שלי</p>
-          <ul className="flex flex-col gap-0.5">
-            <li>
-              <Link href="/customer" className={item(pathname === "/customer")}>
-                סקירה ובדיקות
-              </Link>
-            </li>
-            <li>
-              <Link href="/customer/reports" className={item(pathname.startsWith("/customer/reports"))}>
-                דוח חודשי
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/customer/inquiries"
-                className={item(pathname === "/customer/inquiries" || pathname.startsWith("/customer/matches"))}
-              >
-                <span>פניות לספקים</span>
-                {replies > 0 && <span className="text-xs text-muted">{replies} תשובות</span>}
-              </Link>
-            </li>
-            <li>
-              <Link href="/customer/agreements" className={item(pathname.startsWith("/customer/agreements"))}>
-                <span>מחירים מובטחים</span>
-                {agreements > 0 && <span className="text-xs text-muted">{agreements} בתוקף</span>}
-              </Link>
-            </li>
-            <li>
-              <Link href="/customer/history" className={item(pathname === "/customer/history")}>
-                היסטוריה
-              </Link>
-            </li>
-            <li>
-              <Link href="/customer/profile" className={item(pathname === "/customer/profile")}>
-                פרטי העסק
-              </Link>
-            </li>
-            <li>
-              <Link href="/account/security" className={item(pathname === "/account/security")}>
-                אבטחת החשבון
-              </Link>
-            </li>
-            <li>
-              <Link href="/customer/team" className={item(pathname === "/customer/team")}>
-                משתמשים
-              </Link>
-            </li>
-          </ul>
-        </div>
+        <Group title="ספקים ומחירים">
+          <li>
+            <Link href="/customer/suppliers" className={item(pathname.startsWith("/customer/suppliers"))}>
+              הספקים שלי
+            </Link>
+          </li>
+          <li>
+            <Link href="/customer/deals" className={item(pathname.startsWith("/customer/deals"))}>
+              מבצעים
+            </Link>
+          </li>
+          <li>
+            <Link href="/customer/competitors" className={item(pathname === "/customer/competitors")}>
+              השוואה לספק שלי
+            </Link>
+          </li>
+          {/* data-needs על ה-li עצמו: עטיפה ב-div בתוך רשימה פוגעת בקוראי מסך */}
+          <li data-needs="buy">
+            <Link href="/customer/photo-search" className={item(pathname === "/customer/photo-search")}>
+              חיפוש לפי צילום
+            </Link>
+          </li>
+        </Group>
+        <Group title="הפעילות שלי">
+          <li>
+            <Link href="/customer" className={item(pathname === "/customer")}>
+              סקירה ובדיקות
+            </Link>
+          </li>
+          <li>
+            <Link href="/customer/reports" className={item(pathname.startsWith("/customer/reports"))}>
+              דוח חודשי
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/customer/inquiries"
+              className={item(pathname === "/customer/inquiries" || pathname.startsWith("/customer/matches"))}
+            >
+              <span>פניות לספקים</span>
+              {replies > 0 && <span className="text-xs text-muted">{replies} תשובות</span>}
+            </Link>
+          </li>
+          <li>
+            <Link href="/customer/agreements" className={item(pathname.startsWith("/customer/agreements"))}>
+              <span>מחירים מובטחים</span>
+              {agreements > 0 && <span className="text-xs text-muted">{agreements} בתוקף</span>}
+            </Link>
+          </li>
+          <li>
+            <Link href="/customer/history" className={item(pathname === "/customer/history")}>
+              היסטוריה
+            </Link>
+          </li>
+        </Group>
+        <Group title="הגדרות">
+          <li>
+            <Link href="/customer/profile" className={item(pathname === "/customer/profile")}>
+              פרטי העסק
+            </Link>
+          </li>
+          <li>
+            <Link href="/account/security" className={item(pathname === "/account/security")}>
+              אבטחת החשבון
+            </Link>
+          </li>
+          <li>
+            <Link href="/account/privacy" className={item(pathname === "/account/privacy")}>
+              המידע שלי
+            </Link>
+          </li>
+          <li>
+            <Link href="/customer/team" className={item(pathname === "/customer/team")}>
+              משתמשים
+            </Link>
+          </li>
+        </Group>
       </div>
     </nav>
   );

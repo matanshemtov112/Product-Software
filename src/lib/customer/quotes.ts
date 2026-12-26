@@ -235,6 +235,8 @@ function snapshot(
     byOffer.get(l.offerId ?? l.productId) ?? supplier.offers.find((o) => o.productId === l.productId);
   return {
     tierName: share.tierName,
+    ...(share.tierRange ? { tierRange: share.tierRange } : {}),
+    ...(share.nextTier ? { nextTier: share.nextTier } : {}),
     lines: share.lines.map((l) => ({
       productName: l.productName,
       unit: units.get(l.productId) ?? "UNIT",

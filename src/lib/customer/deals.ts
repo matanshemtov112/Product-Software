@@ -6,11 +6,15 @@ import { dealInput, dealLabel } from "@/lib/deal-label";
 import type { QuantityDealInput } from "@/lib/engine/quantity-deal";
 import { UNIT_LABEL } from "@/lib/format";
 import { exactPackAgorot, packLabel, packPriceLabel, type PackPriceRow, pricedPerPack } from "@/lib/pack";
+import { supplierNamer } from "./anonymity";
 
 export interface CustomerDeal {
   offerId: string;
   supplierId: string;
+  /** השם שהלקוח רואה: "ספק א׳" עד שפנה לספק (ראו anonymity.ts) */
   supplierName: string;
+  /** הלקוח כבר מכיר את הספק בשמו */
+  supplierKnown: boolean;
   productId: string;
   productName: string;
   unitLabel: string;
@@ -28,7 +32,7 @@ export interface CustomerDeal {
 
 /**
  * המבצעים שהלקוח יכול לראות: מבצעי מחיר ומבצעי כמות בתוקף, אצל ספקים מאושרים שמספקים לאזור שלו.
- * מוצרים שבסלים של הלקוח מופיעים ראשונים.
+ * מוצרים שבסלים של הלקוח מופיעים ראשונים. ספק שהלקוח עוד לא פנה אליו מוצג בלי שם.
  */
 export async function customerDeals(customerId: string, now = new Date()): Promise<CustomerDeal[]> {
   const customer = await db.customer.findUniqueOrThrow({
@@ -44,7 +48,7 @@ export async function customerDeals(customerId: string, now = new Date()): Promi
     },
   });
   const mine = new Set(customer.baskets.flatMap((b) => b.items.map((i) => i.productId)));
-  const serving = await servingSupplierIds(customer);
+  const [serving, namer] = await Promise.all([servingSupplierIds(customer), supplierNamer(customerId)]);
   const valid = { validFrom: { lte: now }, OR: [{ validTo: null }, { validTo: { gt: now } }] };
   const offers = await db.supplierOffer.findMany({
     where: {
@@ -91,7 +95,8 @@ export async function customerDeals(customerId: string, now = new Date()): Promi
     deals.push({
       offerId: o.id,
       supplierId: o.supplier.id,
-      supplierName: o.supplier.companyName,
+      supplierName: namer.name(o.supplier.id, o.supplier.companyName),
+      supplierKnown: namer.known(o.supplier.id),
       productId: o.productId,
       productName: o.product.name,
       unitLabel,

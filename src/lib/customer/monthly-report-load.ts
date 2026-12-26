@@ -3,6 +3,7 @@ import { servingSupplierIds } from "@/lib/coverage";
 import { db } from "@/lib/db";
 import { UNIT_LABEL } from "@/lib/format";
 import { offeredPrice } from "@/lib/matches";
+import { supplierNamer } from "./anonymity";
 import { buildMonthlyReport, priceAt, type PricePoint, type ReportMonth, type WatchedProduct } from "./monthly-report";
 
 const unitLabel = (u: string) => UNIT_LABEL[u as keyof typeof UNIT_LABEL] ?? u;
@@ -40,7 +41,7 @@ export async function loadMonthlyReport(customerId: string, month: ReportMonth) 
   }
   const productIds = [...products.keys()];
 
-  const [suppliers, lines, checks, alerts] = await Promise.all([
+  const [suppliers, lines, checks, alerts, namer] = await Promise.all([
     db.supplier.findMany({
       where: { id: { in: serving } },
       select: {
@@ -75,6 +76,7 @@ export async function loadMonthlyReport(customerId: string, month: ReportMonth) 
     db.notification.count({
       where: { customerId, kind: { in: [...PRICE_ALERTS] }, createdAt: { gte: month.start, lt: month.end } },
     }),
+    supplierNamer(customerId),
   ]);
 
   // רק המחירון הבסיסי של כל ספק: אותו מחיר שכל לקוח חדש מקבל
@@ -96,7 +98,8 @@ export async function loadMonthlyReport(customerId: string, month: ReportMonth) 
     month,
     products: [...products.values()],
     prices,
-    supplierNames: Object.fromEntries(suppliers.map((s) => [s.id, s.companyName])),
+    // ספק שהעסק עוד לא פנה אליו מופיע בדוח כ"ספק א׳", כמו בדף הסל
+    supplierNames: Object.fromEntries(suppliers.map((s) => [s.id, namer.name(s.id, s.companyName)])),
     accepted: lines.flatMap((l) => {
       const after = offeredPrice(l);
       return after === null || !l.decidedAt

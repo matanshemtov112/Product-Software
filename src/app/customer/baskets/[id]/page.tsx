@@ -15,15 +15,28 @@ import { ProductComparison } from "@/components/product-comparison";
 import { SendToSupplierLink } from "@/components/send-to-supplier";
 import { requireRole } from "@/lib/auth/current";
 import { checkSnapshot, compareChecks, isCheckSnapshot } from "@/lib/customer/checks";
-import { rankSuppliers } from "@/lib/customer/fit";
+import { rankSuppliers, suppliersToShow } from "@/lib/customer/fit";
+import { minimumGap } from "@/lib/customer/minimum-gap";
 import { volumeRangeFor } from "@/lib/customer/volume";
 import { recordSupplierViews } from "@/lib/supplier/stats";
 import { recordDemand } from "@/lib/supplier/demand";
 import { RESTRICTED_NOTE, restrictedProductIds } from "@/lib/buying-account";
 import { analyzeBasket, customerForUser, getBasket, paidComparison } from "@/lib/customer/quotes";
+import { ANONYMOUS_NOTE, supplierNamer } from "@/lib/customer/anonymity";
 import { shekels, UNIT_LABEL } from "@/lib/format";
 import { deleteBasket, recordCheck } from "../../actions";
 import { DeleteBasketButton } from "./delete-button";
+import { SendInquiryDialog, type DialogSupplier } from "./send-inquiry-dialog";
+import {
+  basketInquirySuppliers,
+  basketLimitReached,
+  BASKET_LIMIT_MESSAGE,
+  customerProfile,
+  inquiryVerification,
+} from "@/lib/customer/profile";
+import { CONSENT_TEXT, leadGate } from "@/lib/leads";
+import { OPEN_INQUIRY } from "@/lib/inquiries";
+import { seenQuote } from "@/lib/quote-changes";
 import { ConfirmForm } from "@/components/confirm-form";
 import { db } from "@/lib/db";
 import { retentionEnd } from "@/lib/invoices/retention";
@@ -45,6 +58,16 @@ const PREFERENCE_LABEL = {
 const date = (d: Date) => d.toLocaleDateString("he-IL");
 
 /** סכום שינוי עם סימן וצבע: ירידה בירוק, עלייה באדום */
+/** מספר העמודות לפי מספר הספקים שמוצגים זה לצד זה */
+const SUPPLIER_COLUMNS: Record<number, string> = {
+  0: "",
+  1: "",
+  2: "md:grid-cols-2",
+  3: "md:grid-cols-3",
+  4: "md:grid-cols-2 xl:grid-cols-4",
+  5: "md:grid-cols-3 xl:grid-cols-5",
+};
+
 function Delta({ agorot }: { agorot: number }) {
   if (agorot === 0) return <span className="text-muted">ללא שינוי</span>;
   return (
@@ -66,13 +89,14 @@ export default async function BasketPage({
   const session = await requireRole("CUSTOMER");
   const customer = await customerForUser(session.userId);
   // הסל והניתוח נטענים במקביל; ניתוח של סל שאינו של הלקוח (או שלא קיים) לא מוצג לעולם
-  const [basket, analysis, invoice] = await Promise.all([
+  const [basket, analysis, invoice, namer] = await Promise.all([
     getBasket(customer.id, id),
     analyzeBasket(id).catch(() => null),
     db.invoice.findFirst({
       where: { basketId: id, customerId: customer.id },
       select: { id: true, createdAt: true },
     }),
+    supplierNamer(customer.id),
   ]);
   if (!basket || !analysis) notFound();
   const restricted = await restrictedProductIds(customer.id);
@@ -108,9 +132,12 @@ export default async function BasketPage({
     lastRun && isCheckSnapshot(lastRun.result) && !checked
       ? compareChecks(lastRun.result, checkSnapshot(analysis))
       : null;
+  // בבדיקות ישנות נשמר השם האמיתי: מעבירים אותו שוב דרך השמות, כדי שספק שלא פניתם אליו יישאר "ספק א׳"
   const comparison = compared && {
     ...compared,
-    changes: compared.changes.filter((c) => !blocked.has(c.supplierId)),
+    changes: compared.changes
+      .filter((c) => !blocked.has(c.supplierId))
+      .map((c) => ({ ...c, name: namer.name(c.supplierId, c.name) })),
   };
   const current = basket.currentSupplierId ? rows.find((r) => r.supplierId === basket.currentSupplierId) : undefined;
   const responses = await responseStats(rows.map((r) => r.supplierId));
@@ -132,6 +159,8 @@ export default async function BasketPage({
       bestAlternativeAgorot: r.quote.bestAlternativeAgorot,
       gapAgorot: r.quote.gapAgorot,
       tierName: r.quote.share.tierName,
+      tierRange: r.quote.share.tierRange,
+      nextTier: r.quote.share.nextTier,
     })),
     analysis.lineCount,
     customer.preference,
@@ -207,14 +236,136 @@ export default async function BasketPage({
             against: `מול ${current.supplierName}`,
           }
         : null;
+  // יש בהשוואה ספק שהעסק עוד לא פנה אליו (ולכן מוצג בלי שם)
+  const anonymousShown =
+    rows.some((r) => !namer.known(r.supplierId)) || analysis.belowMinimum.some((b) => !namer.known(b.supplierId));
+  // חלון "שליחת פנייה לספק" בראש הדף: הספקים מההשוואה, המומלץ ראשון, ומה מונע שליחה לכל אחד
+  const [profile, verification, usedSuppliers, openInquiries] = await Promise.all([
+    customerProfile(customer.id, basket),
+    inquiryVerification(customer, session.userId),
+    basketInquirySuppliers(basket.id),
+    db.negotiationRequest.findMany({
+      where: { customerId: customer.id, status: { in: OPEN_INQUIRY } },
+      select: { supplierId: true },
+    }),
+  ]);
+  const openWith = new Set(openInquiries.map((o) => o.supplierId));
+  const recommendedId = plan?.suppliers[0]?.supplierId ?? null;
+  const dialogRows = [...rows]
+    .sort(
+      (a, b) =>
+        Number(b.supplierId === recommendedId) - Number(a.supplierId === recommendedId) ||
+        b.snapshot.lines.length - a.snapshot.lines.length ||
+        a.quote.share.totalAgorot - b.quote.share.totalAgorot,
+    )
+    .slice(0, 6);
+  const dialogSuppliers: DialogSupplier[] = await Promise.all(
+    dialogRows.map(async (r) => {
+      const gate = await leadGate(r.supplierId, r.snapshot.totalAgorot);
+      const blocked = openWith.has(r.supplierId)
+        ? "כבר שלחתם לספק הזה פנייה, והיא ממתינה לתשובה"
+        : basketLimitReached(usedSuppliers, r.supplierId)
+          ? BASKET_LIMIT_MESSAGE
+          : gate.ok
+            ? null
+            : gate.reason;
+      return {
+        supplierId: r.supplierId,
+        name: r.supplierName,
+        totalAgorot: r.quote.share.totalAgorot,
+        covered: r.snapshot.lines.length,
+        seen: seenQuote(r.snapshot.lines, r.snapshot.totalAgorot),
+        blocked,
+      };
+    }),
+  );
   const sections = [
     comparison && lastRun ? { id: "changes", label: "מה השתנה" } : null,
     { id: "options", label: "שלוש אפשרויות" },
     paid.lines.length > 0 ? { id: "prices", label: "המחירים שלכם" } : null,
-    ranked.length > 0 ? { id: "suppliers", label: "ספקים מתאימים" } : null,
+    ranked.length > 0 || analysis.belowMinimum.length > 0 ? { id: "suppliers", label: "ספקים מתאימים" } : null,
     routing.length > 0 ? { id: "routing", label: "ספק לכל סוג מוצר" } : null,
     { id: "items", label: `המוצרים (${basket.items.length})` },
   ].filter((x) => x !== null);
+
+  // סל קטן ממינימום ההזמנה של ספקים: הודעה בולטת בראש הדף, עם כמה להוסיף ומה לעשות
+  const belowMin = minimumGap(
+    analysis.belowMinimum.map((b) => ({ minOrderAgorot: b.minOrderAgorot, productsAgorot: b.share.productsAgorot })),
+    basket.deliveriesPerMonth,
+  );
+  const noSupplierFits = !result.lowestCost;
+  // הספקים שלא עוברים את מינימום ההזמנה מוצגים בכל זאת בהשוואה, עם כמה חסר לכל אספקה
+  const belowCards = analysis.belowMinimum
+    .map((b) => {
+      const perDelivery = b.share.productsAgorot / Math.max(1, basket.deliveriesPerMonth);
+      return {
+        supplierId: b.supplierId,
+        supplierName: b.supplierName,
+        totalAgorot: b.share.totalAgorot,
+        covered: b.share.lines.length,
+        minOrderAgorot: b.minOrderAgorot,
+        perDeliveryAgorot: Math.round(perDelivery),
+        missingAgorot: Math.max(0, Math.ceil(b.minOrderAgorot - perDelivery)),
+      };
+    })
+    .sort((a, b) => b.covered - a.covered || a.totalAgorot - b.totalAgorot);
+
+  // כל ספק בעמודה משלו, זה לצד זה: שלושה, או כל הספקים הקרובים במחיר (עד ₪200) כשיש יותר משלושה
+  const shownSuppliers = suppliersToShow(ranked);
+  const supplierCard = (r: (typeof ranked)[number], i: number) => (
+    <li
+      key={r.supplierId}
+      className={`flex min-w-0 flex-col gap-3 rounded-lg border p-4 ${i === 0 ? "border-accent bg-accent-soft/40" : "border-border"}`}
+    >
+      <div className="flex items-start gap-2">
+        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-background text-sm font-semibold">
+          {i + 1}
+        </span>
+        <div className="min-w-0">
+          <p className="font-medium">
+            {r.supplierName}
+            <VerifiedBadge supplierId={r.supplierId} />
+          </p>
+          <div className="mt-1 flex flex-wrap gap-1">
+            {r.promiseBadge && (
+              <span className="rounded bg-good-soft px-2 py-0.5 text-xs text-good">{r.promiseBadge}</span>
+            )}
+            {r.supplierId === basket.currentSupplierId && (
+              <span className="rounded bg-background px-2 py-0.5 text-xs text-muted">הספק שלכם</span>
+            )}
+            {r.labels.map((l) => (
+              <span key={l} className="rounded bg-accent px-2 py-0.5 text-xs text-accent-ink">
+                {l}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div>
+        <span className="text-2xl font-bold">{shekels(r.totalAgorot)}</span>
+        <span className="block text-xs text-muted">לחודש ל-{r.covered} מוצרים</span>
+      </div>
+      <div className="flex items-center gap-2" aria-label={`התאמה ${r.score}%`}>
+        <span className="h-2 flex-1 overflow-hidden rounded-full bg-background">
+          <span className="block h-full rounded-full bg-accent" style={{ width: `${r.score}%` }} />
+        </span>
+        <span className="shrink-0 text-xs text-muted">התאמה {r.score}%</span>
+      </div>
+      <ul className="flex flex-col gap-0.5 text-sm text-muted">
+        {r.reasons.map((reason) => (
+          <li key={reason}>· {reason}</li>
+        ))}
+      </ul>
+      <OfferFacts
+        supplierId={r.supplierId}
+        totalAgorot={r.totalAgorot}
+        lines={rows.find((row) => row.supplierId === r.supplierId)?.quote.share.lines ?? []}
+      />
+      <div className="mt-auto">
+        <SendToSupplierLink href={`/customer/baskets/${basket.id}/inquiry/${r.supplierId}`} />
+      </div>
+    </li>
+  );
 
   return (
     <div className="flex flex-col gap-5">
@@ -232,7 +383,23 @@ export default async function BasketPage({
               : "מדרגות המחיר חושבו לפי הסל בלבד. אם אתם קונים יותר בחודש, עדכנו את היקף הרכש בעריכת הסל."}
           </p>
         </div>
-        <div data-needs="buy" className="flex items-center gap-4 text-sm">
+        <div data-needs="buy" className="flex flex-wrap items-center gap-4 text-sm">
+          <SendInquiryDialog
+            basketId={basket.id}
+            itemCount={basket.items.length}
+            suppliers={dialogSuppliers}
+            defaultSupplierId={recommendedId}
+            businessName={customer.businessName}
+            contact={{
+              address: profile.address ?? "",
+              contactName: profile.contactName ?? "",
+              phone: profile.phone ?? "",
+            }}
+            consentText={CONSENT_TEXT}
+            defaultMessage={`שלום, אנחנו ${customer.businessName} ומעוניינים לעבוד איתכם על הסל החודשי שלנו. נשמח שתיצרו קשר.`}
+            loadedAt={Date.now()}
+            verification={verification}
+          />
           <Link href={`/customer/baskets/${basket.id}/edit`} className="text-accent-text hover:underline">
             עריכת הסל
           </Link>
@@ -276,6 +443,54 @@ export default async function BasketPage({
           {checked === "saved" ? "הסל נשמר והופיע בסרגל. " : ""}המחירים של היום נשמרו. בכניסה הבאה תראו כאן מה השתנה אצל
           כל ספק מאז היום.
         </p>
+      )}
+
+      {belowMin && (
+        <section
+          role="alert"
+          aria-labelledby="below-minimum"
+          className={`flex flex-col gap-3 rounded-lg p-5 ${noSupplierFits ? "border-2 border-danger bg-surface" : "border-2 border-accent bg-accent-soft"}`}
+        >
+          <h2 id="below-minimum" className="flex items-center gap-2 text-lg font-bold">
+            <span aria-hidden="true">⚠️</span>
+            {noSupplierFits
+              ? "הסל קטן ממינימום ההזמנה של הספקים: הוסיפו מוצרים כדי להזמין"
+              : belowMin.count === 1
+                ? "עוד ספק אחד יכול להתאים לסל אם תגדילו את ההזמנה"
+                : `עוד ${belowMin.count} ספקים יכולים להתאים לסל אם תגדילו את ההזמנה`}
+          </h2>
+          <p>
+            כל אספקה שלכם שווה בערך <strong>{shekels(belowMin.perDeliveryAgorot)}</strong>, והספקים דורשים מינימום של{" "}
+            <strong>
+              {belowMin.lowestMinAgorot === belowMin.highestMinAgorot
+                ? shekels(belowMin.lowestMinAgorot)
+                : `${shekels(belowMin.lowestMinAgorot)} עד ${shekels(belowMin.highestMinAgorot)}`}
+            </strong>{" "}
+            לאספקה. הוסיפו מוצרים בעוד <strong>{shekels(belowMin.missingAgorot)}</strong> לכל אספקה, ולפחות ספק אחד
+            {noSupplierFits ? "" : " נוסף"} יתאים.{" "}
+            <a href="#suppliers" className="text-accent-text underline">
+              {noSupplierFits ? "ההשוואה בינתיים" : "הספקים האלה בהשוואה"}
+            </a>
+          </p>
+          <div className="flex flex-wrap items-center gap-3" data-needs="buy">
+            <Link
+              href={`/customer/baskets/${basket.id}/edit`}
+              className="rounded-full bg-accent px-4 py-2 text-sm font-medium text-accent-ink"
+            >
+              הוספת מוצרים לסל
+            </Link>
+            {belowMin.deliveriesThatFit !== null && (
+              <span className="text-sm">
+                או: פחות אספקות בחודש. עם {belowMin.deliveriesThatFit}{" "}
+                {belowMin.deliveriesThatFit === 1 ? "אספקה" : "אספקות"} בחודש במקום {basket.deliveriesPerMonth}, כל
+                הזמנה גדולה מספיק.{" "}
+                <Link href={`/customer/baskets/${basket.id}/edit`} className="text-accent-text underline">
+                  שינוי בעריכת הסל
+                </Link>
+              </span>
+            )}
+          </div>
+        </section>
       )}
 
       {plan && (
@@ -324,10 +539,11 @@ export default async function BasketPage({
                 <SendToSupplierLink
                   key={s.supplierId}
                   href={`/customer/baskets/${basket.id}/inquiry/${s.supplierId}`}
-                  label={`הודעה ל${s.supplierName}`}
+                  label={namer.known(s.supplierId) ? `הודעה ל${s.supplierName}` : `השאירו פנייה ל${s.supplierName}`}
                 />
               ))}
           </div>
+          {anonymousShown && <p className="mt-3 text-xs text-muted">{ANONYMOUS_NOTE}</p>}
         </section>
       )}
 
@@ -370,7 +586,9 @@ export default async function BasketPage({
                           <Delta agorot={c.afterAgorot! - c.beforeAgorot!} />
                         </>
                       )}
-                      {c.kind === "new" && <span className="text-accent-text">הצעה חדשה: {shekels(c.afterAgorot!)}</span>}
+                      {c.kind === "new" && (
+                        <span className="text-accent-text">הצעה חדשה: {shekels(c.afterAgorot!)}</span>
+                      )}
                       {c.kind === "gone" && <span className="text-muted">כבר לא מציע את המוצרים האלה</span>}
                     </span>
                   </li>
@@ -387,7 +605,7 @@ export default async function BasketPage({
         </Card>
       )}
 
-      {!result.lowestCost && (
+      {!result.lowestCost && !belowMin && (
         <p className="rounded-md border border-border bg-surface px-4 py-3 text-sm">
           אף ספק או שילוב ספקים לא מתאים לסל כרגע. לרוב זה קורה כשההזמנה לכל אספקה קטנה ממינימום ההזמנה של הספקים: נסו
           פחות אספקות בחודש, כמויות גדולות יותר, או להוסיף מוצרים.{" "}
@@ -531,9 +749,9 @@ export default async function BasketPage({
         </Card>
       )}
 
-      {ranked.length > 0 && (
+      {(ranked.length > 0 || belowCards.length > 0) && (
         <Card id="suppliers" title="לאיזה ספקים הסל שלכם מכוון">
-          <p className="mb-3 text-sm text-muted">
+          <p className="mb-3 text-sm text-muted" hidden={ranked.length === 0}>
             הספקים שמתאימים לסל שסימנתם, מהמתאים ביותר: לפי כמה מהסל כל ספק מכסה, כמה הוא יקר מהחלופה הזולה לאותם
             מוצרים, ואמינות לפי ההעדפה שלכם ({PREFERENCE_LABEL[customer.preference]}). המחיר הוא השיקול העיקרי; תשובות
             לקוחות לשאלה &quot;הספק עמד במה שהבטיח?&quot; משפיעות במשקל קטן, ורק מ-5 תשובות.
@@ -544,68 +762,56 @@ export default async function BasketPage({
               בלעדיהן. הסיבה מופיעה ליד כל ספק שזז.
             </p>
           )}
-          <ol className="flex flex-col gap-3">
-            {ranked.map((r, i) => (
-              <li
-                key={r.supplierId}
-                className={`rounded-lg border p-4 ${i === 0 ? "border-accent bg-accent-soft/40" : "border-border"}`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-background text-sm font-semibold">
-                      {i + 1}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="font-medium">
-                        {r.supplierName}
-                        <VerifiedBadge supplierId={r.supplierId} />
-                        {r.promiseBadge && (
-                          <span className="ms-2 rounded bg-good-soft px-2 py-0.5 text-xs text-good">
-                            {r.promiseBadge}
-                          </span>
-                        )}
-                        {r.supplierId === basket.currentSupplierId && (
-                          <span className="ms-2 rounded bg-background px-2 py-0.5 text-xs text-muted">הספק שלכם</span>
-                        )}
-                      </p>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {r.labels.map((l) => (
-                          <span key={l} className="rounded bg-accent px-2 py-0.5 text-xs text-accent-ink">
-                            {l}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex flex-col items-end">
-                    <span className="text-xl font-bold">{shekels(r.totalAgorot)}</span>
-                    <span className="text-xs text-muted">לחודש ל-{r.covered} מוצרים</span>
-                  </div>
-                </div>
-                <div className="mt-3 flex items-center gap-2" aria-label={`התאמה ${r.score}%`}>
-                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-background">
-                    <span className="block h-full rounded-full bg-accent" style={{ width: `${r.score}%` }} />
-                  </span>
-                  <span className="w-20 text-xs text-muted">התאמה {r.score}%</span>
-                </div>
-                <ul className="mt-2 grid gap-x-4 gap-y-0.5 text-sm text-muted sm:grid-cols-2">
-                  {r.reasons.map((reason) => (
-                    <li key={reason}>· {reason}</li>
-                  ))}
-                </ul>
-                <div className="mt-3">
-                  <OfferFacts
-                    supplierId={r.supplierId}
-                    totalAgorot={r.totalAgorot}
-                    lines={rows.find((row) => row.supplierId === r.supplierId)?.quote.share.lines ?? []}
-                  />
-                </div>
-                <div className="mt-3">
-                  <SendToSupplierLink href={`/customer/baskets/${basket.id}/inquiry/${r.supplierId}`} />
-                </div>
-              </li>
-            ))}
+          <ol className={`grid gap-3 ${SUPPLIER_COLUMNS[Math.min(shownSuppliers.shown.length, 5)]}`}>
+            {shownSuppliers.shown.map((r) => supplierCard(r, ranked.indexOf(r)))}
           </ol>
+          {shownSuppliers.more.length > 0 && (
+            <details className="mt-3">
+              <summary className="cursor-pointer text-sm font-medium text-accent-text">
+                {shownSuppliers.more.length === 1 ? "עוד ספק אחד" : `עוד ${shownSuppliers.more.length} ספקים`}
+              </summary>
+              <ol className={`mt-3 grid gap-3 ${SUPPLIER_COLUMNS[Math.min(shownSuppliers.more.length, 3)]}`}>
+                {shownSuppliers.more.map((r) => supplierCard(r, ranked.indexOf(r)))}
+              </ol>
+            </details>
+          )}
+          {belowCards.length > 0 && (
+            <div className={ranked.length > 0 ? "mt-5 border-t border-border pt-4" : ""}>
+              <h3 className="mb-1 font-semibold">
+                {ranked.length > 0 ? "ספקים שיתאימו כשתגדילו את ההזמנה" : "כך הסל שלכם נראה אצל הספקים"}
+              </h3>
+              <p className="mb-3 text-sm text-muted">
+                המחירים כבר כאן, אבל ההזמנה לכל אספקה קטנה ממינימום ההזמנה של הספקים האלה. הוסיפו מוצרים או הפחיתו
+                אספקות בחודש, והם ייכנסו להשוואה המלאה.
+              </p>
+              <ol className={`grid gap-3 ${SUPPLIER_COLUMNS[Math.min(belowCards.length, 5)]}`}>
+                {belowCards.map((b) => (
+                  <li key={b.supplierId} className="flex min-w-0 flex-col gap-2 rounded-lg border-2 border-dashed border-danger/60 p-4">
+                    <p className="font-medium">
+                      {b.supplierName}
+                      <VerifiedBadge supplierId={b.supplierId} />
+                    </p>
+                    <div>
+                      <span className="text-2xl font-bold">{shekels(b.totalAgorot)}</span>
+                      <span className="block text-xs text-muted">לחודש ל-{b.covered} מוצרים</span>
+                    </div>
+                    <p className="rounded-md bg-background px-3 py-2 text-sm">
+                      מינימום {shekels(b.minOrderAgorot)} לאספקה. אצלכם {shekels(b.perDeliveryAgorot)}:{" "}
+                      <strong className="text-danger">חסרים {shekels(b.missingAgorot)} לכל אספקה</strong>
+                    </p>
+                    <div className="mt-auto" data-needs="buy">
+                      <Link
+                        href={`/customer/baskets/${basket.id}/edit`}
+                        className="inline-block rounded-full border border-accent px-4 py-2 text-sm font-medium text-accent-text"
+                      >
+                        הוספת מוצרים לסל
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
         </Card>
       )}
 

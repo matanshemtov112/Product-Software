@@ -9,6 +9,7 @@ import { register } from "@/lib/auth/actions";
 import { KindToggle } from "@/components/kind-toggle";
 import { BotFields } from "@/components/bot-fields";
 import { VOLUME_RANGES } from "@/lib/customer/volume";
+import { AUTHORITY_TEXT } from "@/lib/legal/documents";
 
 const BUSINESS_TYPES = ["מסעדה", "בית קפה", "קייטרינג", "מלון", "מאפייה", "יצרן מזון", "אחר"];
 
@@ -107,19 +108,40 @@ export function RegisterForm({
         </>
       )}
 
-      <p className="text-xs text-muted">
-        לפני ההרשמה כדאי לקרוא{" "}
-        <Link href="/privacy" target="_blank" className="text-accent-text underline">
-          איך אנחנו משתמשים במידע
-        </Link>
-        , כולל סטטיסטיקה מצטברת וחסויה לספקים על מוצרים מבוקשים, ואת{" "}
-        <Link href="/cookies" target="_blank" className="text-accent-text underline">
-          מדיניות העוגיות
-        </Link>
-        .
-      </p>
+      <ConsentBoxes kind={kind} />
       <FormError message={state.error} />
       <SubmitButton pending={pending}>הרשמה</SubmitButton>
     </ActionForm>
+  );
+}
+
+/** תיבות ההסכמה בהרשמה: תנאים ופרטיות (חובה), הרשאה לחייב את העסק (חובה), פרסומת (רשות, לא מסומנת מראש) */
+function ConsentBoxes({ kind }: { kind: "customer" | "supplier" }) {
+  const box = "mt-1 accent-accent";
+  const link = "text-accent-text underline";
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      <label className="flex items-start gap-2">
+        <input type="checkbox" name="acceptTerms" required className={box} />
+        <span>
+          קראתי ואני מסכים/ה ל
+          <Link href={kind === "supplier" ? "/terms/suppliers" : "/terms"} target="_blank" className={link}>
+            {kind === "supplier" ? "הסכם הספקים" : "תנאי השימוש"}
+          </Link>{" "}
+          ול
+          <Link href="/privacy" target="_blank" className={link}>
+            מדיניות הפרטיות
+          </Link>
+        </span>
+      </label>
+      <label className="flex items-start gap-2">
+        <input type="checkbox" name="authority" required className={box} />
+        <span>{AUTHORITY_TEXT}</span>
+      </label>
+      <label className="flex items-start gap-2 text-muted">
+        <input type="checkbox" name="marketing" className={box} />
+        <span>אשמח לקבל באימייל עדכונים ומבצעים (לא חובה, אפשר לבטל בכל עת)</span>
+      </label>
+    </div>
   );
 }

@@ -9,6 +9,8 @@ export interface SupplierFacts {
   areaText: string;
   /** הכשרות הכללית של הספק, למשל "כשר למהדרין · בד״ץ"; null = לא סימן */
   kosherText: string | null;
+  /** רמת הכשרות בלבד, בלי הגוף המכשיר (לספק שהעסק עוד לא מכיר בשמו) */
+  kosherLevelText: string | null;
   /** יש מוצרים שסומנו בכשרות שונה מהכללית */
   kosherMixed: boolean;
 }
@@ -55,6 +57,7 @@ export const supplierFacts = cache(async (supplierId: string): Promise<SupplierF
   return {
     minOrderAgorot: s.minOrderAgorot,
     kosherText: kosherText(effectiveKosher({ kosher: null }, s)),
+    kosherLevelText: kosherText({ level: effectiveKosher({ kosher: null }, s).level, authority: null }),
     kosherMixed: s._count.offers > 0,
     areaText: areaText(
       s.deliveryAreas,
@@ -62,6 +65,17 @@ export const supplierFacts = cache(async (supplierId: string): Promise<SupplierF
     ),
   };
 });
+
+/** הטקסט במקום אזור העבודה לספק אנונימי: שמות של אזורים על המפה יכולים לזהות ספק קטן */
+export const ANONYMOUS_AREA_TEXT = "מגיע אליכם";
+
+/**
+ * הפרטים לספק שהעסק עוד לא פנה אליו: בלי אזור עבודה בשמות ובלי הגוף המכשיר,
+ * כדי שאי אפשר יהיה לזהות את הספק לפני הפנייה.
+ */
+export function anonymousFacts(facts: SupplierFacts): SupplierFacts {
+  return { ...facts, areaText: ANONYMOUS_AREA_TEXT, kosherText: facts.kosherLevelText };
+}
 
 export function minOrderText(agorot: number) {
   return agorot > 0 ? `${shekels(agorot)} להזמנה` : "אין מינימום";

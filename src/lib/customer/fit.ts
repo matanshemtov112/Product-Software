@@ -1,4 +1,5 @@
 import { PREFERENCE_WEIGHTS, type Preference, type SupplierInput } from "@/lib/engine";
+import { tierText } from "@/lib/supplier/tiers";
 import { shekels } from "@/lib/format";
 import { promiseBadge, promiseFactor } from "@/lib/ratings/promises";
 
@@ -18,6 +19,9 @@ export interface FitInput {
   bestAlternativeAgorot: number;
   gapAgorot: number;
   tierName: string;
+  tierRange?: string;
+  /** המדרגה הבאה של הספק, כשהיא מוזילה את המוצרים */
+  nextTier?: { range: string; missingAgorot: number; savingAgorot: number };
   /** כמה מהפניות הספק עונה תוך 3 ימים, ותוך כמה זמן (נספר רק מ-3 פניות) */
   response?: { total: number; rate: number; text: string | null };
 }
@@ -66,7 +70,12 @@ export function rankSuppliers(rows: FitInput[], lineCount: number, preference: P
       `אמינות ${Math.round(r.supplier.reliability * 100)}%`,
       ...(r.response?.text ? [r.response.text] : []),
       r.deliveryAgorot ? `משלוחים ${shekels(r.deliveryAgorot)} בחודש` : "משלוח חינם",
-      `מדרגת מחיר: ${r.tierName}`,
+      `מדרגת מחיר: ${tierText(r.tierName, r.tierRange)}`,
+      ...(r.nextTier
+        ? [
+            `קנייה של עוד ${shekels(r.nextTier.missingAgorot)} בחודש אצל הספק מעבירה למדרגה ${r.nextTier.range}, והמוצרים האלה יוזלו ב-${shekels(r.nextTier.savingAgorot)} בחודש`,
+          ]
+        : []),
     ];
     return {
       ...r,
@@ -96,4 +105,19 @@ export function rankSuppliers(rows: FitInput[], lineCount: number, preference: P
   if (full.length) full.reduce((a, b) => (b.totalAgorot < a.totalAgorot ? b : a)).labels.push("ספק אחד לכל הסל");
   for (const r of ranked) if (r.gapAgorot === 0 && r.covered > 0) r.labels.push("הכי זול לחלק שלו");
   return ranked;
+}
+
+/** הפרש קטן בין ספקים: עד ₪200 בחודש מעל החלופה הזולה לאותם מוצרים */
+export const CLOSE_GAP_AGOROT = 20_000;
+export const SHOWN_SUPPLIERS = 3;
+
+/**
+ * אילו ספקים מציגים זה לצד זה: שלושת המתאימים ביותר, וכשיותר משלושה ספקים קרובים במחיר
+ * (עד ₪200 מהחלופה הזולה לאותם מוצרים) מציגים את כולם. השאר נשארים מתחת ל"עוד ספקים".
+ */
+export function suppliersToShow<T extends { gapAgorot: number }>(ranked: T[]): { shown: T[]; more: T[] } {
+  const close = ranked.filter((r) => r.gapAgorot <= CLOSE_GAP_AGOROT);
+  const showAllClose = close.length > SHOWN_SUPPLIERS;
+  const shown = ranked.filter((r, i) => i < SHOWN_SUPPLIERS || (showAllClose && r.gapAgorot <= CLOSE_GAP_AGOROT));
+  return { shown, more: ranked.filter((r) => !shown.includes(r)) };
 }

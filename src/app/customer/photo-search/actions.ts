@@ -6,6 +6,7 @@ import { withoutRestricted } from "@/lib/buying-account";
 import { servingSupplierIds } from "@/lib/coverage";
 import { catalogForBasket } from "@/lib/customer/catalog";
 import { customerForUser } from "@/lib/customer/quotes";
+import { supplierNamer } from "@/lib/customer/anonymity";
 import {
   claudeIdentifier,
   parseIdentification,
@@ -56,14 +57,19 @@ export async function searchByPhoto(_: PhotoSearchState, form: FormData): Promis
   if (result.kind === "refused") return { error: "לא הצלחנו לזהות את התמונה. נסו תמונה אחרת של המוצר." };
   if (result.kind === "error") return { error: result.message };
 
-  const offers = await withoutRestricted(
-    customer.id,
-    await offersForProducts(
-      [...result.exact, ...result.similar],
-      await servingSupplierIds(customer),
-      customer.kosherRequired,
+  const [found, namer] = await Promise.all([
+    withoutRestricted(
+      customer.id,
+      await offersForProducts(
+        [...result.exact, ...result.similar],
+        await servingSupplierIds(customer),
+        customer.kosherRequired,
+      ),
     ),
-  );
+    supplierNamer(customer.id),
+  ]);
+  // ספק שהעסק עוד לא פנה אליו מוצג כ"ספק א׳", כמו בדף הסל
+  const offers = found.map((o) => ({ ...o, supplierName: namer.name(o.supplierId, o.supplierName) }));
   // אות ביקוש מצטבר: רק המוצר שזוהה בוודאות, בלי התמונה ובלי פרטי העסק
   const exact = await db.product.findMany({ where: { name: { in: result.exact } }, select: { id: true } });
   after(() =>

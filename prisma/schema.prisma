@@ -36,6 +36,14 @@ enum Unit {
   UNIT
 }
 
+/// באיזו יחידה לקוח סופר כמות בסל
+enum QuantityUnit {
+  BASE // יחידת הבסיס של המוצר: ק״ג, ליטר או יחידה
+  ITEM // יחידה בודדת של מוצר שנמכר בק״ג או בליטר
+  CARTON // קרטון
+  PALLET // משטח
+}
+
 /// איך המוצר מגיע כשמזמינים אותו
 enum PackType {
   UNIT // יחידה בודדת
@@ -168,6 +176,42 @@ model User {
   totpEnabledAt           DateTime?
   /// קודי גיבוי חד-פעמיים (גיבוב), למקרה שהטלפון אבד
   recoveryCodes           String[]                 @default([])
+  /// המשתמש ביקש למחוק את החשבון: נמחק סופית 30 יום אחרי (עד אז אפשר לבטל). null = לא ביקש
+  deletionRequestedAt     DateTime?
+  /// החשבון נמחק: הפרטים האישיים הוחלפו ב"משתמש שנמחק" ואי אפשר להיכנס אליו
+  deletedAt               DateTime?
+}
+
+/// מסמכים משפטיים שמשתמש מאשר
+enum LegalDocument {
+  /// תנאי שימוש לעסקים
+  TERMS
+  /// הסכם ספקים
+  SUPPLIER_TERMS
+  /// מדיניות פרטיות
+  PRIVACY
+  /// הצהרה שהמשתמש מוסמך לפעול ולהתחייב בשם העסק
+  AUTHORITY
+}
+
+/**
+ * הוכחת הסכמה: מי אישר איזה מסמך, באיזו גרסה, מתי ומאיפה.
+ * בלי קשר (foreign key) למשתמש, כדי שהרשומה תישאר גם אחרי הסרה ממצוות או מחיקת חשבון
+ */
+model TermsAcceptance {
+  id         String        @id @default(cuid())
+  userId     String
+  customerId String?
+  supplierId String?
+  document   LegalDocument
+  version    String
+  acceptedAt DateTime      @default(now())
+  ip         String?
+  userAgent  String?
+  /// איך ניתנה ההסכמה: register (תיבת סימון בהרשמה) או gate (מסך אישור אחרי עדכון תנאים)
+  method     String
+
+  @@index([userId, document])
 }
 
 /// ספירת ניסיונות להגבלת קצב (כניסה, הרשמה, קריאות AI). משותף לכל השרתים ושורד הפעלה מחדש
@@ -204,6 +248,17 @@ model Customer {
   suspectAt            DateTime?
   /// צוות הפלטפורמה חסם את העסק (למשל ספק שהתחזה לעסק): המשתמשים שלו לא נכנסים לאזור העסק
   blockedAt            DateTime?
+  /// בדיקה מול מאגר רשם החברות (רק לח.פ. של תאגיד): השם והסטטוס שנמצאו; null = לא נבדק או לא תאגיד
+  registryName         String?
+  registryStatus       String?
+  /// true = נמצאה חברה פעילה; false = לא נמצאה או לא פעילה; null = לא נבדק או שהמאגר לא ענה
+  registryActive       Boolean?
+  registryCheckedAt    DateTime?
+  /// העסק אומת: לפי רשם החברות (השם תואם), או שצוות הפלטפורמה אישר תעודה; null = טרם אומת
+  verifiedAt           DateTime?
+  /// איך אומת: REGISTRY (רשם החברות) או DOCUMENT (תעודה שאושרה) או ADMIN (אישור ידני)
+  verifiedBy           String?
+  document             CustomerDocument?
   businessType         String
   city                 String
   /// כתובת העסק (רחוב ומספר)
@@ -242,6 +297,9 @@ model Customer {
   alerts               PriceAlert[]
   notifications        Notification[]
   supplierBlocks       SupplierBlock[]
+  /// העסק נמחק (המשתמש האחרון בו מחק את החשבון): השם והפרטים הוחלפו, והמידע הפרטי נמחק
+  deletedAt            DateTime?
+  leads                Lead[]
   createdAt            DateTime               @default(now())
 
   @@index([companyNumber])
@@ -319,6 +377,14 @@ model Supplier {
   negotiations             NegotiationRequest[]
   matchRequests            MatchRequest[]
   currentBaskets           Basket[]
+  /// הספק נמחק (המשתמש האחרון בו מחק את החשבון): מושעה, המוצרים בארכיון ופרטי הקשר נמחקו
+  deletedAt                DateTime?
+  leads                    Lead[]
+  leadEvents               LeadEvent[]
+  /// כמה פניות (לידים) הספק מוכן לקבל בחודש קלנדרי; null = בלי תקרה
+  leadMonthlyCap           Int?
+  /// שווי סל מינימלי לפנייה (אגורות, ללא מע״מ); פנייה בשווי נמוך יותר לא נשלחת. null = בלי מינימום
+  leadMinValueAgorot       Int?
   createdAt                DateTime               @default(now())
 }
 
@@ -620,17 +686,21 @@ model Invoice {
 }
 
 model BasketItem {
-  id                     String   @id @default(cuid())
+  id                     String       @id @default(cuid())
   basketId               String
-  basket                 Basket   @relation(fields: [basketId], references: [id], onDelete: Cascade)
+  basket                 Basket       @relation(fields: [basketId], references: [id], onDelete: Cascade)
   productId              String
-  product                Product  @relation(fields: [productId], references: [id])
+  product                Product      @relation(fields: [productId], references: [id])
   monthlyQuantity        Float
   currentSupplierName    String?
   currentUnitPriceAgorot Int?
-  excludedSupplierIds    String[] @default([])
+  excludedSupplierIds    String[]     @default([])
   /// מותג שהלקוח רוצה דווקא; null = כל מותג
   preferredBrand         String?
+  /// באיזו יחידה הלקוח הזין את הכמות. monthlyQuantity תמיד ביחידות בסיס (ק״ג/ליטר/יחידה)
+  quantityUnit           QuantityUnit @default(BASE)
+  /// כמה יחידות בסיס בקרטון או במשטח, כפי שהלקוח הזין; null ביחידות בסיס
+  unitsPerPack           Float?
 
   @@unique([basketId, productId])
 }
@@ -733,6 +803,8 @@ model NegotiationRequest {
   /// הספק סימן שההזמנה הראשונה סופקה (עם מסגרת אשראי או בלי)
   firstOrderDeliveredAt DateTime?
   guarantee             PriceGuarantee?
+  /// הפנייה כליד שהספק מחויב עליו (נוצר כשהפנייה נשלחת)
+  lead                  Lead?
   createdAt             DateTime          @default(now())
 
   @@index([supplierId, createdAt])
@@ -1125,6 +1197,24 @@ enum DocumentStatus {
 }
 
 /// מסמך שהספק העלה לאימות. מסמך אחד מכל סוג; העלאה חדשה מחליפה את הקודם וחוזרת לבדיקה
+/// תעודת עוסק מורשה או תעודת התאגדות של מסעדה, לאימות העסק. אחת לכל עסק, חדשה מחליפה
+model CustomerDocument {
+  id           String         @id @default(cuid())
+  customerId   String         @unique
+  customer     Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  fileName     String
+  data         Bytes
+  contentType  String
+  size         Int
+  status       DocumentStatus @default(PENDING)
+  rejectReason String?
+  reviewedAt   DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([status, updatedAt])
+}
+
 model SupplierDocument {
   id           String         @id @default(cuid())
   supplierId   String
@@ -1338,6 +1428,10 @@ model OrderFeedback {
   /// תגיות מהירות (שלב 3), למשל "הגיע בזמן"
   tags        String[]           @default([])
   adminSeenAt DateTime?
+  /// מנהל הסתיר את התשובה: לא נספרת ולא מוצגת ללקוחות (אפשר להחזיר)
+  hiddenAt    DateTime?
+  /// מנהל מחק: ההערה, הכוכבים והתגיות נמחקו, והתשובה לא נספרת. השורה נשארת כדי שאי אפשר יהיה לענות שוב
+  deletedAt   DateTime?
   createdAt   DateTime           @default(now())
 
   @@index([supplierId, createdAt])
@@ -1379,4 +1473,116 @@ model GuestCheck {
 
   @@index([ipHash, createdAt])
   @@index([expiresAt])
+}
+
+/// מצב ערעור של ספק על פנייה (מספר שגוי, לא עסק אמיתי...)
+enum LeadDisputeStatus {
+  OPEN
+  APPROVED
+  REJECTED
+}
+
+/// שלבי המשפך של פנייה, לכל ספק
+enum LeadEventKind {
+  /// העסק פתח את חלון הפנייה
+  FORM_OPENED
+  /// העסק שלח את הפנייה
+  SENT
+  /// הספק פתח את הפנייה בפעם הראשונה
+  SUPPLIER_OPENED
+  /// הספק לחץ על הטלפון / הוואטסאפ / האימייל של העסק
+  SUPPLIER_CALL
+  SUPPLIER_WHATSAPP
+  SUPPLIER_EMAIL
+  /// תשובת העסק ל"הספק יצר איתכם קשר?"
+  CUSTOMER_CONFIRMED_YES
+  CUSTOMER_CONFIRMED_NO
+}
+
+/// פנייה של עסק לספק כליד: הספק מחויב עליו לפי שווי הסל. בשלב הזה רק נספר (בלי גבייה)
+model Lead {
+  id                  String             @id @default(cuid())
+  inquiryId           String             @unique
+  inquiry             NegotiationRequest @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  customerId          String
+  customer            Customer           @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  supplierId          String
+  supplier            Supplier           @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  createdAt           DateTime           @default(now())
+  /// שווי הסל לחודש אצל הספק, ללא מע״מ
+  valueAgorot         Int
+  /// האם נספר לחיוב
+  billable            Boolean            @default(true)
+  /// DUPLICATE / EXISTING_CUSTOMER / DISPUTE_APPROVED
+  notBillableReason   String?
+  /// המחיר לפנייה הזאת; null עד שייקבע מחירון
+  priceAgorot         Int?
+  /// מתי העסק אישר להעביר את הפרטים, ובאיזה נוסח
+  consentAt           DateTime
+  consentVersion      String
+  supplierOpenedAt    DateTime?
+  /// הלחיצה הראשונה של הספק על טלפון / וואטסאפ / אימייל של העסק
+  supplierContactedAt DateTime?
+  /// תשובת העסק ל"הספק יצר איתכם קשר?"
+  customerConfirmed   Boolean?
+  customerConfirmedAt DateTime?
+  disputeReason       String?
+  disputedAt          DateTime?
+  disputeStatus       LeadDisputeStatus?
+  disputeDecidedAt    DateTime?
+  disputeNote         String?
+  /// החשבונית של הספק שהעסק העלה אחרי הפנייה (לבדיקה מול ההצעה)
+  invoiceId           String?
+  invoiceUploadedAt   DateTime?
+  /// העסק אמר שבסוף לא הזמין מהספק: לא מבקשים ממנו חשבונית
+  invoiceDeclinedAt   DateTime?
+
+  @@index([supplierId, createdAt])
+  @@index([customerId, supplierId, createdAt])
+  @@index([disputeStatus])
+}
+
+/// אירוע במשפך הפניות (לדוחות לספק ולאדמין)
+model LeadEvent {
+  id         String        @id @default(cuid())
+  kind       LeadEventKind
+  supplierId String
+  supplier   Supplier      @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  customerId String?
+  inquiryId  String?
+  basketId   String?
+  via        String?
+  createdAt  DateTime      @default(now())
+
+  @@index([supplierId, createdAt])
+  @@index([supplierId, kind, createdAt])
+  @@index([inquiryId, kind])
+  @@index([createdAt])
+}
+
+/**
+ * שימוש בעוזר ה-AI, יום אחד למשתמש ולצד (מסעדה או ספק). כל הודעה היא קריאה ל-Claude שעולה כסף:
+ * הנתונים כאן מראים למנהל כמה כל עסק משתמש, כדי לתמחר את העוזר אחרי הפיילוט, ומשמשים לספירת
+ * ההודעות החינמיות בחודש כשהעוזר בתשלום
+ */
+model AgentUsage {
+  id               String   @id @default(cuid())
+  userId           String
+  /// "customer" או "supplier"
+  side             String
+  customerId       String?
+  supplierId       String?
+  /// היום בשעון ישראל, YYYY-MM-DD
+  day              String
+  messages         Int      @default(0)
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  updatedAt        DateTime @updatedAt
+
+  @@unique([userId, side, day])
+  @@index([customerId, day])
+  @@index([supplierId, day])
+  @@index([day])
 }

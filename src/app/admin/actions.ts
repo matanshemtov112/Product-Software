@@ -18,6 +18,8 @@ import { canDecide } from "@/lib/price-violations";
 import { syncViolationStage } from "@/lib/price-violations-sync";
 import { notify, notifyPriceChange } from "@/lib/notifications";
 import { closeOpenPrices, lockOffer } from "@/lib/supplier/prices";
+import { decideDispute } from "@/lib/leads";
+import { checkCustomerRegistry } from "@/lib/customer/business-verification";
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
@@ -583,6 +585,42 @@ export async function decideSuspectCustomer(form: FormData) {
   revalidatePath("/admin/users");
 }
 
+/**
+ * הסתרה (אפשר להחזיר) או מחיקה (סופית) של תשובת "עמד במה שהבטיח?". תשובה מוסתרת או מחוקה לא נספרת ולא מוצגת.
+ * מחיקה מוחקת את ההערה, הכוכבים והתגיות, אבל משאירה את השורה כדי שהלקוח לא יוכל לענות שוב. אף אחד לא יכול לשנות תשובה.
+ */
+export async function moderateFeedback(form: FormData) {
+  await adminAction();
+  const id = str(form, "feedbackId");
+  const action = str(form, "action");
+  if (action !== "hide" && action !== "unhide" && action !== "delete") return;
+  const feedback = await db.orderFeedback.findUnique({
+    where: { id },
+    select: { deletedAt: true },
+  });
+  if (!feedback || feedback.deletedAt) return;
+  const now = new Date();
+  await db.orderFeedback.update({
+    where: { id },
+    data:
+      action === "delete"
+        ? {
+            deletedAt: now,
+            note: null,
+            stars: null,
+            tags: [],
+            adminSeenAt: now,
+          }
+        : { hiddenAt: action === "hide" ? now : null },
+  });
+  await audit({
+    action: `order_feedback.${action}`,
+    targetType: "order_feedback",
+    targetId: id,
+  });
+  revalidatePath("/admin", "layout");
+}
+
 /** משוב של לקוח אחרי הזמנה ראשונה: המנהל מסמן שקרא וטיפל (או מחזיר לחדש) */
 export async function markFeedbackSeen(form: FormData) {
   await adminAction();
@@ -599,4 +637,101 @@ export async function markFeedbackSeen(form: FormData) {
     details: { seen },
   });
   revalidatePath("/admin", "layout");
+}
+
+/** ערעור של ספק על פנייה: אישור מוציא אותה מהחיוב (DISPUTE_APPROVED), דחייה משאירה אותה */
+export async function decideLeadDispute(form: FormData) {
+  await adminAction();
+  const id = str(form, "leadId");
+  const approve = form.get("approve") === "1";
+  const lead = await db.lead.findUnique({
+    where: { id },
+    select: { supplierId: true, inquiryId: true, customer: { select: { businessName: true } } },
+  });
+  if (!lead || !(await decideDispute(id, approve))) return;
+  await audit({
+    action: approve ? "lead.dispute_approved" : "lead.dispute_rejected",
+    targetType: "lead",
+    targetId: id,
+    details: { business: lead.customer.businessName },
+  });
+  await notify([
+    {
+      supplierId: lead.supplierId,
+      kind: "ACCOUNT_STATUS",
+      title: approve
+        ? `הערעור על הפנייה של ${lead.customer.businessName} התקבל`
+        : `הערעור על הפנייה של ${lead.customer.businessName} נדחה`,
+      body: approve ? "הפנייה לא תיספר לחיוב." : "הפנייה נשארת בין הפניות שנספרות. לפרטים נא לפנות לצוות הפלטפורמה.",
+      href: "/supplier/leads",
+      dedupeKey: `lead-dispute:${id}`,
+    },
+  ]);
+  revalidatePath("/admin", "layout");
+}
+
+/**
+ * אימות מסעדה: אישור או דחייה של תעודת העוסק, אישור ידני (למשל אחרי בדיקה ברשם החברות),
+ * ביטול אימות, או בדיקה חוזרת ברשם החברות
+ */
+export async function decideCustomerVerification(form: FormData) {
+  await adminAction();
+  const customerId = str(form, "customerId");
+  const decision = str(form, "decision");
+  const reason = str(form, "reason").slice(0, 200) || null;
+  const customer = await db.customer.findUnique({
+    where: { id: customerId },
+    select: { id: true, verifiedAt: true, document: { select: { id: true } } },
+  });
+  if (!customer) return;
+  const now = new Date();
+  if (decision === "RECHECK") {
+    const r = await checkCustomerRegistry(customerId, now);
+    await audit({
+      action: "business.registry_check",
+      targetType: "customer",
+      targetId: customerId,
+      details: { result: r?.kind ?? "אין ח.פ." },
+    });
+  } else if (decision === "APPROVE_DOC" || decision === "REJECT_DOC") {
+    if (!customer.document) return;
+    const approved = decision === "APPROVE_DOC";
+    await db.customerDocument.update({
+      where: { id: customer.document.id },
+      data: {
+        status: approved ? "APPROVED" : "REJECTED",
+        rejectReason: approved ? null : (reason ?? "התעודה לא קריאה או לא תואמת לפרטי העסק"),
+        reviewedAt: now,
+      },
+    });
+    if (approved && !customer.verifiedAt) {
+      await db.customer.update({ where: { id: customerId }, data: { verifiedAt: now, verifiedBy: "DOCUMENT" } });
+    }
+    await notify([
+      {
+        customerId,
+        kind: "VERIFICATION",
+        title: approved ? "העסק שלכם אומת ✓" : "תעודת העוסק לא אושרה",
+        body: approved
+          ? "הספקים יראו \"עסק מאומת ✓\" בפניות שלכם."
+          : (reason ?? "התעודה לא קריאה או לא תואמת לפרטי העסק. אפשר להעלות תעודה מעודכנת."),
+        href: "/customer/profile#verification",
+      },
+    ]);
+    await audit({
+      action: approved ? "business.document_approved" : "business.document_rejected",
+      targetType: "customer",
+      targetId: customerId,
+      details: { reason },
+    });
+  } else if (decision === "VERIFY") {
+    if (customer.verifiedAt) return;
+    await db.customer.update({ where: { id: customerId }, data: { verifiedAt: now, verifiedBy: "ADMIN" } });
+    await audit({ action: "business.verified", targetType: "customer", targetId: customerId, details: { by: "אדמין" } });
+  } else if (decision === "UNVERIFY") {
+    await db.customer.update({ where: { id: customerId }, data: { verifiedAt: null, verifiedBy: null } });
+    await audit({ action: "business.unverified", targetType: "customer", targetId: customerId, details: { reason } });
+  }
+  revalidatePath("/admin", "layout");
+  revalidatePath("/customer", "layout");
 }

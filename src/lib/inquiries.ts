@@ -13,6 +13,10 @@ export const OPEN_INQUIRY: NegotiationStatus[] = ["SENT", "READ"];
 /** ההצעה שהלקוח קיבל, כפי שנשמרת עם הפנייה */
 export interface QuoteSnapshot {
   tierName: string;
+  /** טווח הקנייה החודשית של המדרגה (בהצעות שנשמרו לפני כן אין) */
+  tierRange?: string;
+  /** המדרגה הבאה, כשהיא מוזילה את המוצרים */
+  nextTier?: { range: string; missingAgorot: number; savingAgorot: number };
   lines: {
     productName: string;
     unit: Unit;
@@ -81,28 +85,27 @@ export function isCustomerProfile(value: unknown): value is CustomerProfileSnaps
   );
 }
 
-/** הודעה לספק במקום פרטי הקשר, כל עוד הלקוח לא קיבל הצעה */
-export const CONTACT_HIDDEN_NOTE = "הכתובת, איש הקשר, הטלפון והאימייל יוצגו אחרי שהלקוח יקבל את ההצעה שלכם.";
+/**
+ * הודעה לספק במקום פרטי הקשר בבקשת השוואה שהספק יזם (MatchRequest), כל עוד הלקוח לא אישר מחירים.
+ * בפנייה שהעסק שולח לספק פרטי הקשר נשלחים מיד, עם ההסכמה שהעסק נתן בחלון הפנייה.
+ */
+export const CONTACT_HIDDEN_NOTE = "הכתובת, איש הקשר, הטלפון והאימייל יוצגו אחרי שהלקוח יאשר את ההצעה שלכם.";
 
 /**
- * השורות שמוצגות לספק ולקוח: מה בדיוק נשלח.
- * פרטי הקשר (כתובת, איש קשר, טלפון, אימייל) מוצגים לספק רק אחרי שהלקוח קיבל את ההצעה:
- * "show" מציג אותם, "hide" משמיט אותם (לספק לפני אישור), "mark" מציג ללקוח עם סימון שהם נחשפים רק אחרי אישור.
+ * השורות שמוצגות לספק ולעסק: מה בדיוק נשלח.
+ * בפנייה מהעסק פרטי הקשר (כתובת, איש קשר, טלפון, אימייל) נשלחים לספק מיד ("show").
+ * "hide" משמיט אותם, לבקשת השוואה שהספק יזם ועוד לא אושרה.
  */
-export function profileRows(
-  p: CustomerProfileSnapshot,
-  contact: "show" | "hide" | "mark" = "show",
-): [string, string][] {
-  const later = (v: string | null | undefined) =>
-    contact === "hide" || !v ? null : contact === "mark" ? `${v} (רק אחרי שתקבלו הצעה)` : v;
+export function profileRows(p: CustomerProfileSnapshot, contact: "show" | "hide" = "show"): [string, string][] {
+  const shown = (v: string | null | undefined) => (contact === "hide" || !v ? null : v);
   const rows: [string, string | null][] = [
     ["שם העסק", p.businessName],
     ["סוג העסק", p.cuisine ? `${p.businessType} · ${p.cuisine}` : p.businessType],
     ["עיר ואזור", `${p.city} · ${p.region}`],
-    ["כתובת", later(p.address)],
-    ["איש קשר", later(p.contactName)],
-    ["טלפון", later(p.phone)],
-    ["אימייל", later(p.email)],
+    ["כתובת", shown(p.address)],
+    ["איש קשר", shown(p.contactName)],
+    ["טלפון", shown(p.phone)],
+    ["אימייל", shown(p.email)],
     ["היקף רכש חודשי", p.monthlyVolume ? `${p.monthlyVolume} (ללא מע״מ)` : "לא צוין"],
     ["היקף רכש כולל", p.totalVolume ? `${p.totalVolume} בחודש, מכל הספקים` : null],
     ["אספקות בחודש", String(p.deliveriesPerMonth)],

@@ -5,6 +5,7 @@ import type {
   Offer,
   Plan,
   Preference,
+  NextTier,
   PricedLine,
   SupplierInput,
   SupplierShare,
@@ -12,6 +13,7 @@ import type {
 } from "./types";
 import { applyQuantityDeal } from "./quantity-deal";
 import { promiseFactor } from "@/lib/ratings/promises";
+import { tierRangeLabel } from "@/lib/supplier/tiers";
 
 /** השוואת מותגים בלי רווחים, גרשיים ואותיות גדולות: "סוגת" = " סוגת " */
 export function sameBrand(a: string | undefined | null, b: string | undefined | null): boolean {
@@ -186,6 +188,33 @@ function tierFor(p: Prepared, lines: BasketLine[], scale = 1): number {
   return 0;
 }
 
+/** הטווח של המדרגה שהלקוח קיבל, ומה ייתן לו המעבר למדרגה הבאה */
+function tierInfo(
+  p: Prepared,
+  lines: BasketLine[],
+  tierIndex: number,
+  productsAgorot: number,
+  scale: number,
+): { tierRange?: string; nextTier?: NextTier } {
+  const tiers = p.supplier.tiers;
+  if (tiers.length <= 1) return {};
+  const starts = tiers.map((t) => t.minMonthlyAgorot / 100);
+  const tierRange = tierRangeLabel(starts, tierIndex);
+  const next = tierIndex + 1;
+  if (next >= tiers.length) return { tierRange };
+  let nextTotal = 0;
+  for (const line of lines) {
+    const priced = lineAt(p, line, next);
+    if (!priced) return { tierRange };
+    nextTotal += priced.lineTotalAgorot;
+  }
+  const savingAgorot = productsAgorot - nextTotal;
+  // ההיקף נמדד כמו בקביעת המדרגה: הסל לפי מחירי המדרגה, כפול היקף הקנייה שהלקוח הצהיר
+  const missingAgorot = Math.max(0, tiers[next].minMonthlyAgorot - Math.round(nextTotal * scale));
+  if (savingAgorot <= 0 || missingAgorot <= 0) return { tierRange };
+  return { tierRange, nextTier: { range: tierRangeLabel(starts, next), missingAgorot, savingAgorot } };
+}
+
 interface Assignment {
   bySupplier: Map<string, BasketLine[]>;
   missing: string[];
@@ -259,6 +288,7 @@ function evaluateSubset(subset: Prepared[], lines: BasketLine[], opts: EngineOpt
         supplierId: p.supplier.id,
         supplierName: p.supplier.name,
         tierName: p.supplier.tiers[tierIndex]?.name ?? "",
+        ...tierInfo(p, own, tierIndex, productsAgorot, scale),
         lines: priced,
         productsAgorot,
         deliveryAgorot,

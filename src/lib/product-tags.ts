@@ -186,11 +186,8 @@ const FROZEN_TWIN: Record<string, string> = {
   "עוגות וקינוחים": "בצקים ומאפים קפואים",
 };
 
-/**
- * הצעת סוג למוצר חדש לפי השם שלו: מוצר דומה בקטלוג (מילים משותפות), או מילת מפתח של תת-קטגוריה.
- * מחזיר את המזהה, או null כשאין הצעה. categories: שם → מזהה של הסוגים שמותר לבחור.
- */
-export function suggestCategory(
+/** הסוג הכי מתאים לשם, בלי מעבר לתאום הקפוא */
+function bestCategory(
   name: string,
   catalog: { name: string; categoryId: string }[],
   categories: { id: string; name: string }[],
@@ -203,15 +200,7 @@ export function suggestCategory(
     if (id && allowed.has(id) && score > 0 && (!best || score > best.score))
       best = { id, score };
   };
-  for (const p of catalog) {
-    // מילים משותפות עם מוצר קיים
-    const score = tokens(p.name)
-      .filter(
-        (w) => w.length >= 3 && nameTokens.some((t) => tokenMatches(w, t)),
-      )
-      .join("").length;
-    consider(p.categoryId, score);
-  }
+  for (const p of catalog) consider(p.categoryId, similarity(nameTokens, p.name));
   for (const c of categories) {
     for (const k of CATEGORY_KEYWORDS[c.name] ?? []) {
       // מילת מפתח באותו אורך כמו מוצר דומה מנצחת: היא נבחרה בכוונה לסוג הזה
@@ -219,12 +208,122 @@ export function suggestCategory(
       if (score > 0) consider(c.id, score + 0.5);
     }
   }
-  const found = (best as { id: string } | null)?.id ?? null;
+  return (best as { id: string } | null)?.id ?? null;
+}
+
+/** כמה אותיות במילים משותפות (3 אותיות ומעלה) בין השם למוצר קיים */
+function similarity(nameTokens: string[], productName: string): number {
+  return tokens(productName)
+    .filter(
+      (w) =>
+        w.length >= 3 &&
+        !NOISE.has(w) &&
+        nameTokens.some((t) => tokenMatches(w, t)),
+    )
+    .join("").length;
+}
+
+/**
+ * הצעת סוג למוצר חדש לפי השם שלו: מוצר דומה בקטלוג (מילים משותפות), או מילת מפתח של תת-קטגוריה.
+ * מחזיר את המזהה, או null כשאין הצעה. categories: שם → מזהה של הסוגים שמותר לבחור.
+ */
+export function suggestCategory(
+  name: string,
+  catalog: { name: string; categoryId: string }[],
+  categories: { id: string; name: string }[],
+): string | null {
+  const found = bestCategory(name, catalog, categories);
   if (!found || !suggestStorage(name)) return found;
   // "מנגו קפוא" → פירות קפואים, כשהסוג הזה מותר לספק
   const foundName = categories.find((c) => c.id === found)?.name ?? "";
   const twin = categories.find((c) => c.name === FROZEN_TWIN[foundName]);
   return twin?.id ?? found;
+}
+
+/** מוצר בקטלוג של כל הספקים: איפה הוא נמצא, איך שומרים אותו ומי מוכר אותו */
+export interface MarketProduct {
+  name: string;
+  categoryId: string;
+  storage: StorageValue | null;
+  /** מספרי הספקים שמוכרים אותו (מספור פנימי של הדף, לא מזהים) */
+  suppliers: number[];
+}
+
+/** סוג מוצר שאפשר לשייך אליו, עם המחלקה שלו */
+export interface CategoryPlace {
+  id: string;
+  name: string;
+  department: string;
+}
+
+export interface FrozenChoiceOption {
+  id: string;
+  name: string;
+  department: string;
+  /** כמה ספקים כבר מוכרים מוצר קפוא דומה בסוג הזה */
+  suppliers: number;
+  recommended: boolean;
+}
+
+/**
+ * מוצר קפוא שיכול להתאים לשתי מחלקות ("מנגו קפוא": פירות או קפואים; "חזה עוף קפוא": עוף או קפואים).
+ * הכלל של המערכת: פירות, ירקות ומאפים קפואים עוברים למחלקת קפואים; בשר, דגים וכל השאר נשארים
+ * במחלקה שלהם ומסומנים "קפוא". נתוני הספקים גוברים על הכלל רק כשרוב ברור (3 ספקים ומעלה, פי 2) שם
+ * מוצרים קפואים דומים בסוג השני. null כשהמוצר לא קפוא או שאין לו סוג מתאים.
+ */
+export function frozenCategoryChoice(
+  name: string,
+  market: MarketProduct[],
+  places: CategoryPlace[],
+): { options: FrozenChoiceOption[]; byData: boolean } | null {
+  if (!suggestStorage(name)) return null;
+  const frozenDept = new Set(
+    places.filter((p) => p.department === "קפואים").map((p) => p.id),
+  );
+  // הסוג "הטרי" של המוצר, לפי מה שהוא (מנגו → פירות), בלי מחלקת הקפואים
+  const freshPlaces = places.filter((p) => !frozenDept.has(p.id));
+  const freshMarket = market.filter((m) => !frozenDept.has(m.categoryId));
+  const freshId = bestCategory(name, freshMarket, freshPlaces);
+  // אין התאמה בצד הטרי (צ׳יפס): יש רק מקום אחד, אין דילמה
+  if (!freshId) return null;
+  const fresh = places.find((p) => p.id === freshId)!;
+  const twin = places.find((p) => p.name === FROZEN_TWIN[fresh.name]);
+
+  const nameTokens = tokens(name).filter((t) => !NOISE.has(t));
+  // ספקים שמוכרים מוצר קפוא דומה בכל סוג
+  const frozenSimilar = market.filter(
+    (m) =>
+      (m.storage === "FROZEN" || frozenDept.has(m.categoryId) ||
+        Boolean(suggestStorage(m.name))) &&
+      similarity(nameTokens, m.name) > 0,
+  );
+  const count = (id: string) =>
+    new Set(
+      frozenSimilar.filter((m) => m.categoryId === id).flatMap((m) => m.suppliers),
+    ).size;
+
+  const ruleId = twin?.id ?? fresh.id;
+  const candidates = twin ? [twin, fresh] : [fresh];
+  const counts = new Map(candidates.map((c) => [c.id, count(c.id)]));
+  let recommended = ruleId;
+  let byData = false;
+  for (const c of candidates) {
+    const n = counts.get(c.id)!;
+    if (c.id !== ruleId && n >= 3 && n > 2 * counts.get(ruleId)!) {
+      recommended = c.id;
+      byData = true;
+    }
+  }
+  return {
+    byData,
+    options: candidates
+      .map((c) => ({
+        ...c,
+        suppliers: counts.get(c.id)!,
+        recommended: c.id === recommended,
+      }))
+      .sort((a, b) => Number(b.recommended) - Number(a.recommended)),
+  };
 }
 
 /** אחסון מוצע לפי השם: "קפוא" בשם = קפוא */

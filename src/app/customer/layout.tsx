@@ -1,3 +1,4 @@
+import { accountGate } from "@/lib/legal/gate";
 import { closeUnanswered } from "@/lib/inquiry-deadlines";
 import { requireRole } from "@/lib/auth/current";
 import { kickNotificationJobs } from "@/lib/notify/jobs";
@@ -11,12 +12,17 @@ import { visibleFilter } from "@/lib/notify/prefs";
 import { notify } from "@/lib/notifications";
 import { CuisinePicker } from "./cuisine-picker";
 import { CustomerSidebar } from "./sidebar";
+import { LeadPromptDialog } from "./lead-prompt";
+import { leadPrompt } from "@/lib/leads";
+import { roleCan } from "@/lib/auth/permissions";
 import { switchSide } from "@/lib/auth/actions";
 
 export const dynamic = "force-dynamic";
 
 export default async function CustomerLayout({ children }: { children: React.ReactNode }) {
   const session = await requireRole("CUSTOMER");
+  // חשבון שמחכה למחיקה, או תנאים שעוד לא אושרו בגרסה הנוכחית: קודם המסך המתאים
+  await accountGate(session.userId);
   kickNotificationJobs();
   const customer = await customerForUser(session.userId);
   // פניות שהספק לא ענה עליהן תוך 3 ימים נסגרות, והלקוח רואה את זה
@@ -96,10 +102,12 @@ export default async function CustomerLayout({ children }: { children: React.Rea
   ]);
 
   const teamRole = await teamRoleOf(session.userId);
+  // שאלה אחרי פנייה לספק, קופצת על המסך (ראו leadPrompt)
+  const prompt = await leadPrompt(customer.id);
 
   return (
     <div data-lacks={lacking(teamRole)} className="flex flex-col gap-6 md:flex-row md:items-start">
-      <aside className="rounded-lg border border-border bg-surface p-2 md:sticky md:top-4 md:border-0 md:bg-transparent md:p-0 md:shadow-none md:w-60 md:shrink-0">
+      <aside className="rounded-lg border border-border bg-surface p-2 md:sticky md:top-4 sidebar-scroll md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto md:overscroll-contain md:pe-1 md:[direction:ltr] md:[&>*]:[direction:rtl] md:border-0 md:bg-transparent md:p-0 md:shadow-none md:w-60 md:shrink-0">
         <CustomerSidebar
           businessName={customer.businessName}
           cuisine={customer.cuisine}
@@ -135,6 +143,13 @@ export default async function CustomerLayout({ children }: { children: React.Rea
         )}
         {children}
       </div>
+      {prompt && (
+        <LeadPromptDialog
+          key={`${prompt.kind}:${prompt.inquiryId}`}
+          prompt={prompt}
+          canUpload={!teamRole || roleCan(teamRole, "buy")}
+        />
+      )}
     </div>
   );
 }

@@ -30,3 +30,21 @@ export function BrandLoader({ label = "טוען…" }: { label?: string }) {
     </div>
   );
 }
+
+/**
+ * שכבת טעינה על כל המסך בזמן שהשרת עובד (שמירת סל וחישוב ההצעות, קריאת חשבונית):
+ * הלוגו המונפש וטקסט שאומר מה קורה. נשארת עד שהדף הבא מוכן.
+ */
+export function BusyOverlay({ show, label }: { show: boolean; label: string }) {
+  if (!show) return null;
+  return (
+    <div
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-background/90 backdrop-blur-sm"
+      role="status"
+      aria-live="polite"
+    >
+      <img src="/brand/st-loader-full.svg" alt="" width={200} height={209} className="h-auto w-[180px]" />
+      <span className="px-6 text-center font-medium">{label}</span>
+    </div>
+  );
+}

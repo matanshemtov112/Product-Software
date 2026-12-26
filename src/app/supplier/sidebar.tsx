@@ -42,6 +42,10 @@ export function SupplierSidebar({
   return (
     <nav ref={pendingNav.ref} onClickCapture={pendingNav.onClickCapture} aria-label="תפריט ספק" className="flex flex-col gap-4">
       <BellLink href="/supplier/notifications" unread={unread} />
+      <Link href="/supplier/assistant" className={item(pathname === "/supplier/assistant")}>
+        <span>עוזר AI</span>
+        <span aria-hidden="true">✨</span>
+      </Link>
       <div>
         <p className="px-3 pb-1 text-xs font-medium text-muted">המוצרים שלי</p>
         <ul className="flex flex-col gap-0.5">
@@ -96,6 +100,11 @@ export function SupplierSidebar({
             </Link>
           </li>
           <li>
+            <Link href="/supplier/leads" className={item(pathname === "/supplier/leads")}>
+              הפניות שלי והחיובים
+            </Link>
+          </li>
+          <li>
             <Link href="/supplier/agreements" className={item(pathname.startsWith("/supplier/agreements"))}>
               <span>עסקאות</span>
               {agreements > 0 && <span className="text-xs text-muted">{agreements} בתוקף</span>}
@@ -126,6 +135,11 @@ export function SupplierSidebar({
           <li>
             <Link href="/account/security" className={item(pathname === "/account/security")}>
               אבטחת החשבון
+            </Link>
+          </li>
+          <li>
+            <Link href="/account/privacy" className={item(pathname === "/account/privacy")}>
+              המידע שלי
             </Link>
           </li>
           <li>

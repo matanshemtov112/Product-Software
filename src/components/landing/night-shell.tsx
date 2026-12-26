@@ -17,9 +17,6 @@ export function NightHeader({ home, nav = true }: { home: string | null; nav?: b
           <Link href="/#how" className="hover:text-foreground">
             איך זה עובד
           </Link>
-          <Link href="/#suppliers" className="hover:text-foreground">
-            לספקים
-          </Link>
           <Link href="/#faq" className="hover:text-foreground">
             שאלות נפוצות
           </Link>
@@ -57,8 +54,17 @@ export function NightFooter() {
       <div className={`${nightContainer} flex flex-wrap items-center justify-between gap-4 py-7 text-xs text-muted`}>
         <p>המחירים מוצגים ללא מע״מ</p>
         <nav aria-label="מידע משפטי" className="flex flex-wrap gap-6">
+          <Link href="/terms" className="hover:text-foreground hover:underline">
+            תנאי שימוש
+          </Link>
+          <Link href="/terms/suppliers" className="hover:text-foreground hover:underline">
+            הסכם ספקים
+          </Link>
           <Link href="/privacy" className="hover:text-foreground hover:underline">
             פרטיות
+          </Link>
+          <Link href="/accessibility" className="hover:text-foreground hover:underline">
+            הצהרת נגישות
           </Link>
           <Link href="/cookies" className="hover:text-foreground hover:underline">
             מדיניות עוגיות
@@ -100,7 +106,7 @@ export function GuestCta({ className = "" }: { className?: string }) {
       <span className="min-w-0 flex-1">
         <strong className="block text-[17px]">נסו עכשיו, בלי הרשמה</strong>
         <span className="block text-[13px] leading-[1.3]">
-          צלמו חשבונית של ספק ותראו כמה הייתם חוסכים. שמות הספקים נחשפים אחרי הרשמה
+          צלמו חשבונית של ספק ותראו כמה הייתם חוסכים. ההשוואה בלי שמות, ושם הספק נחשף כשפונים אליו
         </span>
       </span>
       <span className="rounded-full bg-[#f4efe6] px-4 py-2.5 text-center text-sm font-bold whitespace-nowrap text-[#2a4209] max-sm:w-full">

@@ -12,6 +12,7 @@ export const LIMIT_MESSAGE: Partial<Record<LimitKind, string>> = {
   cardAttempts: "יותר מדי ניסיונות תשלום בשעה האחרונה. נסו שוב מאוחר יותר.",
   priceListDownloads: "הורדתם את המחירון הרבה פעמים בשעה האחרונה. נסו שוב מאוחר יותר.",
   passwordResetSubmit: "יותר מדי ניסיונות. נסו שוב בעוד שעה.",
+  dataExports: "הורדתם את המידע הרבה פעמים היום. נסו שוב מחר.",
 };
 
 export const limitMessage = (kind: LimitKind) => LIMIT_MESSAGE[kind] ?? "יותר מדי ניסיונות. נסו שוב מאוחר יותר.";
