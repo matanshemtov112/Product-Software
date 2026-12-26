@@ -20,7 +20,7 @@ import { LIMITS, rateLimit } from "@/lib/rate-limit";
 import { getSession, revocationKey } from "./current";
 import { dummyHash, hashPassword, verifyPassword } from "./password";
 import { beginMfa, clearMfaCookie, clearSessionCookie, startSession } from "./start-session";
-import { HOME_BY_ROLE, revokeUntil, SESSION_COOKIE, verifySession } from "./session";
+import { HOME_BY_ROLE, type Role, revokeUntil, SESSION_COOKIE, verifySession } from "./session";
 import { MFA_COOKIE } from "./two-factor";
 import { recordAcceptance } from "@/lib/legal/acceptance";
 import { setMarketingConsent } from "@/lib/notify/consent";
@@ -77,15 +77,50 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
     return { error: "אימייל או סיסמה שגויים" };
   }
   await rateLimit.reset(key);
+  // חשבון מסעדה נכנס רק מ"אני עסק" וחשבון ספק רק מ"אני ספק".
+  // ספק שפתח חשבון קנייה יכול להיכנס משני הצדדים, ונכנס לצד שבחר
+  const side = await loginSide(user, parsed.data.kind);
+  if ("error" in side) {
+    await audit({ action: "login.wrong_side", userId: user.id, actor: user.name, details: { kind: parsed.data.kind } });
+    return { error: side.error };
+  }
+  if (side.switchTo) {
+    await db.user.update({ where: { id: user.id }, data: { role: side.switchTo.role, customerId: side.switchTo.customerId } });
+    user.role = side.switchTo.role;
+    user.customerId = side.switchTo.customerId;
+  }
   // עם אימות דו-שלבי: הסיסמה נכונה, אבל ההתחברות נוצרת רק אחרי הקוד מאפליקציית האימות
   if (user.totpEnabledAt) await beginMfa(user);
-  // הצד (מסעדה או ספק) נקבע לפי החשבון עצמו, ולא לפי הלשונית שנבחרה: כך כניסה עובדת גם אם הלשונית
-  // נלחצה לפני שהדף סיים להיטען, וכל משתמש מגיע לאזור שלו
   await startSession(user);
   await audit({ action: "login.success", userId: user.id, actor: user.name });
   // עסק שבדק חשבונית לפני הכניסה ממשיך ישר את הבדיקה, הפעם עם שמות הספקים
   if (user.role === "CUSTOMER" && (await pendingGuestCheck())) redirect("/try/claim");
   redirect(HOME_BY_ROLE[user.role]);
+}
+
+const WRONG_SIDE_MESSAGE = {
+  customer: "החשבון הזה רשום כספק. כדי להיכנס, בחרו למעלה \"אני ספק\".",
+  supplier: "החשבון הזה רשום כמסעדה / עסק. כדי להיכנס, בחרו למעלה \"אני עסק\".",
+} as const;
+
+/** בודק שהחשבון שייך לצד שנבחר בטופס הכניסה (מנהל מערכת נכנס מכל צד) */
+async function loginSide(
+  user: { id: string; role: Role; supplierId: string | null },
+  kind: "customer" | "supplier",
+): Promise<{ error: string } | { switchTo?: { role: "CUSTOMER" | "SUPPLIER"; customerId: string | null } }> {
+  if (user.role === "ADMIN") return {};
+  const wanted = kind === "supplier" ? "SUPPLIER" : "CUSTOMER";
+  if (user.role === wanted) return {};
+  // ספק עם חשבון קנייה (מסחר בין ספקים): אותו משתמש קיים בשני הצדדים
+  if (user.supplierId) {
+    const supplier = await db.supplier.findUnique({
+      where: { id: user.supplierId },
+      select: { buyingAccount: { select: { id: true } } },
+    });
+    const account = supplier?.buyingAccount;
+    if (account) return { switchTo: { role: wanted, customerId: account.id } };
+  }
+  return { error: WRONG_SIDE_MESSAGE[kind] };
 }
 
 export async function logout() {
