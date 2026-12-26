@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   billingActive,
+  billingAllowsLeads,
+  freeDays,
+  freeUntilFrom,
   billingState,
   cardExpired,
   leadPrice,
@@ -143,5 +146,35 @@ describe("helpers", () => {
       (await chargeCard({ provider: "demo", token: "t", last4: "0069" }, 100))
         .ok,
     ).toBe(false);
+  });
+});
+
+describe("free first month", () => {
+  const now = new Date("2027-02-01T10:00:00Z");
+  it("30 days by default, BILLING_FREE_DAYS overrides", () => {
+    expect(freeDays({})).toBe(30);
+    expect(freeDays({ BILLING_FREE_DAYS: "0" })).toBe(0);
+    expect(freeUntilFrom(now, 30).toISOString()).toBe(
+      "2027-03-03T10:00:00.000Z",
+    );
+  });
+  it("new supplier gets leads without card during the free period, never with debt", () => {
+    const soon = new Date(now.getTime() + 86_400_000);
+    const past = new Date(now.getTime() - 86_400_000);
+    expect(
+      billingAllowsLeads({ billingStatus: "NOT_READY", freeUntil: soon }, now),
+    ).toBe(true);
+    expect(
+      billingAllowsLeads({ billingStatus: "NOT_READY", freeUntil: past }, now),
+    ).toBe(false);
+    expect(
+      billingAllowsLeads({ billingStatus: "NOT_READY", freeUntil: null }, now),
+    ).toBe(false);
+    expect(
+      billingAllowsLeads({ billingStatus: "OVERDUE", freeUntil: soon }, now),
+    ).toBe(false);
+    expect(
+      billingAllowsLeads({ billingStatus: "OK", freeUntil: null }, now),
+    ).toBe(true);
   });
 });

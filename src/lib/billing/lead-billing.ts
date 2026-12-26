@@ -36,6 +36,56 @@ export function graceDays(
   return Number.isFinite(n) && n >= 0 ? n : 7;
 }
 
+/** כמה ימים חינם מקבל ספק חדש מרגע אישור ההצטרפות (נספח א׳.2) */
+export function freeDays(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const n = Number(env.BILLING_FREE_DAYS);
+  return env.BILLING_FREE_DAYS !== undefined && Number.isFinite(n) && n >= 0
+    ? n
+    : 30;
+}
+
+/** תאריך סוף תקופת החינם לתצוגה, בשעון ישראל */
+export function freeUntilLabel(d: Date): string {
+  return d.toLocaleDateString("he-IL", {
+    timeZone: "Asia/Jerusalem",
+    day: "numeric",
+    month: "numeric",
+    year: "numeric",
+  });
+}
+
+/** סוף תקופת החינם לספק שאושר עכשיו */
+export function freeUntilFrom(approvedAt: Date, days = freeDays()): Date {
+  return new Date(approvedAt.getTime() + days * 86_400_000);
+}
+
+export function inFreePeriod(
+  freeUntil: Date | null | undefined,
+  now = new Date(),
+): boolean {
+  return Boolean(freeUntil && freeUntil.getTime() > now.getTime());
+}
+
+/**
+ * האם ספק מקבל פניות ומוצג בהשוואה מבחינת החיוב: מצב תקין, או בתוך תקופת החינם
+ * (גם בלי נספח וכרטיס). ספק עם חוב חסום תמיד.
+ */
+export function billingAllowsLeads(
+  supplier: {
+    billingStatus: "NOT_READY" | "OK" | "OVERDUE";
+    freeUntil: Date | null;
+  },
+  now = new Date(),
+): boolean {
+  if (supplier.billingStatus === "OK") return true;
+  return (
+    supplier.billingStatus === "NOT_READY" &&
+    inFreePeriod(supplier.freeUntil, now)
+  );
+}
+
 export interface PriceTier {
   /** עד שווי סל חודשי (כולל), באגורות; null = מעל המדרגה הקודמת */
   upToAgorot: number | null;

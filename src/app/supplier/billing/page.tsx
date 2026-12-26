@@ -9,7 +9,9 @@ import {
   billingActive,
   cardExpired,
   CHARGE_DAY,
+  freeUntilLabel,
   graceDays,
+  inFreePeriod,
   priceTable,
 } from "@/lib/billing/lead-billing";
 import { cardSetupUrl } from "@/lib/billing/provider";
@@ -79,6 +81,15 @@ export default async function BillingPage({
         >
           החיוב עוד לא פעיל: בתקופת הפיילוט אין תשלום על פניות. לפחות 30 יום
           לפני שמתחילים לגבות נשלח לכם הודעה.
+        </p>
+      )}
+      {inFreePeriod(supplier.freeUntil) && (
+        <p
+          role="note"
+          className="rounded-md border border-border bg-accent-soft px-4 py-3 text-sm"
+        >
+          החודש הראשון שלכם באתר חינם: פניות שמגיעות עד{" "}
+          {freeUntilLabel(supplier.freeUntil!)} לא מחויבות.
         </p>
       )}
       {params.annex && (
@@ -210,6 +221,10 @@ export default async function BillingPage({
 
       <Card title="איך מחייבים">
         <ul className="flex list-disc flex-col gap-1 ps-5 text-sm">
+          <li>
+            החודש הראשון באתר חינם: פניות ב-30 הימים שאחרי אישור ההצטרפות לא
+            מחויבות.
+          </li>
           <li>
             פעם בחודש, ב-{CHARGE_DAY} לחודש, על הפניות בתשלום של החודש הקודם
             (אחרי שחלון הערעור של 7 ימים נסגר).

@@ -40,3 +40,31 @@ export async function adminCharge(form: FormData) {
   });
   revalidatePath("/admin/billing");
 }
+
+/** אדמין: שינוי סוף תקופת החינם של ספק (ריק = בלי תקופת חינם) */
+export async function setFreeUntil(form: FormData) {
+  await adminAction();
+  const supplierId = String(form.get("supplierId") ?? "");
+  const raw = String(form.get("freeUntil") ?? "").trim();
+  // סוף היום שנבחר, בשעון ישראל
+  const freeUntil = /^\d{4}-\d{2}-\d{2}$/.test(raw)
+    ? new Date(`${raw}T23:59:59+02:00`)
+    : null;
+  if (raw && (!freeUntil || Number.isNaN(freeUntil.getTime()))) return;
+  const supplier = await db.supplier.findUnique({
+    where: { id: supplierId },
+    select: { freeUntil: true },
+  });
+  if (!supplier) return;
+  await db.supplier.update({ where: { id: supplierId }, data: { freeUntil } });
+  await audit({
+    action: "billing.free_until",
+    targetType: "supplier",
+    targetId: supplierId,
+    details: {
+      from: supplier.freeUntil?.toISOString() ?? null,
+      to: freeUntil?.toISOString() ?? null,
+    },
+  });
+  revalidatePath("/admin/billing");
+}

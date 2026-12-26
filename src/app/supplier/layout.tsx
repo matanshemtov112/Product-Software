@@ -13,7 +13,13 @@ import { visibleFilter } from "@/lib/notify/prefs";
 import { categoryCounts, supplierForUser } from "@/lib/supplier/catalog";
 import { DomainPicker } from "./domain-picker";
 import { SupplierSidebar } from "./sidebar";
-import { billingActive, BILLING_STATUS_MESSAGE } from "@/lib/billing/lead-billing";
+import {
+  billingActive,
+  billingAllowsLeads,
+  BILLING_STATUS_MESSAGE,
+  freeUntilLabel,
+  inFreePeriod,
+} from "@/lib/billing/lead-billing";
 import { ViolationNotice } from "./violation-notice";
 import { isVerified } from "@/lib/verification";
 
@@ -116,7 +122,16 @@ export default async function SupplierLayout({ children }: { children: React.Rea
         )}
         {note && <p className="rounded-md border border-border bg-accent-soft px-4 py-3 text-sm">{note}</p>}
         <ViolationNotice supplierId={supplier.id} stage={supplier.violationStage} />
-        {billing && supplier.billingStatus !== "OK" && (
+        {billing && supplier.billingStatus === "NOT_READY" && inFreePeriod(supplier.freeUntil) && (
+          <p className="rounded-md border border-border bg-accent-soft px-4 py-3 text-sm">
+            החודש הראשון שלכם חינם: פניות עד {freeUntilLabel(supplier.freeUntil!)} לא מחויבות. כדי להמשיך לקבל פניות
+            אחר כך, אשרו את נספח התשלום והוסיפו כרטיס אשראי.{" "}
+            <Link href="/supplier/billing" className="font-medium text-accent-text underline">
+              לעמוד חיוב ותשלום
+            </Link>
+          </p>
+        )}
+        {billing && supplier.billingStatus !== "OK" && !billingAllowsLeads(supplier) && (
           <p role="alert" className="rounded-md border border-danger bg-danger/5 px-4 py-3 text-sm">
             {BILLING_STATUS_MESSAGE[supplier.billingStatus]}{" "}
             <Link href="/supplier/billing" className="font-medium text-accent-text underline">

@@ -37,7 +37,19 @@ export async function servingSupplierIds(customer: CoverageCustomer): Promise<st
       where: {
         status: "APPROVED",
         // כשהחיוב פעיל, ספק שלא אישר את נספח התשלום, בלי כרטיס או עם חוב לא מוצג (הסכם ספקים 9.2)
-        ...(billingActive() ? { billingStatus: "OK" as const } : {}),
+        // ספק חדש בתקופת החינם מוצג גם בלי נספח וכרטיס
+        ...(billingActive()
+          ? {
+              AND: [
+                {
+                  OR: [
+                    { billingStatus: "OK" as const },
+                    { billingStatus: "NOT_READY" as const, freeUntil: { gt: new Date() } },
+                  ],
+                },
+              ],
+            }
+          : {}),
         blockedBy: { none: { customerId: customer.id, mode: "BLOCK" } },
         // ספק שקונה דרך חשבון הקנייה שלו לא מופיע לעצמו
         OR: [{ buyingAccount: { is: null } }, { buyingAccount: { isNot: { id: customer.id } } }],

@@ -11,7 +11,7 @@ import {
 import { db } from "@/lib/db";
 import { shekels } from "@/lib/format";
 import { monthLabel } from "@/lib/leads";
-import { adminCharge } from "./actions";
+import { adminCharge, setFreeUntil } from "./actions";
 
 export const metadata = { title: "חיובי ספקים" };
 
@@ -45,6 +45,7 @@ export default async function AdminBilling() {
         id: true,
         companyName: true,
         billingStatus: true,
+        freeUntil: true,
         billingCard: { select: { last4: true } },
       },
     }),
@@ -110,6 +111,9 @@ export default async function AdminBilling() {
               <th scope="col" className="py-1 text-start font-medium">
                 כרטיס
               </th>
+              <th scope="col" className="py-1 text-start font-medium">
+                חינם עד
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -123,6 +127,34 @@ export default async function AdminBilling() {
                 </td>
                 <td className="py-1.5" dir="ltr">
                   {s.billingCard ? `•••• ${s.billingCard.last4}` : "—"}
+                </td>
+                <td className="py-1.5">
+                  <form
+                    action={setFreeUntil}
+                    className="flex items-center gap-2"
+                  >
+                    <input type="hidden" name="supplierId" value={s.id} />
+                    <label className="sr-only" htmlFor={`free-${s.id}`}>
+                      חינם עד, {s.companyName}
+                    </label>
+                    <input
+                      id={`free-${s.id}`}
+                      type="date"
+                      name="freeUntil"
+                      defaultValue={
+                        s.freeUntil
+                          ? s.freeUntil.toISOString().slice(0, 10)
+                          : ""
+                      }
+                      className="min-h-11 rounded-md border border-border bg-background px-2"
+                    />
+                    <button
+                      type="submit"
+                      className="min-h-11 text-accent-text underline"
+                    >
+                      שמירה
+                    </button>
+                  </form>
                 </td>
               </tr>
             ))}

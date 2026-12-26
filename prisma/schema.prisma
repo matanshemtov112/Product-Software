@@ -388,6 +388,8 @@ model Supplier {
   /// כמה פניות (לידים) הספק מוכן לקבל בחודש קלנדרי; null = בלי תקרה
   /// מצב החיוב לפי פנייה (נספח א׳): רק כשהחיוב פעיל (BILLING_ACTIVE=1) ספק שלא OK לא מקבל פניות ולא מוצג
   billingStatus            BillingStatus          @default(NOT_READY)
+  /// עד מתי הפניות לספק חינם (החודש הראשון אחרי אישור ההצטרפות). null = אין תקופת חינם
+  freeUntil                DateTime?
   billingCard              SupplierCard?
   charges                  SupplierCharge[]
   leadMonthlyCap           Int?
