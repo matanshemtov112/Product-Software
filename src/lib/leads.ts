@@ -11,6 +11,7 @@
  */
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { notify, type NewNotification } from "@/lib/notifications";
 
 /** גרסת נוסח ההסכמה בחלון הפנייה; משתנה כשהנוסח משתנה */
 export const CONSENT_VERSION = "2026-12-22";
@@ -163,17 +164,34 @@ export const STOP_ASKING_DAYS = 14;
 export const invoiceRewardActive = () => process.env.INVOICE_REWARD === "1";
 
 /**
- * מה להזכיר לעסק שבוע אחרי הפנייה: לא ענה אם הספק יצר קשר - שואלים שוב; ענה שכן - מבקשים להעלות את החשבונית
- * של הספק; ענה שלא - כלום.
+ * מה להזכיר לעסק אחרי הפנייה:
+ * - לא ענה אם הספק יצר קשר: שואלים שוב פעם אחת, בין יום 7 ליום 14.
+ * - ענה שכן: מבקשים להעלות את החשבונית של הספק, מיום 7 והלאה, גם אם ענה אחרי 14 יום.
+ * - ענה שלא: כלום.
  */
 export function weekReminder(
   lead: { createdAt: Date; customerConfirmed: boolean | null },
   now = new Date(),
 ): "ASK_AGAIN" | "UPLOAD_INVOICE" | null {
   const age = now.getTime() - lead.createdAt.getTime();
-  if (age < REMIND_DAYS * DAY || age >= STOP_ASKING_DAYS * DAY) return null;
-  if (lead.customerConfirmed === null) return "ASK_AGAIN";
+  if (age < REMIND_DAYS * DAY) return null;
+  if (lead.customerConfirmed === null) return age < STOP_ASKING_DAYS * DAY ? "ASK_AGAIN" : null;
   return lead.customerConfirmed ? "UPLOAD_INVOICE" : null;
+}
+
+/** ההתראה לעסק: להעלות את החשבונית של הספק. פעם אחת לכל פנייה */
+export function invoiceRequestNotification(
+  lead: { customerId: string; supplierId: string; inquiryId: string },
+  supplierName: string,
+): NewNotification {
+  return {
+    customerId: lead.customerId,
+    aboutSupplierId: lead.supplierId,
+    kind: "ORDER_FEEDBACK_REQUEST",
+    ...invoiceRequestText(supplierName),
+    href: "/customer/invoices/new",
+    dedupeKey: `lead-invoice:${lead.inquiryId}`,
+  };
 }
 
 /** נוסח הבקשה להעלות חשבונית של הספק. עם ההטבה (אחרי הפיילוט): חודש פרמיום חינם */
@@ -384,6 +402,12 @@ export async function confirmContact(inquiryId: string, customerId: string, cont
     where: { id: lead.id },
     data: { customerConfirmed: contacted, customerConfirmedAt: new Date() },
   });
+  // ענו "כן" אחרי שעבר שבוע (גם אחרי 14 יום): הבקשה להעלות חשבונית נשלחת מיד.
+  // לפני שבוע היא נשלחת ביום 7 עם שאר התזכורות.
+  if (contacted && weekReminder({ ...lead, customerConfirmed: true }) === "UPLOAD_INVOICE") {
+    const supplier = await db.supplier.findUnique({ where: { id: lead.supplierId }, select: { companyName: true } });
+    if (supplier) await notify([invoiceRequestNotification(lead, supplier.companyName)]);
+  }
   if (changed) {
     await recordLeadEvent({
       kind: contacted ? "CUSTOMER_CONFIRMED_YES" : "CUSTOMER_CONFIRMED_NO",

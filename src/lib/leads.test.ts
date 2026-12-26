@@ -131,9 +131,12 @@ describe("weekReminder", () => {
   it("asks for the invoice when the supplier made contact", () => {
     expect(weekReminder({ createdAt: ago(8), customerConfirmed: true }, now)).toBe("UPLOAD_INVOICE");
   });
-  it("stays quiet when the supplier did not make contact, or after 14 days", () => {
+  it("stays quiet on no, and stops asking again after 14 days", () => {
     expect(weekReminder({ createdAt: ago(8), customerConfirmed: false }, now)).toBeNull();
-    expect(weekReminder({ createdAt: ago(14), customerConfirmed: true }, now)).toBeNull();
+    expect(weekReminder({ createdAt: ago(14), customerConfirmed: null }, now)).toBeNull();
+  });
+  it("still asks for the invoice when the restaurant says yes after 14 days", () => {
+    expect(weekReminder({ createdAt: ago(30), customerConfirmed: true }, now)).toBe("UPLOAD_INVOICE");
   });
 });
 

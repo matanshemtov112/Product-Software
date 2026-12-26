@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { appUrl, deliverQueued, queueEmails, type OutgoingEmail } from "@/lib/email";
 import { closeUnanswered, remindUnanswered } from "@/lib/inquiry-deadlines";
 import { OPEN_INQUIRY } from "@/lib/inquiries";
-import { ASK_CONTACT_HOURS, invoiceRequestText, REMIND_DAYS, STOP_ASKING_DAYS, weekReminder } from "@/lib/leads";
+import { ASK_CONTACT_HOURS, invoiceRequestNotification, REMIND_DAYS, STOP_ASKING_DAYS, weekReminder } from "@/lib/leads";
 import { israelDay, notify, type NewNotification } from "@/lib/notifications";
 import { supplierMarket } from "@/lib/supplier/market-load";
 import { CATEGORIES, CATEGORY_LABEL, FREQUENCY_LABEL, effectivePref } from "./categories";
@@ -204,38 +204,40 @@ async function leadContactQuestions(now: Date): Promise<NewNotification[]> {
 }
 
 /**
- * למסעדה, שבוע אחרי פנייה (פעם אחת לכל פנייה): אם לא ענתה על "הספק יצר איתכם קשר?" - שואלים שוב;
- * אם ענתה שכן - מבקשים להעלות את החשבונית של הספק, כדי לבדוק שהמחירים תואמים להצעה.
+ * למסעדה, שבוע אחרי פנייה: אם לא ענתה על "הספק יצר איתכם קשר?" - שואלים שוב (פעם אחת, עד יום 14);
+ * אם ענתה שכן - מבקשים להעלות את החשבונית של הספק (פעם אחת). מי שעונה "כן" מאוחר מקבל את הבקשה
+ * מיד בתשובה (confirmContact); כאן רק רשת ביטחון ליום האחרון.
  */
 async function leadWeekReminders(now: Date): Promise<NewNotification[]> {
+  const weekAgo = new Date(now.getTime() - REMIND_DAYS * DAY);
   const leads = await db.lead.findMany({
     where: {
-      // לא ענו או ענו שכן ("not: false" ב-SQL היה מפספס את מי שלא ענה)
-      OR: [{ customerConfirmed: null }, { customerConfirmed: true }],
-      createdAt: {
-        lte: new Date(now.getTime() - REMIND_DAYS * DAY),
-        gt: new Date(now.getTime() - STOP_ASKING_DAYS * DAY),
-      },
+      createdAt: { lte: weekAgo },
+      OR: [
+        { customerConfirmed: null, createdAt: { gt: new Date(now.getTime() - STOP_ASKING_DAYS * DAY) } },
+        {
+          customerConfirmed: true,
+          OR: [
+            { createdAt: { gt: new Date(now.getTime() - STOP_ASKING_DAYS * DAY) } },
+            { customerConfirmedAt: { gt: new Date(now.getTime() - DAY) } },
+          ],
+        },
+      ],
     },
     include: { supplier: { select: { companyName: true } } },
   });
-  return leads.flatMap((l) => {
+  return leads.flatMap((l): NewNotification[] => {
     const due = weekReminder(l, now);
-    if (!due) return [];
-    const text =
-      due === "UPLOAD_INVOICE"
-        ? invoiceRequestText(l.supplier.companyName)
-        : {
-            title: `תזכורת: ${l.supplier.companyName} יצר איתכם קשר?`,
-            body: "עברו כמה ימים מאז הפנייה. ענו בלחיצה אחת, כדי שנדע שהספק חזר אליכם.",
-          };
+    if (due === "UPLOAD_INVOICE") return [invoiceRequestNotification(l, l.supplier.companyName)];
+    if (due !== "ASK_AGAIN") return [];
     return [
       {
         customerId: l.customerId,
         aboutSupplierId: l.supplierId,
-        kind: "ORDER_FEEDBACK_REQUEST" as const,
-        ...text,
-        href: due === "UPLOAD_INVOICE" ? "/customer/invoices/new" : `/customer/inquiries/${l.inquiryId}`,
+        kind: "ORDER_FEEDBACK_REQUEST",
+        title: `תזכורת: ${l.supplier.companyName} יצר איתכם קשר?`,
+        body: "עברו כמה ימים מאז הפנייה. ענו בלחיצה אחת, כדי שנדע שהספק חזר אליכם.",
+        href: `/customer/inquiries/${l.inquiryId}`,
         dedupeKey: `lead-week:${l.inquiryId}`,
       },
     ];
