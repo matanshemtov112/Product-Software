@@ -27,6 +27,9 @@ describe("עוזר AI: חינם בפיילוט, מוכן לתשלום", () => {
     expect(locked).toEqual({ kind: "locked", total: 20 });
     expect(accessAllows(locked)).toBe(false);
     expect(lockedText("supplier", 20)).toContain("(20)");
+    // ברירת המחדל: בלי מנוי אין אף הודעה חינם
+    expect(decideAccess({ paid: true, subscribed: false, usedThisMonth: 0, freePerMonth: 0 })).toEqual({ kind: "locked", total: 0 });
+    expect(lockedText("customer", 0)).not.toContain("נוצלו");
   });
 
   it("בלי הודעות חינם (0): נעול מיד", () => {
@@ -36,11 +39,11 @@ describe("עוזר AI: חינם בפיילוט, מוכן לתשלום", () => {
   });
 
   it("מספר ההודעות החינמיות מהסביבה, עם ברירת מחדל לערך לא תקין", () => {
-    expect(freeMessagesPerMonth({})).toBe(20);
+    expect(freeMessagesPerMonth({})).toBe(0);
     expect(freeMessagesPerMonth({ AI_FREE_MESSAGES: "0" })).toBe(0);
     expect(freeMessagesPerMonth({ AI_FREE_MESSAGES: "50" })).toBe(50);
-    expect(freeMessagesPerMonth({ AI_FREE_MESSAGES: "-3" })).toBe(20);
-    expect(freeMessagesPerMonth({ AI_FREE_MESSAGES: "abc" })).toBe(20);
+    expect(freeMessagesPerMonth({ AI_FREE_MESSAGES: "-3" })).toBe(0);
+    expect(freeMessagesPerMonth({ AI_FREE_MESSAGES: "abc" })).toBe(0);
   });
 
   it("הערכת עלות רק כשהמחירים מוגדרים", () => {
