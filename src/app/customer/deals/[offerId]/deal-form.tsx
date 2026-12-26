@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/auth/current";
 import { customerProfile, inquiryVerification } from "@/lib/customer/profile";
 import { customerDeals } from "@/lib/customer/deals";
 import { customerForUser } from "@/lib/customer/quotes";
-import { CONSENT_TEXT, recordLeadEvent } from "@/lib/leads";
+import { recordLeadEvent } from "@/lib/leads";
 import { DealInquiryFormClient } from "../../inquiries/deal-inquiry-form";
 
 /**
@@ -64,7 +64,6 @@ export async function DealInquiryForm({
         contactName: profile.contactName ?? "",
         phone: profile.phone ?? "",
       }}
-      consentText={CONSENT_TEXT}
     />
   );
 }

@@ -15,7 +15,7 @@ import {
   inquiryVerification,
 } from "@/lib/customer/profile";
 import { supplierNamer } from "@/lib/customer/anonymity";
-import { CONSENT_TEXT, recordLeadEvent } from "@/lib/leads";
+import { recordLeadEvent } from "@/lib/leads";
 import { analyzeBasket, customerForUser, getBasket } from "@/lib/customer/quotes";
 import { db } from "@/lib/db";
 import { shekels } from "@/lib/format";
@@ -237,7 +237,6 @@ export default async function InquiryPage({
               contactName: profile.contactName ?? "",
               phone: profile.phone ?? "",
             }}
-            consentText={CONSENT_TEXT}
             defaultMessage={draft ?? baseMessage}
             sharedMessage={draft ?? sharedMessage}
             paidCount={paidLines.length}

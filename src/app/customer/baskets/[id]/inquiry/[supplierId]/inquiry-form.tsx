@@ -5,14 +5,13 @@ import { ActionForm } from "@/components/action-form";
 import { FormError } from "@/components/form";
 import { SendToSupplierButton } from "@/components/send-to-supplier";
 import { sendInquiry } from "../../../../actions";
-import { ConsentCheckbox, ContactFields, type InquiryContact } from "../../../../inquiries/contact-fields";
+import { ConsentNote, ContactFields, type InquiryContact } from "../../../../inquiries/contact-fields";
 
 export function InquiryForm({
   basketId,
   supplierId,
   businessName,
   contact,
-  consentText,
   defaultMessage,
   sharedMessage,
   paidCount,
@@ -24,8 +23,6 @@ export function InquiryForm({
   businessName: string;
   /** פרטי הקשר מההרשמה, לעריכה לפני השליחה */
   contact: InquiryContact;
-  /** נוסח ההסכמה (CONSENT_TEXT) */
-  consentText: string;
   defaultMessage: string;
   /** ההודעה המוצעת כשהלקוח משתף את המחירים שהוא משלם היום */
   sharedMessage: string;
@@ -84,7 +81,7 @@ export function InquiryForm({
           </span>
         </label>
       )}
-      <ConsentCheckbox text={consentText} />
+      <ConsentNote />
       <p className="text-xs text-muted">הספק יקבל את הפרטים מיד ויחזור אליכם. אין צורך בכרטיס אשראי, והשליחה חינם.</p>
       <FormError message={state.error} />
       {state.changes && (

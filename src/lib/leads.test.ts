@@ -18,6 +18,18 @@ const DAY = 86_400_000;
 const now = new Date("2026-12-22T10:00:00Z");
 
 describe("billability", () => {
+  it("בחודש הראשון של הספק פנייה לא נספרת, ואחריו כן", () => {
+    const freeUntil = new Date(now.getTime() + 3_600_000);
+    expect(billability({ createdAt: now, previousLeadAt: null, existingCustomer: false, freeUntil })).toEqual({
+      billable: false,
+      reason: "FREE_PERIOD",
+    });
+    const ended = new Date(now.getTime() - 1);
+    expect(billability({ createdAt: now, previousLeadAt: null, existingCustomer: false, freeUntil: ended }).billable).toBe(
+      true,
+    );
+  });
+
   it("פנייה ראשונה של עסק חדש נספרת", () => {
     expect(billability({ createdAt: now, previousLeadAt: null, existingCustomer: false })).toEqual({
       billable: true,

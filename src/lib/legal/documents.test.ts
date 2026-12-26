@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { LEGAL_DOCS, missingDocs, requiredDocs } from "./documents";
 
 describe("requiredDocs", () => {
-  it("asks a business manager for the business terms, privacy and authority", () => {
-    expect(requiredDocs("CUSTOMER", true)).toEqual(["TERMS", "PRIVACY", "AUTHORITY"]);
+  it("asks a business manager for the business terms, privacy, contact sharing and authority", () => {
+    expect(requiredDocs("CUSTOMER", true)).toEqual(["TERMS", "PRIVACY", "CONTACT_SHARING", "AUTHORITY"]);
   });
   it("asks a supplier for the supplier agreement", () => {
     expect(requiredDocs("SUPPLIER", true)).toEqual(["SUPPLIER_TERMS", "PRIVACY", "AUTHORITY"]);
   });
   it("does not ask a team member who is not a manager to bind the business", () => {
-    expect(requiredDocs("CUSTOMER", false)).toEqual(["TERMS", "PRIVACY"]);
+    expect(requiredDocs("CUSTOMER", false)).toEqual(["TERMS", "PRIVACY", "CONTACT_SHARING"]);
   });
   it("asks nothing of a platform admin", () => {
     expect(requiredDocs("ADMIN", true)).toEqual([]);

@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { billingActive } from "@/lib/billing/lead-billing";
 import { insideArea, servesCustomer, type Point } from "@/lib/geo";
 import { cache } from "react";
 import { areaTermsText, deliveryFrequency, type DeliveryFrequency } from "@/lib/terms";
@@ -35,6 +36,20 @@ export async function servingSupplierIds(customer: CoverageCustomer): Promise<st
       // ספק שהעסק חסם לא מופיע לו בשום השוואה
       where: {
         status: "APPROVED",
+        // כשהחיוב פעיל, ספק שלא אישר את נספח התשלום, בלי כרטיס או עם חוב לא מוצג (הסכם ספקים 9.2)
+        // ספק חדש בתקופת החינם מוצג גם בלי נספח וכרטיס
+        ...(billingActive()
+          ? {
+              AND: [
+                {
+                  OR: [
+                    { billingStatus: "OK" as const },
+                    { billingStatus: "NOT_READY" as const, freeUntil: { gt: new Date() } },
+                  ],
+                },
+              ],
+            }
+          : {}),
         blockedBy: { none: { customerId: customer.id, mode: "BLOCK" } },
         // ספק שקונה דרך חשבון הקנייה שלו לא מופיע לעצמו
         OR: [{ buyingAccount: { is: null } }, { buyingAccount: { isNot: { id: customer.id } } }],

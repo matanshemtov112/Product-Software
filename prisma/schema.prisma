@@ -194,6 +194,10 @@ enum LegalDocument {
   PRIVACY
   /// הצהרה שהמשתמש מוסמך לפעול ולהתחייב בשם העסק
   AUTHORITY
+  /// עסק: הסכמה (פעם אחת) שבכל פנייה שהוא שולח הפרטים שלו עוברים לספק שבחר
+  CONTACT_SHARING
+  /// ספק: נספח התשלום לפי פנייה (מאשרים לפני החיוב הראשון)
+  PAYMENT_ANNEX
 }
 
 /**
@@ -384,6 +388,12 @@ model Supplier {
   leads                    Lead[]
   leadEvents               LeadEvent[]
   /// כמה פניות (לידים) הספק מוכן לקבל בחודש קלנדרי; null = בלי תקרה
+  /// מצב החיוב לפי פנייה (נספח א׳): רק כשהחיוב פעיל (BILLING_ACTIVE=1) ספק שלא OK לא מקבל פניות ולא מוצג
+  billingStatus            BillingStatus          @default(NOT_READY)
+  /// עד מתי הפניות לספק חינם (החודש הראשון אחרי אישור ההצטרפות). null = אין תקופת חינם
+  freeUntil                DateTime?
+  billingCard              SupplierCard?
+  charges                  SupplierCharge[]
   leadMonthlyCap           Int?
   /// שווי סל מינימלי לפנייה (אגורות, ללא מע״מ); פנייה בשווי נמוך יותר לא נשלחת. null = בלי מינימום
   leadMinValueAgorot       Int?
@@ -1538,6 +1548,9 @@ model Lead {
   invoiceUploadedAt   DateTime?
   /// העסק אמר שבסוף לא הזמין מהספק: לא מבקשים ממנו חשבונית
   invoiceDeclinedAt   DateTime?
+  /// החיוב החודשי שהפנייה נכללה בו
+  chargeId            String?
+  charge              SupplierCharge?    @relation(fields: [chargeId], references: [id], onDelete: SetNull)
 
   @@index([supplierId, createdAt])
   @@index([customerId, supplierId, createdAt])
@@ -1587,4 +1600,66 @@ model AgentUsage {
   @@index([customerId, day])
   @@index([supplierId, day])
   @@index([day])
+}
+
+/// מצב החיוב של ספק (נספח א׳)
+enum BillingStatus {
+  /// עוד לא אישר את נספח התשלום או לא הזין כרטיס (או שהכרטיס פג)
+  NOT_READY
+  OK
+  /// חיוב נכשל ולא הוסדר בזמן
+  OVERDUE
+}
+
+/// כרטיס האשראי של הספק לחיוב החודשי. נשמר אצל חברת הסליקה; אצלנו רק האסימון וארבע הספרות האחרונות
+model SupplierCard {
+  id         String   @id @default(cuid())
+  supplierId String   @unique
+  supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  provider   String
+  token      String
+  last4      String
+  brand      String?
+  expMonth   Int
+  expYear    Int
+  addedById  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+enum ChargeStatus {
+  PENDING
+  PAID
+  FAILED
+  /// האדמין ויתר על החיוב
+  WAIVED
+}
+
+/// חיוב חודשי של ספק על הפניות בתשלום של החודש הקודם
+model SupplierCharge {
+  id            String       @id @default(cuid())
+  supplierId    String
+  supplier      Supplier     @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  /// "YYYY-MM" לפי שעון ישראל
+  month         String
+  leadCount     Int
+  /// לפני מע״מ
+  amountAgorot  Int
+  vatAgorot     Int
+  totalAgorot   Int
+  status        ChargeStatus @default(PENDING)
+  attempts      Int          @default(0)
+  lastAttemptAt DateTime?
+  paidAt        DateTime?
+  providerRef   String?
+  failureReason String?
+  /// קישור לחשבונית המס, כשחברת הסליקה מפיקה אותה
+  invoiceUrl    String?
+  /// הערת אדמין (ויתור, תשלום ידני)
+  note          String?
+  createdAt     DateTime     @default(now())
+  leads         Lead[]
+
+  @@unique([supplierId, month])
+  @@index([status])
 }

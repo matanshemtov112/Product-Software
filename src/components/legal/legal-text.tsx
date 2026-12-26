@@ -19,9 +19,16 @@ export function LegalText({ text }: { text: string }) {
     const heading = /^(#{3,4})\s+(.*)$/.exec(line);
     if (heading) {
       const Tag = heading[1].length === 3 ? "h2" : "h3";
+      // "### כותרת {#id}": עוגן לקישור ישיר לפרק
+      const anchor = /\s*\{#([\w-]+)\}$/.exec(heading[2]);
+      const title = anchor ? heading[2].slice(0, anchor.index) : heading[2];
       blocks.push(
-        <Tag key={key} className={Tag === "h2" ? "mt-4 text-lg font-bold" : "mt-2 font-semibold"}>
-          {inline(heading[2])}
+        <Tag
+          key={key}
+          id={anchor?.[1]}
+          className={Tag === "h2" ? "mt-4 scroll-mt-4 text-lg font-bold" : "mt-2 scroll-mt-4 font-semibold"}
+        >
+          {inline(title)}
         </Tag>,
       );
       i++;

@@ -11,6 +11,7 @@ export function SupplierSidebar({
   total,
   newInquiries,
   rating,
+  billing,
   unread,
   agreements,
 }: {
@@ -21,6 +22,8 @@ export function SupplierSidebar({
   newInquiries: number;
   /** undefined: הביקורות הישנות כבויות והקישור לא מוצג */
   rating?: { average: number; count: number } | null;
+  /** החיוב לפי פנייה פעיל: מציגים את "חיוב ותשלום" */
+  billing?: boolean;
   unread: number;
 }) {
   const pathname = usePathname();
@@ -148,6 +151,13 @@ export function SupplierSidebar({
               אימות החשבון
             </Link>
           </li>
+          {billing && (
+            <li data-needs="manage">
+              <Link href="/supplier/billing" className={item(pathname === "/supplier/billing")}>
+                חיוב ותשלום
+              </Link>
+            </li>
+          )}
           <li>
             <Link
               href="/supplier/notifications/settings"

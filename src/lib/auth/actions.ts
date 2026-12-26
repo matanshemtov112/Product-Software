@@ -31,7 +31,13 @@ async function recordRegisterConsent(
   side: "customer" | "supplier",
   marketing: boolean,
 ) {
-  await recordAcceptance(user, [side === "supplier" ? "SUPPLIER_TERMS" : "TERMS", "PRIVACY", "AUTHORITY"], "register");
+  await recordAcceptance(
+    user,
+    side === "supplier"
+      ? ["SUPPLIER_TERMS", "PRIVACY", "AUTHORITY"]
+      : ["TERMS", "PRIVACY", "CONTACT_SHARING", "AUTHORITY"],
+    "register",
+  );
   if (marketing) await setMarketingConsent(user.id, true, "register");
 }
 
@@ -177,6 +183,7 @@ const businessNumber = (label: string) =>
 const customerSchema = z.object({
   ...accountFields,
   kind: z.literal("customer"),
+  contactSharing: z.literal("on", { error: "כדי להירשם צריך לאשר שהפרטים יועברו לספק כשתשלחו אליו פנייה" }),
   businessName: z.string().trim().min(2, "נא למלא שם עסק"),
   companyNumber: businessNumber("ח.פ. או מספר עוסק"),
   businessType: z.string().trim().min(2, "נא לבחור סוג עסק"),

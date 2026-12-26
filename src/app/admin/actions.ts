@@ -8,6 +8,7 @@ import {
   type StorageValue,
 } from "@/lib/product-tags";
 import { redirect } from "next/navigation";
+import { freeUntilFrom } from "@/lib/billing/lead-billing";
 import { adminAction } from "@/lib/auth/admin";
 import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
@@ -40,7 +41,15 @@ export async function setSupplierStatus(form: FormData) {
     return;
   const supplier = await db.supplier.findUnique({ where: { id } });
   if (!supplier || supplier.status === status) return;
-  await db.supplier.update({ where: { id }, data: { status } });
+  // ספק שמאושר בפעם הראשונה מקבל את החודש הראשון חינם (נספח א׳.2)
+  const startsFree = status === "APPROVED" && !supplier.freeUntil;
+  await db.supplier.update({
+    where: { id },
+    data: {
+      status,
+      ...(startsFree ? { freeUntil: freeUntilFrom(new Date()) } : {}),
+    },
+  });
   await audit({
     action: "supplier.status",
     targetType: "supplier",
