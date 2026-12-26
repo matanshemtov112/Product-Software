@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import type { LeadPrompt } from "@/lib/leads";
 import { answerContactPrompt, declineInvoicePrompt } from "./lead-prompt-actions";
 
-const BUTTON = "rounded-full px-5 py-2.5 text-sm font-semibold";
+// לפחות 44 פיקסלים גובה, כדי שיהיה קל ללחוץ בטלפון
+const BUTTON = "inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold";
 
 /**
  * חלון שקופץ על המסך אחרי פנייה לספק, באותו זמן שנשלחת ההודעה, כדי שלא ייבלע בין ההתראות:
@@ -37,6 +38,7 @@ export function LeadPromptDialog({ prompt, canUpload }: { prompt: LeadPrompt; ca
     <dialog
       ref={dialog}
       aria-labelledby="lead-prompt-title"
+      aria-describedby="lead-prompt-body"
       onCancel={later}
       className="m-auto w-[min(30rem,calc(100vw-1.5rem))] rounded-2xl border border-border bg-surface p-0 text-foreground shadow-xl backdrop:bg-ink/50"
     >
@@ -50,7 +52,7 @@ export function LeadPromptDialog({ prompt, canUpload }: { prompt: LeadPrompt; ca
               <h2 id="lead-prompt-title" className="text-xl font-bold">
                 {prompt.supplierName} יצר איתכם קשר?
               </h2>
-              <p className="text-sm text-muted">
+              <p id="lead-prompt-body" className="text-sm text-muted">
                 שלחתם פנייה לספק לפני כמה ימים. ענו בלחיצה אחת, כדי שנדע שספקים חוזרים לעסקים שפונים אליהם.
               </p>
             </div>
@@ -83,7 +85,9 @@ export function LeadPromptDialog({ prompt, canUpload }: { prompt: LeadPrompt; ca
               <h2 id="lead-prompt-title" className="text-xl font-bold">
                 {prompt.title}
               </h2>
-              <p className="text-sm text-muted">{prompt.body}</p>
+              <p id="lead-prompt-body" className="text-sm text-muted">
+                {prompt.body}
+              </p>
               <p className="text-sm text-muted">אפשר לצלם, או לבחור קבצים ותמונות מהמחשב או מהטלפון (גם PDF).</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -103,7 +107,11 @@ export function LeadPromptDialog({ prompt, canUpload }: { prompt: LeadPrompt; ca
             </div>
           </>
         )}
-        <button type="button" onClick={later} className="self-start text-sm text-muted underline hover:text-foreground">
+        <button
+          type="button"
+          onClick={later}
+          className="-my-3 inline-flex min-h-11 items-center self-start text-sm text-muted underline hover:text-foreground"
+        >
           אחר כך
         </button>
       </div>
