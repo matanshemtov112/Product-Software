@@ -5,10 +5,14 @@ import { ActionForm } from "@/components/action-form";
 import { FormError } from "@/components/form";
 import { SendToSupplierButton } from "@/components/send-to-supplier";
 import { sendInquiry } from "../../../../actions";
+import { ConsentCheckbox, ContactFields, type InquiryContact } from "../../../../inquiries/contact-fields";
 
 export function InquiryForm({
   basketId,
   supplierId,
+  businessName,
+  contact,
+  consentText,
   defaultMessage,
   sharedMessage,
   paidCount,
@@ -17,6 +21,11 @@ export function InquiryForm({
 }: {
   basketId: string;
   supplierId: string;
+  businessName: string;
+  /** פרטי הקשר מההרשמה, לעריכה לפני השליחה */
+  contact: InquiryContact;
+  /** נוסח ההסכמה (CONSENT_TEXT) */
+  consentText: string;
   defaultMessage: string;
   /** ההודעה המוצעת כשהלקוח משתף את המחירים שהוא משלם היום */
   sharedMessage: string;
@@ -42,7 +51,12 @@ export function InquiryForm({
       <input type="hidden" name="supplierId" value={supplierId} />
       <input type="hidden" name="seen" value={state.seen ?? seen} />
       <input type="hidden" name="loadedAt" value={state.loadedAt ?? loadedAt} />
+      <ContactFields businessName={businessName} contact={contact} />
+      <label htmlFor="inquiry-notes" className="text-sm text-muted">
+        הערות לספק (לא חובה)
+      </label>
       <textarea
+        id="inquiry-notes"
         name="message"
         value={message}
         onChange={(e) => {
@@ -51,9 +65,7 @@ export function InquiryForm({
         }}
         rows={5}
         maxLength={1000}
-        aria-label="ההודעה לספק"
         className="rounded-md border border-border bg-surface px-3 py-2 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
-        required
       />
       {paidCount > 0 && (
         <label className="flex items-start gap-2 rounded-md border border-border px-3 py-2 text-sm">
@@ -72,6 +84,8 @@ export function InquiryForm({
           </span>
         </label>
       )}
+      <ConsentCheckbox text={consentText} />
+      <p className="text-xs text-muted">הספק יקבל את הפרטים מיד ויחזור אליכם. אין צורך בכרטיס אשראי, והשליחה חינם.</p>
       <FormError message={state.error} />
       {state.changes && (
         <ul role="alert" className="flex flex-col gap-1 rounded-md border border-danger bg-danger/5 px-3 py-2 text-sm">
@@ -81,7 +95,7 @@ export function InquiryForm({
         </ul>
       )}
       <div>
-        <SendToSupplierButton pending={pending} />
+        <SendToSupplierButton pending={pending} label="שליחת הפנייה לספק" />
       </div>
     </ActionForm>
   );

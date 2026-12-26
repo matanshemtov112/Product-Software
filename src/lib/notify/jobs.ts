@@ -15,6 +15,7 @@ import {
 } from "@/lib/email";
 import { closeUnanswered, remindUnanswered } from "@/lib/inquiry-deadlines";
 import { OPEN_INQUIRY } from "@/lib/inquiries";
+import { ASK_CONTACT_HOURS, invoiceRequestNotification, REMIND_DAYS, STOP_ASKING_DAYS, weekReminder } from "@/lib/leads";
 import { israelDay, notify, type NewNotification } from "@/lib/notifications";
 import { runRetention } from "@/lib/privacy/retention";
 import { supplierMarket } from "@/lib/supplier/market-load";
@@ -99,6 +100,8 @@ export async function runNotificationJobs(
     ...(await expiredOffers(now)),
     ...(await staleSupplierPrices(now)),
     ...(await newInterest(now)),
+    ...(await leadContactQuestions(now)),
+    ...(await leadWeekReminders(now)),
   ]);
   await weeklySupplierChecks(now);
   await syncAllViolationStages(now);
@@ -220,6 +223,73 @@ async function staleSupplierPrices(now: Date): Promise<NewNotification[]> {
       href: `/customer/suppliers`,
       dedupeKey: `stale:${r.customerId}:${r.supplierId}:${month}`,
     }));
+}
+
+/**
+ * למסעדה, 48 שעות אחרי פנייה לספק: "הספק יצר איתכם קשר?" (פעם אחת לכל פנייה).
+ * התשובה נשמרת בפנייה (confirmContact) ונספרת במשפך של הספק.
+ */
+async function leadContactQuestions(now: Date): Promise<NewNotification[]> {
+  const leads = await db.lead.findMany({
+    where: {
+      customerConfirmed: null,
+      createdAt: { lte: new Date(now.getTime() - ASK_CONTACT_HOURS * HOUR), gt: new Date(now.getTime() - 14 * DAY) },
+    },
+    include: { supplier: { select: { companyName: true } } },
+  });
+  return leads.map((l) => ({
+    customerId: l.customerId,
+    aboutSupplierId: l.supplierId,
+    // שאלה אחת על הספק אחרי פנייה, כמו השאלה אחרי הזמנה ראשונה
+    kind: "ORDER_FEEDBACK_REQUEST" as const,
+    title: `${l.supplier.companyName} יצר איתכם קשר?`,
+    body: "ענו בלחיצה אחת. זה עוזר לנו לוודא שספקים חוזרים לעסקים שפונים אליהם.",
+    href: `/customer/inquiries/${l.inquiryId}`,
+    dedupeKey: `lead-contact:${l.inquiryId}`,
+  }));
+}
+
+/**
+ * למסעדה, שבוע אחרי פנייה: אם לא ענתה על "הספק יצר איתכם קשר?" - שואלים שוב (פעם אחת, עד יום 14);
+ * אם ענתה שכן - מבקשים להעלות את החשבונית של הספק (פעם אחת). מי שעונה "כן" מאוחר מקבל את הבקשה
+ * מיד בתשובה (confirmContact); כאן רק רשת ביטחון ליום האחרון.
+ */
+async function leadWeekReminders(now: Date): Promise<NewNotification[]> {
+  const weekAgo = new Date(now.getTime() - REMIND_DAYS * DAY);
+  const leads = await db.lead.findMany({
+    where: {
+      createdAt: { lte: weekAgo },
+      OR: [
+        { customerConfirmed: null, createdAt: { gt: new Date(now.getTime() - STOP_ASKING_DAYS * DAY) } },
+        {
+          customerConfirmed: true,
+          invoiceUploadedAt: null,
+          invoiceDeclinedAt: null,
+          OR: [
+            { createdAt: { gt: new Date(now.getTime() - STOP_ASKING_DAYS * DAY) } },
+            { customerConfirmedAt: { gt: new Date(now.getTime() - DAY) } },
+          ],
+        },
+      ],
+    },
+    include: { supplier: { select: { companyName: true } } },
+  });
+  return leads.flatMap((l): NewNotification[] => {
+    const due = weekReminder(l, now);
+    if (due === "UPLOAD_INVOICE") return [invoiceRequestNotification(l, l.supplier.companyName)];
+    if (due !== "ASK_AGAIN") return [];
+    return [
+      {
+        customerId: l.customerId,
+        aboutSupplierId: l.supplierId,
+        kind: "ORDER_FEEDBACK_REQUEST",
+        title: `תזכורת: ${l.supplier.companyName} יצר איתכם קשר?`,
+        body: "עברו כמה ימים מאז הפנייה. ענו בלחיצה אחת, כדי שנדע שהספק חזר אליכם.",
+        href: `/customer/inquiries/${l.inquiryId}`,
+        dedupeKey: `lead-week:${l.inquiryId}`,
+      },
+    ];
+  });
 }
 
 /** לספק: עסקים שראו אותו בהשוואה בפעם הראשונה. התראה אחת ליום עם מספר העסקים, בלי שמות */

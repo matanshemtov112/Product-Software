@@ -5,6 +5,7 @@ import { SendToSupplierLink } from "@/components/send-to-supplier";
 import { requireRole } from "@/lib/auth/current";
 import { customerDeals, type CustomerDeal } from "@/lib/customer/deals";
 import { customerForUser } from "@/lib/customer/quotes";
+import { ANONYMOUS_NOTE } from "@/lib/customer/anonymity";
 import { shekels } from "@/lib/format";
 import { lastValidDay, shortDate } from "@/lib/price-status";
 
@@ -61,6 +62,7 @@ export default async function DealsPage() {
           מבצעים שהספקים באזור שלכם פרסמו: מחיר מוזל עד תאריך, או הנחה מכמות מסוימת בהזמנה. ראיתם מבצע שמעניין אתכם?
           שלחו פנייה והספק יחזור אליכם. המחירים ללא מע״מ.
         </p>
+        {deals.some((d) => !d.supplierKnown) && <p className="text-sm text-muted">{ANONYMOUS_NOTE}</p>}
       </div>
       {deals.length === 0 ? (
         <p className="rounded-lg border border-border bg-surface p-4 text-sm text-muted">

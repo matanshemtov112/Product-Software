@@ -1,18 +1,26 @@
 import { VerifiedBadge } from "@/components/verified-badge";
 import { TrustSignals } from "@/components/trust-signals";
-import { minOrderText, supplierFacts, validityText } from "@/lib/customer/offer-facts";
+import { anonymousFacts, minOrderText, supplierFacts, validityText } from "@/lib/customer/offer-facts";
+import { supplierNamer } from "@/lib/customer/anonymity";
 import { shekels } from "@/lib/format";
 import { getSession } from "@/lib/auth/current";
 import { deliveryFrequencyFor } from "@/lib/coverage";
 import { customerForUser } from "@/lib/customer/quotes";
 import { deliveryFrequencyText } from "@/lib/terms";
 
-/** כמה פעמים בשבוע הספק מגיע ללקוח המחובר, במילים */
-async function frequencyFor(supplierId: string) {
+/**
+ * מה שתלוי בלקוח המחובר: כמה פעמים בשבוע הספק מגיע אליו (במילים), והאם הוא כבר מכיר את הספק בשמו.
+ * מי שאינו לקוח (למשל מנהל) רואה הכול.
+ */
+async function viewerFor(supplierId: string) {
   const session = await getSession();
-  if (session?.role !== "CUSTOMER") return null;
+  if (session?.role !== "CUSTOMER") return { frequency: null, known: true };
   const customer = await customerForUser(session.userId);
-  return deliveryFrequencyText(await deliveryFrequencyFor(supplierId, customer));
+  const [frequency, namer] = await Promise.all([
+    deliveryFrequencyFor(supplierId, customer),
+    supplierNamer(customer.id),
+  ]);
+  return { frequency: deliveryFrequencyText(frequency), known: namer.known(supplierId) };
 }
 
 /**
@@ -30,7 +38,9 @@ export async function OfferFacts({
   totalAgorot: number;
   lines: { priceKind?: string; priceValidTo?: string | null }[];
 }) {
-  const [facts, frequency] = await Promise.all([supplierFacts(supplierId), frequencyFor(supplierId)]);
+  const [loaded, { frequency, known }] = await Promise.all([supplierFacts(supplierId), viewerFor(supplierId)]);
+  // ספק שהלקוח עוד לא פנה אליו: בלי שמות אזורים ובלי הגוף המכשיר, שלא יזהו אותו לפני הפנייה
+  const facts = loaded && !known ? anonymousFacts(loaded) : loaded;
   return (
     <div className="rounded-md border border-border bg-background p-2 text-xs">
       {supplierName && <p className="mb-1 text-sm font-medium text-foreground">{supplierName}</p>}

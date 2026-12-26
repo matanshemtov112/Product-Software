@@ -22,6 +22,10 @@ export async function clientIp(): Promise<string | null> {
 }
 
 export const AUDIT_LABEL: Record<string, string> = {
+  "supplier.lead_limits": "עדכון תקרת פניות",
+  "lead.dispute": "ערעור על פנייה",
+  "lead.dispute_approved": "ערעור על פנייה אושר",
+  "lead.dispute_rejected": "ערעור על פנייה נדחה",
   "login.success": "כניסה",
   "setting.changed": "שינוי הגדרת אתר",
   "image.landing_consent": "אישור תמונה למסך הכניסה",
@@ -70,6 +74,12 @@ export const AUDIT_LABEL: Record<string, string> = {
   "customer.blocked": "עסק נחסם",
   "customer.unblocked": "חסימת עסק בוטלה",
   "business.number_added": "ח.פ. נוסף לעסק",
+  "business.verified": "העסק אומת",
+  "business.unverified": "אימות העסק בוטל",
+  "business.document": "העלאת תעודת עוסק",
+  "business.document_approved": "תעודת עוסק אושרה",
+  "business.document_rejected": "תעודת עוסק נדחתה",
+  "business.registry_check": "בדיקה ברשם החברות",
   "price.changed": "שינוי מחיר",
   "price.held": "שינוי מחיר גדול ממתין לאישור",
   "price.promotion-ended": "סיום מבצע",

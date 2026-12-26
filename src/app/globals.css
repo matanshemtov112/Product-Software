@@ -266,3 +266,14 @@ nav[data-navigating] a[data-pending] {
 nav[data-navigating] a[data-pending] .text-muted {
   color: var(--color-ink-muted);
 }
+
+/* שדה מספר בלי החצים של הדפדפן (יש כפתורי + ו-−) */
+.no-spin { -moz-appearance: textfield; appearance: textfield; }
+.no-spin::-webkit-outer-spin-button,
+.no-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* סרגל הצד נגלל בנפרד מהדף, עם פס גלילה דק */
+.sidebar-scroll { scrollbar-width: thin; scrollbar-color: var(--border) transparent; scrollbar-gutter: stable; }
+
+/* דף הנחיתה: לחיצה על "איך זה עובד" או "שאלות נפוצות" גוללת מהר וברכות לחלק המתאים */
+html:has(#how) { scroll-behavior: smooth; }

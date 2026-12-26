@@ -1,5 +1,7 @@
 "use client";
 
+import { SelectAll } from "@/app/customer/baskets/basket-builder";
+import { BusyOverlay } from "@/components/brand-logo";
 import { useActionState, useMemo, useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Field, FormError, Input, Select, SubmitButton } from "@/components/form";
@@ -292,6 +294,11 @@ export function InvoiceReview({
         </p>
       </div>
 
+      <SelectAll
+        checked={lines.every((l) => l.included)}
+        onChange={(on) => setLines((current) => current.map((l) => ({ ...l, included: on })))}
+        label="סימון כל השורות"
+      />
       <ul className="flex flex-col gap-3">
         {lines.map((l, i) => {
           const product = byId.get(l.productId);
@@ -459,6 +466,7 @@ export function InvoiceReview({
             <p className="text-xs text-muted">המחירים מהחשבונית לא יישמרו בסל</p>
           )}
           <FormError message={state.error} />
+          <BusyOverlay show={pending} label="משווים את החשבונית מול כל הספקים…" />
           <SubmitButton pending={pending || included.length === 0 || age.kind === "future"}>
             {pending ? "משווים…" : "השוואת המחירים"}
           </SubmitButton>

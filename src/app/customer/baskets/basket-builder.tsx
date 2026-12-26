@@ -1,5 +1,6 @@
 "use client";
 
+import { BusyOverlay } from "@/components/brand-logo";
 import { useActionState, useMemo, useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { Field, FormError, Input, SubmitButton } from "@/components/form";
@@ -9,6 +10,12 @@ import { normalize, searchItems } from "@/lib/search";
 import { QuantityInput } from "@/components/quantity-input";
 import { saveBasket } from "../actions";
 import { CATEGORY_TREE } from "@/lib/category-tree";
+import {
+  PACK_UNIT_LABEL,
+  PACK_UNIT_PLURAL,
+  toBaseQuantity,
+  type QuantityUnitKey,
+} from "@/lib/customer/quantity-unit";
 
 export interface CatalogItem {
   id: string;
@@ -28,6 +35,8 @@ export interface CatalogItem {
   brands?: string[];
   /** אחסון ותגיות לחיפוש: "קפואים", "טבעוני" */
   tags?: string[];
+  /** גודל הקרטון הנפוץ אצל הספקים, ביחידות בסיס; הצעה ראשונה כשהלקוח סופר בקרטונים */
+  cartonSize?: number;
 }
 
 const searchFields = (p: CatalogItem) => ({
@@ -51,7 +60,14 @@ export interface BuilderRow {
   included: boolean;
   /** מותג שהלקוח רוצה דווקא; ריק = כל מותג */
   brand?: string;
+  /** באיזו יחידה הכמות: יחידה (ק״ג/ליטר/יחידה), קרטון או משטח */
+  quantityUnit?: QuantityUnitKey;
+  /** כמה יחידות בסיס בקרטון או במשטח */
+  unitsPerPack?: string;
 }
+
+const fmt = (n: number) =>
+  n.toLocaleString("he-IL", { maximumFractionDigits: 2 });
 
 /**
  * בניית סל: מוצרים, כמות חודשית ומחיר נוכחי.
@@ -267,118 +283,176 @@ export function BasketBuilder({
             עוד אין מוצרים. חפשו מוצר למטה כדי להוסיף.
           </p>
         ) : (
-          <ul className="divide-y divide-border rounded-lg border border-border">
-            {rows.map((r) => {
-              const p = byId.get(r.productId);
-              if (!p) return null;
-              const unit = UNIT_LABEL[p.unit];
-              return (
-                <li
-                  key={r.productId}
-                  hidden={!visible.has(r.productId)}
-                  className={`flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:gap-4 ${r.included ? "" : "opacity-60"}`}
-                >
-                  <label className="flex min-w-0 flex-1 items-center gap-2">
-                    {checklist && (
-                      <input
-                        type="checkbox"
-                        checked={r.included}
-                        onChange={(e) =>
-                          update(r.productId, { included: e.target.checked })
-                        }
-                        className="size-4 shrink-0 accent-accent"
-                        aria-label={`קונים ${p.name}`}
-                      />
-                    )}
-                    <span className="min-w-0">
-                      <span className="block font-medium">{p.name}</span>
-                      <span className="block text-xs text-muted">
-                        {p.supplierName && p.supplierName !== p.name
-                          ? `אצל הספק: ${p.supplierName} · `
-                          : ""}
-                        {p.category}
-                        {p.packPrice
-                          ? ` · ${p.packPrice}`
-                          : p.pack && ` · ${p.pack}`}
-                        {p.minOrder && ` · מינימום ${p.minOrder}`}
+          <>
+            {checklist && (
+              <SelectAll
+                checked={rows
+                  .filter((r) => visible.has(r.productId))
+                  .every((r) => r.included)}
+                onChange={(on) =>
+                  setRows((prev) =>
+                    prev.map((r) =>
+                      visible.has(r.productId) ? { ...r, included: on } : r,
+                    ),
+                  )
+                }
+                label={filter ? "סימון כל המוצרים שנמצאו" : "סימון כל המוצרים"}
+              />
+            )}
+            <ul className="divide-y divide-border rounded-lg border border-border">
+              {rows.map((r) => {
+                const p = byId.get(r.productId);
+                if (!p) return null;
+                const unit = UNIT_LABEL[p.unit];
+                return (
+                  <li
+                    key={r.productId}
+                    hidden={!visible.has(r.productId)}
+                    className={`flex flex-col gap-2 p-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 ${r.included ? "" : "opacity-60"}`}
+                  >
+                    <label className="flex min-w-0 flex-1 items-center gap-2">
+                      {checklist && (
+                        <input
+                          type="checkbox"
+                          checked={r.included}
+                          onChange={(e) =>
+                            update(r.productId, { included: e.target.checked })
+                          }
+                          className="size-4 shrink-0 accent-accent"
+                          aria-label={`קונים ${p.name}`}
+                        />
+                      )}
+                      <span className="min-w-0">
+                        <span className="block font-medium">{p.name}</span>
+                        <span className="block text-xs text-muted">
+                          {p.supplierName && p.supplierName !== p.name
+                            ? `אצל הספק: ${p.supplierName} · `
+                            : ""}
+                          {p.category}
+                          {p.packPrice
+                            ? ` · ${p.packPrice}`
+                            : p.pack && ` · ${p.pack}`}
+                          {p.minOrder && ` · מינימום ${p.minOrder}`}
+                        </span>
                       </span>
-                    </span>
-                  </label>
-                  {r.included && (
-                    <input type="hidden" name="productId" value={r.productId} />
-                  )}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <label className="flex items-center gap-1.5 text-sm">
-                      <QuantityInput
-                        name={
-                          r.included ? `quantity_${r.productId}` : undefined
-                        }
-                        value={r.quantity}
-                        onValue={(v) =>
-                          update(r.productId, { quantity: v, included: true })
-                        }
-                        disabled={!r.included && !checklist}
-                        required={r.included && visible.has(r.productId)}
-                        aria-label={`כמות חודשית של ${p.name}`}
-                        inputClassName="w-24 rounded-md border border-border bg-surface px-2 py-1.5 outline-none focus:border-accent sm:w-28"
-                      />
-                      <span className="w-10 text-muted sm:w-12">{unit}</span>
                     </label>
-                    <label className="flex items-center gap-1.5 text-sm">
-                      <span className="text-muted">₪</span>
+                    {r.included && (
                       <input
-                        name={r.included ? `price_${r.productId}` : undefined}
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={r.price}
-                        onChange={(e) =>
-                          update(r.productId, { price: e.target.value })
-                        }
-                        placeholder="מחיר היום"
-                        aria-label={`המחיר שאתם משלמים היום ל${unit} ${p.name}`}
-                        className="w-24 rounded-md border border-border bg-surface px-2 py-1.5 outline-none focus:border-accent sm:w-28"
-                        dir="ltr"
+                        type="hidden"
+                        name="productId"
+                        value={r.productId}
                       />
-                    </label>
-                    {(p.brands?.length ?? 0) > 0 && (
+                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="flex items-center gap-1.5 text-sm">
+                        <QuantityInput
+                          name={
+                            r.included ? `quantity_${r.productId}` : undefined
+                          }
+                          value={r.quantity}
+                          onValue={(v) =>
+                            update(r.productId, { quantity: v, included: true })
+                          }
+                          disabled={!r.included && !checklist}
+                          required={r.included && visible.has(r.productId)}
+                          aria-label={`כמות חודשית של ${p.name}`}
+                          inputClassName="no-spin w-12 rounded-md border border-border bg-surface px-1 py-1.5 text-center outline-none focus:border-accent sm:w-14"
+                        />
+                      </label>
                       <select
-                        name={r.included ? `brand_${r.productId}` : undefined}
-                        value={r.brand ?? ""}
-                        onChange={(e) =>
-                          update(r.productId, { brand: e.target.value })
-                        }
-                        aria-label={`מותג של ${p.name}`}
-                        className="max-w-36 rounded-md border border-border bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
+                        name={r.included ? `qunit_${r.productId}` : undefined}
+                        value={r.quantityUnit ?? "BASE"}
+                        onChange={(e) => {
+                          const next = e.target.value as QuantityUnitKey;
+                          update(r.productId, {
+                            quantityUnit: next,
+                            // קרטון: מציעים את גודל הקרטון הנפוץ אצל הספקים; משטח: הלקוח ממלא
+                            unitsPerPack:
+                              next === "CARTON" && p.cartonSize
+                                ? String(p.cartonSize)
+                                : next === (r.quantityUnit ?? "BASE")
+                                  ? r.unitsPerPack
+                                  : "",
+                          });
+                        }}
+                        disabled={!r.included && !checklist}
+                        aria-label={`יחידת הכמות של ${p.name}`}
+                        className="rounded-md border border-border bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
                       >
-                        <option value="">כל מותג</option>
-                        {[
-                          ...new Set([
-                            ...(r.brand ? [r.brand] : []),
-                            ...(p.brands ?? []),
-                          ]),
-                        ].map((b) => (
-                          <option key={b} value={b}>
-                            רק {b}
-                          </option>
-                        ))}
+                        <option value="BASE">{unit}</option>
+                        {p.unit !== "UNIT" && (
+                          <option value="ITEM">יחידה</option>
+                        )}
+                        <option value="CARTON">קרטון</option>
+                        <option value="PALLET">משטח</option>
                       </select>
+                      <label className="flex items-center gap-1.5 text-sm">
+                        <span className="text-muted">₪</span>
+                        <input
+                          name={r.included ? `price_${r.productId}` : undefined}
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={r.price}
+                          onChange={(e) =>
+                            update(r.productId, { price: e.target.value })
+                          }
+                          placeholder="מחיר היום"
+                          aria-label={`המחיר שאתם משלמים היום ל${unit} ${p.name}`}
+                          className="no-spin w-20 rounded-md border border-border bg-surface px-2 py-1.5 outline-none focus:border-accent sm:w-24"
+                          dir="ltr"
+                        />
+                      </label>
+                      {(p.brands?.length ?? 0) > 0 && (
+                        <select
+                          name={r.included ? `brand_${r.productId}` : undefined}
+                          value={r.brand ?? ""}
+                          onChange={(e) =>
+                            update(r.productId, { brand: e.target.value })
+                          }
+                          aria-label={`מותג של ${p.name}`}
+                          className="max-w-36 rounded-md border border-border bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
+                        >
+                          <option value="">כל מותג</option>
+                          {[
+                            ...new Set([
+                              ...(r.brand ? [r.brand] : []),
+                              ...(p.brands ?? []),
+                            ]),
+                          ].map((b) => (
+                            <option key={b} value={b}>
+                              רק {b}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      {!checklist && (
+                        <button
+                          type="button"
+                          onClick={() => remove(r.productId)}
+                          className="px-2 text-sm text-danger hover:underline"
+                          aria-label={`הסרת ${p.name}`}
+                        >
+                          הסרה
+                        </button>
+                      )}
+                    </div>
+                    {r.quantityUnit && r.quantityUnit !== "BASE" && (
+                      <PackSize
+                        row={r}
+                        unit={unit}
+                        productName={p.name}
+                        packUnit={r.quantityUnit}
+                        onValue={(v) =>
+                          update(r.productId, { unitsPerPack: v })
+                        }
+                      />
                     )}
-                    {!checklist && (
-                      <button
-                        type="button"
-                        onClick={() => remove(r.productId)}
-                        className="px-2 text-sm text-danger hover:underline"
-                        aria-label={`הסרת ${p.name}`}
-                      >
-                        הסרה
-                      </button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
         )}
 
         {!checklist && (
@@ -496,8 +570,79 @@ export function BasketBuilder({
 
       <FormError message={state.error} />
       <div>
+        <BusyOverlay
+          show={pending}
+          label="שומרים את הסל ומחפשים לכם את ההצעות הטובות ביותר…"
+        />
         <SubmitButton pending={pending}>{submitLabel}</SubmitButton>
       </div>
     </ActionForm>
+  );
+}
+
+/** כמה יחידות בקרטון או במשטח, ומה זה יוצא בחודש ביחידות בסיס */
+function PackSize({
+  row,
+  unit,
+  productName,
+  packUnit,
+  onValue,
+}: {
+  row: BuilderRow;
+  unit: string;
+  productName: string;
+  packUnit: Exclude<QuantityUnitKey, "BASE">;
+  onValue: (value: string) => void;
+}) {
+  const base = toBaseQuantity(
+    Number(row.quantity),
+    packUnit,
+    Number(row.unitsPerPack) || null,
+  );
+  return (
+    <span className="flex basis-full flex-wrap items-center gap-1.5 text-sm sm:justify-end">
+      <input
+        name={row.included ? `perpack_${row.productId}` : undefined}
+        type="number"
+        inputMode="decimal"
+        min="0"
+        step="any"
+        value={row.unitsPerPack ?? ""}
+        onChange={(e) => onValue(e.target.value)}
+        required={row.included}
+        placeholder="כמה"
+        aria-label={`כמה ${unit} יש ב${PACK_UNIT_LABEL[packUnit]} של ${productName}`}
+        className="no-spin w-16 rounded-md border border-border bg-surface px-2 py-1.5 text-center outline-none focus:border-accent"
+        dir="ltr"
+      />
+      <span className="text-muted">
+        {unit} ב{PACK_UNIT_LABEL[packUnit]}
+        {base !== null &&
+          ` · ${fmt(Number(row.quantity))} ${PACK_UNIT_PLURAL[packUnit]} = ${fmt(base)} ${unit} בחודש`}
+      </span>
+    </span>
+  );
+}
+
+/** תיבת "סימון הכל" מעל רשימת מוצרים לבחירה */
+export function SelectAll({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: string;
+}) {
+  return (
+    <label className="flex w-fit cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium hover:bg-background">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="size-4 accent-accent"
+      />
+      {label}
+    </label>
   );
 }

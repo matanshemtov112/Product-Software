@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { attachLeadInvoice } from "@/lib/leads";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/current";
 import { requirePermission } from "@/lib/auth/permission-check";
@@ -84,6 +85,9 @@ export async function readInvoice(_: InvoiceFormState, form: FormData): Promise<
       lines: JSON.parse(JSON.stringify(result.lines)),
     },
   });
+  // חשבונית של ספק שהעסק פנה אליו: נרשמת על הפנייה, והבקשה להעלות אותה נעלמת
+  const lead = form.get("lead");
+  if (typeof lead === "string" && lead) await attachLeadInvoice(lead, customer.id, invoice.id);
   redirect(`/customer/invoices/${invoice.id}`);
 }
 

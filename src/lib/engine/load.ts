@@ -2,6 +2,7 @@ import { legacyReviewsEnabled } from "@/lib/ratings/flags";
 import { restrictedProductIds } from "@/lib/buying-account";
 import { servingSupplierIds } from "@/lib/coverage";
 import { db } from "@/lib/db";
+import { supplierNamer } from "@/lib/customer/anonymity";
 import { kosherOfferWhere } from "@/lib/kosher";
 import { exactPackAgorot, minBaseQuantity, minOrderLabel, nominalPackSize, packLabel } from "@/lib/pack";
 import { volumeScale } from "./optimize";
@@ -165,11 +166,14 @@ export async function loadEngineInput(basketId: string, now = new Date()) {
   const productIds = basket.items.map((i) => i.productId).filter((id) => !restricted.has(id));
   const serving = await servingSupplierIds(basket.customer);
 
-  const supplierInputs = await loadSupplierInputs(
+  const loaded = await loadSupplierInputs(
     productIds,
     { serving, regionId: basket.customer.regionId, kosherRequired: basket.customer.kosherRequired },
     now,
   );
+  // השוואה בלי שמות: ספק שהעסק עוד לא פנה אליו מוצג כ"ספק א׳"
+  const namer = await supplierNamer(basket.customerId);
+  const supplierInputs = loaded.map((s) => ({ ...s, name: namer.name(s.id, s.name) }));
 
   const lines: BasketLine[] = basket.items.map((i) => ({
     productId: i.productId,

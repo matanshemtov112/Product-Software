@@ -7,8 +7,8 @@ import { isCustomerProfile } from "@/lib/inquiries";
 import { GUARANTEE_DAYS, guaranteeInquiry } from "@/lib/guarantees";
 
 /**
- * קבלת הצעה של ספק: הפנייה נסגרת כ"התקבלה", פרטי הקשר נפתחים לספק והוא מקבל התראה.
- * כשאושרה מסגרת אשראי, ההתראה אומרת לספק שהלקוח רציני.
+ * קבלת הצעה של ספק: הפנייה נסגרת כ"התקבלה", המחירים בהצעה מובטחים והספק מקבל התראה.
+ * פרטי הקשר כבר אצל הספק מרגע שליחת הפנייה. כשאושרה מסגרת אשראי (רק כשהיא מופעלת), ההתראה מציינת אותה.
  */
 export async function acceptInquiry(
   inquiry: Pick<NegotiationRequest, "id" | "supplierId">,
@@ -29,8 +29,8 @@ export async function acceptInquiry(
       kind: "OFFER_DECIDED",
       title: `${businessName} קיבלו את ההצעה שלכם`,
       body: hold
-        ? `הלקוח אישר את ההזמנה הראשונה עם מסגרת אשראי של ${shekels(hold.amountAgorot)}. פרטי הקשר פתוחים עכשיו בפנייה. המחירים בהצעה מובטחים ללקוח ${GUARANTEE_DAYS} יום.`
-        : `פרטי הקשר של הלקוח פתוחים עכשיו בפנייה. המחירים בהצעה מובטחים ללקוח ${GUARANTEE_DAYS} יום, בכל ההזמנות.`,
+        ? `הלקוח אישר את ההזמנה הראשונה עם מסגרת אשראי של ${shekels(hold.amountAgorot)}. המחירים בהצעה מובטחים ללקוח ${GUARANTEE_DAYS} יום.`
+        : `המחירים בהצעה מובטחים ללקוח ${GUARANTEE_DAYS} יום, בכל ההזמנות. פרטי הקשר שלו מופיעים בפנייה.`,
       href: `/supplier/inquiries/${inquiry.id}`,
       dedupeKey: `offer-decided:inquiry:${inquiry.id}`,
     },

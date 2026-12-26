@@ -1,3 +1,4 @@
+import { supplierNamer } from "@/lib/customer/anonymity";
 import { db } from "@/lib/db";
 import { servesCustomer } from "@/lib/geo";
 import { notify } from "@/lib/notifications";
@@ -39,24 +40,26 @@ export async function notifyNewDeal(
   const coverage = { areas: supplier.deliveryAreas, regionIds: supplier.deliveryZones.map((z) => z.regionId) };
   const week = weekKey(now);
   const seen = new Set<string>();
+  const customers = items.flatMap(({ basket }) => {
+    const c = basket.customer;
+    if (seen.has(c.id)) return [];
+    seen.add(c.id);
+    const point = c.lat != null && c.lng != null ? { lat: c.lat, lng: c.lng } : null;
+    return servesCustomer(coverage, { regionId: c.regionId, point }) ? [c] : [];
+  });
+  // השם כפי שכל מסעדה רואה אותו: מסעדה שעוד לא פנתה לספק מקבלת "ספק א׳", כמו בדף המבצעים
+  const names = await Promise.all(
+    customers.map(async (c) => (await supplierNamer(c.id)).name(supplierId, supplier.companyName)),
+  );
   await notify(
-    items.flatMap(({ basket }) => {
-      const c = basket.customer;
-      if (seen.has(c.id)) return [];
-      seen.add(c.id);
-      const point = c.lat != null && c.lng != null ? { lat: c.lat, lng: c.lng } : null;
-      if (!servesCustomer(coverage, { regionId: c.regionId, point })) return [];
-      return [
-        {
-          customerId: c.id,
-          aboutSupplierId: supplierId,
-          kind: "NEW_DEAL" as const,
-          title: `מבצע חדש של ${supplier.companyName} על ${productName}`,
-          body: detail ? `${detail}. המוצר נמצא בסל שלכם.` : "מוצר שנמצא בסל שלכם. הפרטים בדף המבצעים.",
-          href: "/customer/deals",
-          dedupeKey: `deal:${supplierId}:${c.id}:${week}`,
-        },
-      ];
-    }),
+    customers.map((c, i) => ({
+      customerId: c.id,
+      aboutSupplierId: supplierId,
+      kind: "NEW_DEAL" as const,
+      title: `מבצע חדש של ${names[i]} על ${productName}`,
+      body: detail ? `${detail}. המוצר נמצא בסל שלכם.` : "מוצר שנמצא בסל שלכם. הפרטים בדף המבצעים.",
+      href: "/customer/deals",
+      dedupeKey: `deal:${supplierId}:${c.id}:${week}`,
+    })),
   );
 }

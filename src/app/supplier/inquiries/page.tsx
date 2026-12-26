@@ -14,7 +14,10 @@ export default async function SupplierInquiries() {
   const supplier = await supplierForUser(session.userId);
   const inquiries = await db.negotiationRequest.findMany({
     where: { supplierId: supplier.id },
-    include: { customer: { select: { businessName: true, businessType: true, city: true } } },
+    include: {
+      customer: { select: { businessName: true, businessType: true, city: true } },
+      lead: { select: { supplierOpenedAt: true, billable: true, valueAgorot: true } },
+    },
     orderBy: { createdAt: "desc" },
   });
   const matches = await db.matchRequest.findMany({
@@ -28,7 +31,10 @@ export default async function SupplierInquiries() {
       <div>
         <h1 className="text-2xl font-bold">פניות מלקוחות</h1>
         <p className="text-sm text-muted">
-          לקוחות שקיבלו מהמערכת הצעה שלכם ורוצים לעבוד איתכם, למרות פער מחיר מול ספק מתחרה. שם המתחרה לא מוצג.
+          עסקים שראו את המחירים שלכם בהשוואה ומבקשים שתיצרו איתם קשר. פרטי הקשר שלהם מוצגים בפנייה. שם המתחרה לא מוצג.{" "}
+          <Link href="/supplier/leads" className="text-accent-text underline">
+            הפניות שלי והחיובים
+          </Link>
         </p>
       </div>
       {matches.length > 0 && (
@@ -73,6 +79,8 @@ export default async function SupplierInquiries() {
         <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
           {inquiries.map((i) => {
             const isNew = i.status === "SENT";
+            // פנייה מלקוח חדש שהספק עוד לא פתח
+            const newLead = Boolean(i.lead && !i.lead.supplierOpenedAt);
             return (
               <li key={i.id}>
                 <Link
@@ -83,7 +91,13 @@ export default async function SupplierInquiries() {
                     <div className="flex items-center gap-2">
                       {isNew && <span className="size-2 rounded-full bg-accent" aria-hidden="true" />}
                       <span className={isNew ? "font-semibold" : "font-medium"}>{i.customer.businessName}</span>
-                      <OfferBadge stage={inquiryStage(i)} />
+                      {newLead ? (
+                        <span className="rounded-full bg-accent px-2 text-xs font-medium text-accent-ink">
+                          לקוח חדש · צרו קשר
+                        </span>
+                      ) : (
+                        <OfferBadge stage={inquiryStage(i)} />
+                      )}
                     </div>
                     <p className="truncate text-sm text-muted">{i.message}</p>
                   </div>

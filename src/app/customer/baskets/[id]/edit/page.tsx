@@ -1,4 +1,5 @@
 import { requirePermission } from "@/lib/auth/permission-check";
+import { fromBaseQuantity } from "@/lib/customer/quantity-unit";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireRole } from "@/lib/auth/current";
@@ -18,10 +19,12 @@ export default async function EditBasket({ params }: { params: Promise<{ id: str
   const price = (agorot: number | null) => (agorot !== null ? (agorot / 100).toFixed(2) : "");
   const existing: BuilderRow[] = basket.items.map((i) => ({
     productId: i.productId,
-    quantity: String(i.monthlyQuantity),
+    quantity: String(fromBaseQuantity(i.monthlyQuantity, i.quantityUnit, i.unitsPerPack)),
     price: price(i.currentUnitPriceAgorot),
     included: true,
     brand: i.preferredBrand ?? "",
+    quantityUnit: i.quantityUnit,
+    unitsPerPack: i.unitsPerPack ? String(i.unitsPerPack) : "",
   }));
 
   // סל לפי ספק נוכחי: מציגים שוב את כל הקטלוג של הספק, עם הבחירות שנשמרו

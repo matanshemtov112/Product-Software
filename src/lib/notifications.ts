@@ -2,6 +2,7 @@ import type { Notification, NotificationKind, Prisma } from "@prisma/client";
 import { after } from "next/server";
 import { db } from "@/lib/db";
 import { effectiveCost, type EffectiveCost } from "@/lib/customer/effective-cost";
+import { supplierNamer } from "@/lib/customer/anonymity";
 import { priceAt } from "@/lib/customer/monthly-report";
 import { appUrl, deliverQueued, queueEmails, type OutgoingEmail } from "@/lib/email";
 import { shekels } from "@/lib/format";
@@ -217,6 +218,11 @@ export interface WatchedItem {
    * בלי זה ההשוואה לפי מחיר ליחידה בלבד.
    */
   switchCost?: EffectiveCost;
+  /**
+   * שם הספק שהשתנה כפי שהלקוח הזה רואה אותו: לקוח שעוד לא פנה לספק מקבל "ספק א׳" (ראו anonymity.ts).
+   * בלי זה השם האמיתי.
+   */
+  supplierName?: string;
 }
 
 export interface PriceChange {
@@ -244,6 +250,7 @@ export function priceChangeNotifications(change: PriceChange, items: WatchedItem
   const out = new Map<string, NewNotification>();
   for (const item of items) {
     const href = `/customer/baskets/${item.basketId}`;
+    const name = item.supplierName ?? supplierName;
     if (item.currentSupplierId === supplierId) {
       if (oldAgorot === null || oldAgorot === newAgorot) continue;
       const up = newAgorot > oldAgorot;
@@ -254,7 +261,7 @@ export function priceChangeNotifications(change: PriceChange, items: WatchedItem
         out.set(key, {
           customerId: item.customerId,
           kind: up ? "PRICE_INCREASE" : "PRICE_DROP",
-          title: `${supplierName} ${up ? "העלה" : "הוריד"} את המחיר של ${productName}`,
+          title: `${name} ${up ? "העלה" : "הוריד"} את המחיר של ${productName}`,
           body: `מ-${price(oldAgorot)} ל-${price(newAgorot)} במחירון.`,
           href,
           dedupeKey: key,
@@ -278,7 +285,7 @@ export function priceChangeNotifications(change: PriceChange, items: WatchedItem
       customerId: item.customerId,
       kind: "CHEAPER_SUPPLIER",
       title: `נמצא מחיר זול יותר ל${productName}`,
-      body: `${supplierName} מוכר ב-${price(newAgorot)}, ואתם משלמים היום ${price(item.paidAgorot)}.${
+      body: `${name} מוכר ב-${price(newAgorot)}, ואתם משלמים היום ${price(item.paidAgorot)}.${
         item.switchCost ? ` כולל מינימום הזמנה: חיסכון של ${shekels(saving)} בחודש.` : ""
       }`,
       href,
@@ -347,6 +354,15 @@ export async function notifyPriceChange(change: PriceChange) {
   const coverage = { areas: supplier.deliveryAreas, regionIds: [...zones.keys()] };
 
   const now = new Date();
+  // השם שכל לקוח רואה: ספק שהלקוח עוד לא פנה אליו מופיע בהתראה כ"ספק א׳" (הקישור לסל נשאר)
+  const customerIds = [...new Set(items.map((i) => i.basket.customerId))];
+  const names = new Map(
+    await Promise.all(
+      customerIds.map(
+        async (id) => [id, (await supplierNamer(id)).name(change.supplierId, change.supplierName)] as const,
+      ),
+    ),
+  );
   const list = priceChangeNotifications(
     change,
     items.map((i) => {
@@ -364,6 +380,7 @@ export async function notifyPriceChange(change: PriceChange) {
         customerId: i.basket.customerId,
         basketId: i.basketId,
         currentSupplierId: i.basket.currentSupplierId,
+        supplierName: names.get(i.basket.customerId),
         paidAgorot: i.currentUnitPriceAgorot,
         monthlyQuantity: i.monthlyQuantity,
         delivers: !!zone,
@@ -392,7 +409,8 @@ export async function notifyPriceChange(change: PriceChange) {
           ? savingsGroup(n.customerId!, now)
           : {
               key: `prices:${n.customerId}:${change.supplierId}:${israelDay(now)}`,
-              title: (count: number) => `${change.supplierName} שינה ${count} מחירים של מוצרים שאתם קונים`,
+              title: (count: number) =>
+                `${names.get(n.customerId!) ?? change.supplierName} שינה ${count} מחירים של מוצרים שאתם קונים`,
             },
     })),
   );

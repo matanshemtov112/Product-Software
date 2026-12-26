@@ -15,6 +15,16 @@ function since(days: number | null) {
   return "הגיע הזמן לבדוק";
 }
 
+/** קטגוריה בתפריט: כותרת ומתחתיה הדפים שלה */
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="border-t border-border pt-3">
+      <p className="px-3 pb-1.5 text-sm font-semibold">{title}</p>
+      <ul className="flex flex-col gap-0.5">{children}</ul>
+    </div>
+  );
+}
+
 export function CustomerSidebar({
   businessName,
   cuisine,
@@ -101,88 +111,84 @@ export function CustomerSidebar({
             </ul>
           )}
         </div>
-        <div>
-          <p className="px-3 pb-1 text-xs font-medium text-muted">חיפוש ספקים</p>
-          <ul className="flex flex-col gap-0.5">
+        <Group title="ספקים ומחירים">
+          <li>
+            <Link href="/customer/suppliers" className={item(pathname.startsWith("/customer/suppliers"))}>
+              הספקים שלי
+            </Link>
+          </li>
+          <li>
+            <Link href="/customer/deals" className={item(pathname.startsWith("/customer/deals"))}>
+              מבצעים
+            </Link>
+          </li>
+          <li>
+            <Link href="/customer/competitors" className={item(pathname === "/customer/competitors")}>
+              השוואה לספק שלי
+            </Link>
+          </li>
+          <Needs p="buy">
             <li>
-              <Link href="/customer/suppliers" className={item(pathname.startsWith("/customer/suppliers"))}>
-                הספקים שלי
+              <Link href="/customer/photo-search" className={item(pathname === "/customer/photo-search")}>
+                חיפוש לפי צילום
               </Link>
             </li>
-            <li>
-              <Link href="/customer/deals" className={item(pathname.startsWith("/customer/deals"))}>
-                מבצעים
-              </Link>
-            </li>
-            <li>
-              <Link href="/customer/competitors" className={item(pathname === "/customer/competitors")}>
-                מתחרים לספק שלי
-              </Link>
-            </li>
-            <Needs p="buy">
-              <li>
-                <Link href="/customer/photo-search" className={item(pathname === "/customer/photo-search")}>
-                  חיפוש מוצר בצילום
-                </Link>
-              </li>
-            </Needs>
-          </ul>
-        </div>
-        <div>
-          <p className="px-3 pb-1 text-xs font-medium text-muted">החשבון שלי</p>
-          <ul className="flex flex-col gap-0.5">
-            <li>
-              <Link href="/customer" className={item(pathname === "/customer")}>
-                סקירה ובדיקות
-              </Link>
-            </li>
-            <li>
-              <Link href="/customer/reports" className={item(pathname.startsWith("/customer/reports"))}>
-                דוח חודשי
-              </Link>
-            </li>
-            <li>
-              <Link
-                href="/customer/inquiries"
-                className={item(pathname === "/customer/inquiries" || pathname.startsWith("/customer/matches"))}
-              >
-                <span>פניות לספקים</span>
-                {replies > 0 && <span className="text-xs text-muted">{replies} תשובות</span>}
-              </Link>
-            </li>
-            <li>
-              <Link href="/customer/agreements" className={item(pathname.startsWith("/customer/agreements"))}>
-                <span>מחירים מובטחים</span>
-                {agreements > 0 && <span className="text-xs text-muted">{agreements} בתוקף</span>}
-              </Link>
-            </li>
-            <li>
-              <Link href="/customer/history" className={item(pathname === "/customer/history")}>
-                היסטוריה
-              </Link>
-            </li>
-            <li>
-              <Link href="/customer/profile" className={item(pathname === "/customer/profile")}>
-                פרטי העסק
-              </Link>
-            </li>
-            <li>
-              <Link href="/account/security" className={item(pathname === "/account/security")}>
-                אבטחת החשבון
-              </Link>
-            </li>
-            <li>
-              <Link href="/account/privacy" className={item(pathname === "/account/privacy")}>
-                המידע שלי
-              </Link>
-            </li>
-            <li>
-              <Link href="/customer/team" className={item(pathname === "/customer/team")}>
-                משתמשים
-              </Link>
-            </li>
-          </ul>
-        </div>
+          </Needs>
+        </Group>
+        <Group title="הפעילות שלי">
+          <li>
+            <Link href="/customer" className={item(pathname === "/customer")}>
+              סקירה ובדיקות
+            </Link>
+          </li>
+          <li>
+            <Link href="/customer/reports" className={item(pathname.startsWith("/customer/reports"))}>
+              דוח חודשי
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/customer/inquiries"
+              className={item(pathname === "/customer/inquiries" || pathname.startsWith("/customer/matches"))}
+            >
+              <span>פניות לספקים</span>
+              {replies > 0 && <span className="text-xs text-muted">{replies} תשובות</span>}
+            </Link>
+          </li>
+          <li>
+            <Link href="/customer/agreements" className={item(pathname.startsWith("/customer/agreements"))}>
+              <span>מחירים מובטחים</span>
+              {agreements > 0 && <span className="text-xs text-muted">{agreements} בתוקף</span>}
+            </Link>
+          </li>
+          <li>
+            <Link href="/customer/history" className={item(pathname === "/customer/history")}>
+              היסטוריה
+            </Link>
+          </li>
+        </Group>
+        <Group title="הגדרות">
+          <li>
+            <Link href="/customer/profile" className={item(pathname === "/customer/profile")}>
+              פרטי העסק
+            </Link>
+          </li>
+          <li>
+            <Link href="/account/security" className={item(pathname === "/account/security")}>
+              אבטחת החשבון
+            </Link>
+          </li>
+          <li>
+            <Link href="/account/privacy" className={item(pathname === "/account/privacy")}>
+              המידע שלי
+            </Link>
+          </li>
+          <li>
+            <Link href="/customer/team" className={item(pathname === "/customer/team")}>
+              משתמשים
+            </Link>
+          </li>
+        </Group>
       </div>
     </nav>
   );

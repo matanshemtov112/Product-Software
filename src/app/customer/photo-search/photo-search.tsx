@@ -1,5 +1,6 @@
 "use client";
 
+import { BusyOverlay } from "@/components/brand-logo";
 import { userMessage } from "@/lib/user-message";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
@@ -106,6 +107,7 @@ export function PhotoSearch() {
           )}
           <FormError message={state.error} />
           <div>
+            <BusyOverlay show={pending} label="מזהים את המוצר ומחפשים ספקים…" />
             <SubmitButton pending={pending || busy}>{pending ? "מזהה את המוצר…" : "חיפוש ספקים"}</SubmitButton>
           </div>
         </div>
@@ -168,7 +170,7 @@ export function PhotoSearch() {
               <Link href="/customer/baskets/new?mode=manual" className="text-accent-text">
                 בנו סל עם המוצר
               </Link>
-              .
+              . שמות הספקים נחשפים אחרי שתשאירו פנייה מדף הסל.
             </p>
           )}
         </div>

@@ -5,9 +5,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card } from "@/components/form";
 import { QuoteTable } from "@/components/quote-table";
-import { supplierFacts, validityText } from "@/lib/customer/offer-facts";
+import { ANONYMOUS_AREA_TEXT, supplierFacts, validityText } from "@/lib/customer/offer-facts";
 import { requireRole } from "@/lib/auth/current";
-import { customerProfile } from "@/lib/customer/profile";
+import {
+  BASKET_LIMIT_MESSAGE,
+  basketInquirySuppliers,
+  basketLimitReached,
+  customerProfile,
+  inquiryVerification,
+} from "@/lib/customer/profile";
+import { supplierNamer } from "@/lib/customer/anonymity";
+import { CONSENT_TEXT, recordLeadEvent } from "@/lib/leads";
 import { analyzeBasket, customerForUser, getBasket } from "@/lib/customer/quotes";
 import { db } from "@/lib/db";
 import { shekels } from "@/lib/format";
@@ -29,6 +37,15 @@ export default async function InquiryPage({ params }: { params: Promise<{ id: st
   const row = (await analyzeBasket(basket.id)).rows.find((r) => r.supplierId === supplierId);
   if (!row) notFound();
   const profile = await customerProfile(customer.id, basket);
+  // ספק שהעסק עוד לא מכיר מוצג בכינוי ("ספק ג׳"): בלי לוגו ובלי תיאור חופשי שעלולים לחשוף את שמו
+  const known = (await supplierNamer(customer.id)).known(supplierId);
+  const [verification, usedSuppliers] = await Promise.all([
+    inquiryVerification(customer, session.userId),
+    basketInquirySuppliers(basket.id),
+  ]);
+  const limitReached = basketLimitReached(usedSuppliers, supplierId);
+  // פתיחת חלון הפנייה נספרת במשפך (לא זורק שגיאה)
+  await recordLeadEvent({ kind: "FORM_OPENED", supplierId, customerId: customer.id, basketId: basket.id });
   const about = await db.supplier.findUnique({
     where: { id: supplierId },
     select: {
@@ -41,7 +58,7 @@ export default async function InquiryPage({ params }: { params: Promise<{ id: st
       logo: { select: { updatedAt: true } },
     },
   });
-  const logoUrl = about ? supplierLogoUrl(supplierId, about.logo) : null;
+  const logoUrl = about && known ? supplierLogoUrl(supplierId, about.logo) : null;
   // תנאי האספקה באזור של הלקוח (לפי המפה של הספק), ואם אין, התנאים הכלליים
   const deliveryTerms = about ? await deliveryTermsFor(supplierId, customer, about.deliveryTerms) : null;
   const frequency = about ? deliveryFrequencyText(await deliveryFrequencyFor(supplierId, customer)) : null;
@@ -78,14 +95,15 @@ export default async function InquiryPage({ params }: { params: Promise<{ id: st
         <Link href={`/customer/baskets/${basket.id}`} className="text-sm text-muted hover:text-foreground">
           → חזרה להשוואה
         </Link>
-        <h1 className="text-2xl font-bold">
-          פנייה ל{row.supplierName}
+        <h1 className="text-2xl font-bold">השאירו פנייה לספק</h1>
+        <p className="flex items-center gap-1 text-lg font-semibold">
+          {row.supplierName}
           <VerifiedBadge supplierId={row.supplierId} />
-        </h1>
+        </p>
         <p className="text-sm text-muted">
-          הספק יקבל את ההצעה, ההודעה שלכם והפרטים שמסרתם בהרשמה ובסל
-          {paidLines.length ? ". המחירים שאתם משלמים היום יישלחו רק אם תבחרו בזה למטה" : ""}. שם הספק המתחרה ושם הספק
-          הנוכחי שלכם לא נחשפים.
+          הספק יקבל את הפרטים מיד ויחזור אליכם. הוא מקבל את ההצעה, פרטי העסק ופרטי הקשר שתאשרו למטה וההערות שלכם
+          {paidLines.length ? ". המחירים שאתם משלמים היום יישלחו רק אם תבחרו בזה" : ""}. שם הספק המתחרה ושם הספק הנוכחי
+          שלכם לא נחשפים. השימוש באתר חינם לעסקים.
         </p>
       </div>
 
@@ -101,7 +119,7 @@ export default async function InquiryPage({ params }: { params: Promise<{ id: st
               />
             )}
             <dl className="grid min-w-0 flex-1 gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
-              {about.description && <dd className="text-foreground sm:col-span-2">{about.description}</dd>}
+              {known && about.description && <dd className="text-foreground sm:col-span-2">{about.description}</dd>}
               {(
                 [
                   ["שעות פעילות", about.openingHours],
@@ -109,7 +127,8 @@ export default async function InquiryPage({ params }: { params: Promise<{ id: st
                   ["תנאי אספקה", deliveryTerms],
                   ["מינימום הזמנה", about.minOrderAgorot ? shekels(about.minOrderAgorot) : "אין"],
                   ["תוקף ההצעה", validityText(row.quote.share.lines)],
-                  ["אזור עבודה", (await supplierFacts(supplierId))?.areaText],
+                  // ספק שהעסק עוד לא פנה אליו: בלי שמות אזורים על המפה (עלולים לזהות ספק קטן)
+                  ["אזור עבודה", known ? (await supplierFacts(supplierId))?.areaText : ANONYMOUS_AREA_TEXT],
                   ["תנאי תשלום", publicPaymentTerms(about)],
                   [
                     "זמן תגובה",
@@ -155,16 +174,17 @@ export default async function InquiryPage({ params }: { params: Promise<{ id: st
 
       <Card title="הפרטים שיישלחו לספק">
         <dl className="grid gap-x-6 gap-y-1.5 text-sm sm:grid-cols-2">
-          {profileRows(profile, "mark").map(([label, value]) => (
-            <div key={label} className="flex gap-2">
-              <dt className="w-32 shrink-0 text-muted">{label}</dt>
-              <dd className="min-w-0 break-words">{value}</dd>
-            </div>
-          ))}
+          {profileRows(profile)
+            .filter(([label]) => !["כתובת", "איש קשר", "טלפון"].includes(label))
+            .map(([label, value]) => (
+              <div key={label} className="flex gap-2">
+                <dt className="w-32 shrink-0 text-muted">{label}</dt>
+                <dd className="min-w-0 break-words">{value}</dd>
+              </div>
+            ))}
         </dl>
         <p className="mt-3 text-xs text-muted">
-          פרטי הקשר שלכם נחשפים לספק רק אחרי שתקבלו את ההצעה שלו. עד אז הוא עונה לכם דרך המערכת. הפרטים נלקחים מההרשמה
-          ומהסל. לעדכון פרטי העסק:{" "}
+          הכתובת, איש הקשר והטלפון נערכים בטופס למטה ונשלחים לספק מיד עם הפנייה. לעדכון פרטי העסק:{" "}
           <Link href="/customer/profile" className="text-accent-text">
             פרטי העסק
           </Link>
@@ -176,17 +196,40 @@ export default async function InquiryPage({ params }: { params: Promise<{ id: st
         </p>
       </Card>
 
-      <Card title="ההודעה לספק">
+      <Card title="הפנייה לספק">
         {open ? (
           <p className="text-sm">
             כבר שלחתם פנייה לספק הזה ב-
-            {open.createdAt.toLocaleDateString("he-IL")} (סטטוס: {INQUIRY_STATUS_LABEL[open.status]}). אפשר לשלוח פנייה
-            חדשה אחרי שהספק יענה.
+            {open.createdAt.toLocaleDateString("he-IL")} (סטטוס: {INQUIRY_STATUS_LABEL[open.status]}).{" "}
+            <Link href={`/customer/inquiries/${open.id}`} className="text-accent-text">
+              לפנייה
+            </Link>
+          </p>
+        ) : !verification.ok ? (
+          <p role="alert" className="text-sm">
+            {verification.reason}{" "}
+            <Link href={verification.href} className="text-accent-text">
+              {verification.linkText}
+            </Link>
+          </p>
+        ) : limitReached ? (
+          <p role="alert" className="text-sm">
+            {BASKET_LIMIT_MESSAGE}{" "}
+            <Link href="/customer/inquiries" className="text-accent-text">
+              לפניות שלי
+            </Link>
           </p>
         ) : (
           <InquiryForm
             basketId={basket.id}
             supplierId={supplierId}
+            businessName={customer.businessName}
+            contact={{
+              address: profile.address ?? "",
+              contactName: profile.contactName ?? "",
+              phone: profile.phone ?? "",
+            }}
+            consentText={CONSENT_TEXT}
             defaultMessage={baseMessage}
             sharedMessage={sharedMessage}
             paidCount={paidLines.length}

@@ -1,5 +1,7 @@
 "use server";
 
+import { after } from "next/server";
+import { checkCustomerRegistrySafe } from "@/lib/customer/business-verification";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { pendingGuestCheck } from "@/lib/guest/claim";
@@ -252,6 +254,9 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
     await recordRegisterConsent(user, "customer", data.marketing === "on");
     await startSession(user);
     await sendFirstPhoneCode(user.id, data.phone);
+    // חברה בע״מ נבדקת ברשם החברות ברקע; עוסק מורשה מעלה תעודה בפרטי העסק
+    const customerId = user.customerId;
+    if (customerId) after(() => checkCustomerRegistrySafe(customerId));
     await audit({
       action: "register",
       userId: user.id,

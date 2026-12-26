@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { holdAmountAgorot, holdExpiry, holdState, luhnValid, paymentsProvider } from "./holds";
+import { holdAmountAgorot, holdExpiry, holdState, holdsEnabled, luhnValid, paymentsProvider } from "./holds";
 
 describe("card holds", () => {
   it("is a demo outside production and off in production until a provider is connected", () => {
@@ -7,6 +7,14 @@ describe("card holds", () => {
     expect(paymentsProvider({ NODE_ENV: "production" })).toBeNull();
     expect(paymentsProvider({ NODE_ENV: "production", PAYMENTS_PROVIDER: "demo" })).toBe("demo");
     expect(paymentsProvider({ NODE_ENV: "development", PAYMENTS_PROVIDER: "off" })).toBeNull();
+  });
+
+  it("asks restaurants for a card only when CUSTOMER_CARD_HOLDS=1 and a provider exists", () => {
+    expect(holdsEnabled({ NODE_ENV: "development" })).toBe(false);
+    expect(holdsEnabled({ NODE_ENV: "development", CUSTOMER_CARD_HOLDS: "1" })).toBe(true);
+    expect(holdsEnabled({ NODE_ENV: "production", CUSTOMER_CARD_HOLDS: "1" })).toBe(false);
+    expect(holdsEnabled({ NODE_ENV: "development", CUSTOMER_CARD_HOLDS: "1", PAYMENTS_PROVIDER: "off" })).toBe(false);
+    expect(holdsEnabled({ NODE_ENV: "development", CUSTOMER_CARD_HOLDS: "0" })).toBe(false);
   });
 
   it("holds the first order including VAT, rounded up to a shekel", () => {

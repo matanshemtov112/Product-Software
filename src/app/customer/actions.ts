@@ -1,4 +1,9 @@
 "use server";
+import { detectDocType, MAX_DOC_BYTES } from "@/lib/verification";
+import { limitMessage, overLimit } from "@/lib/rate-limit-guard";
+import { after } from "next/server";
+import { checkCustomerRegistrySafe } from "@/lib/customer/business-verification";
+import { PACK_UNIT_LABEL, parseQuantityUnit, toBaseQuantity, type QuantityUnitKey } from "@/lib/customer/quantity-unit";
 import { pageStale, SEND_WINDOW_HOURS } from "@/lib/quote-validity";
 
 import { closeUnanswered } from "@/lib/inquiry-deadlines";
@@ -11,7 +16,14 @@ import { quoteChanges, seenQuote } from "@/lib/quote-changes";
 import { requireRole } from "@/lib/auth/current";
 import { requirePermission } from "@/lib/auth/permission-check";
 import { checkSnapshot } from "@/lib/customer/checks";
-import { customerProfile } from "@/lib/customer/profile";
+import {
+  BASKET_LIMIT_MESSAGE,
+  basketInquirySuppliers,
+  basketLimitReached,
+  customerProfile,
+  inquiryVerification,
+} from "@/lib/customer/profile";
+import { CONSENT_VERSION, createLead, leadGate, recordLeadEvent } from "@/lib/leads";
 import { analyzeBasket, customerForUser, getBasket } from "@/lib/customer/quotes";
 import { CUISINES } from "@/lib/customer/templates";
 import { VOLUME_RANGES } from "@/lib/customer/volume";
@@ -21,6 +33,7 @@ import { checkCustomerIdentity } from "@/lib/customer/identity";
 import { notify } from "@/lib/notifications";
 import { shekels } from "@/lib/format";
 import { db } from "@/lib/db";
+import { servingSupplierIds } from "@/lib/coverage";
 import { parseLocation } from "@/lib/location";
 import { audit } from "@/lib/audit";
 import { BLOCKED_MESSAGE, blockOf } from "@/lib/supplier-blocks";
@@ -39,6 +52,16 @@ async function currentCustomer() {
   const session = await requireRole("CUSTOMER");
   await requirePermission("buy", session.userId);
   return customerForUser(session.userId);
+}
+
+/** חלון הפנייה בדף הסל נפתח לספק: נספר במשפך שלו (בלי לשנות דבר אחר) */
+export async function inquiryWindowOpened(basketId: string, supplierId: string): Promise<void> {
+  const customer = await currentCustomer();
+  const basket = await db.basket.findFirst({ where: { id: basketId, customerId: customer.id }, select: { id: true } });
+  if (!basket || typeof supplierId !== "string" || !supplierId) return;
+  // רק ספק שמגיע לעסק, כדי שלא אפשר יהיה לנפח את המשפך של ספק אחר
+  if (!(await servingSupplierIds(customer)).includes(supplierId)) return;
+  await recordLeadEvent({ kind: "FORM_OPENED", supplierId, customerId: customer.id, basketId: basket.id });
 }
 
 /** הגדרה ראשונה: סוג המסעדה */
@@ -126,6 +149,8 @@ export async function saveCompanyNumber(_: FormState, form: FormData): Promise<F
     targetId: customer.id,
     details: { companyNumber: value },
   });
+  // חברה בע״מ: בדיקה ברשם החברות אחרי התשובה, בלי לעכב
+  after(() => checkCustomerRegistrySafe(customer.id));
   revalidatePath("/customer", "layout");
   return { saved: true };
 }
@@ -171,17 +196,35 @@ export async function saveBasket(_: FormState, form: FormData): Promise<FormStat
     monthlyQuantity: number;
     currentUnitPriceAgorot: number | null;
     preferredBrand: string | null;
+    quantityUnit: QuantityUnitKey;
+    unitsPerPack: number | null;
   }[] = [];
   for (const p of products) {
-    const quantity = Number(form.get(`quantity_${p.id}`));
-    if (!Number.isFinite(quantity) || quantity <= 0) return { error: `נא למלא כמות חודשית ל"${p.name}"` };
+    const typed = Number(form.get(`quantity_${p.id}`));
+    if (!Number.isFinite(typed) || typed <= 0) return { error: `נא למלא כמות חודשית ל"${p.name}"` };
+    // כמות בקרטונים או במשטחים מומרת ליחידות בסיס לפי הגודל שהלקוח הזין
+    const quantityUnit = parseQuantityUnit(form.get(`qunit_${p.id}`));
+    const perPackRaw = Number(form.get(`perpack_${p.id}`));
+    const unitsPerPack = quantityUnit === "BASE" ? null : perPackRaw;
+    const quantity = toBaseQuantity(typed, quantityUnit, unitsPerPack);
+    if (quantity === null)
+      return {
+        error: `נא למלא כמה יחידות יש ב${PACK_UNIT_LABEL[quantityUnit as Exclude<QuantityUnitKey, "BASE">]} של "${p.name}"`,
+      };
     const price = parseShekels(form.get(`price_${p.id}`));
     // מותג שהלקוח רוצה דווקא; ריק = כל מותג
     const brand =
       String(form.get(`brand_${p.id}`) ?? "")
         .trim()
         .slice(0, 60) || null;
-    items.push({ productId: p.id, monthlyQuantity: quantity, currentUnitPriceAgorot: price, preferredBrand: brand });
+    items.push({
+      productId: p.id,
+      monthlyQuantity: quantity,
+      currentUnitPriceAgorot: price,
+      preferredBrand: brand,
+      quantityUnit,
+      unitsPerPack,
+    });
   }
   if (items.length === 0) return { error: "נא לבחור לפחות מוצר אחד" };
 
@@ -258,11 +301,36 @@ export async function deleteBasket(form: FormData) {
   redirect("/customer");
 }
 
-const inquirySchema = z.object({
+/** פרטי הקשר שהעסק מאשר בחלון הפנייה; נשלחים לספק מיד */
+const contactSchema = z.object({
+  address: z.string().trim().min(3, "נא למלא את כתובת העסק").max(120, "הכתובת ארוכה מדי"),
+  contactName: z.string().trim().min(2, "נא למלא שם של איש קשר").max(60, "השם ארוך מדי"),
+  phone: z
+    .string()
+    .trim()
+    .refine((v) => /^(\+972|0)\d{8,9}$/.test(v.replace(/[\s-]/g, "")), "נא למלא מספר טלפון תקין"),
+});
+
+/** הערות לספק: לא חובה. בלי הערות נשלח משפט פתיחה קצר */
+const notesSchema = z.string().trim().max(1000, "ההערות ארוכות מדי (עד 1,000 תווים)");
+const DEFAULT_NOTE = "שלום, נשמח שתיצרו איתנו קשר.";
+
+const inquirySchema = contactSchema.extend({
   basketId: z.string().min(1),
   supplierId: z.string().min(1),
-  message: z.string().trim().min(5, "נא לכתוב כמה מילים לספק").max(1000, "ההודעה ארוכה מדי (עד 1,000 תווים)"),
+  message: notesSchema,
 });
+
+/** בדיקות משותפות לפני כל פנייה: הסכמה מסומנת ועסק מאומת */
+async function inquiryPreconditions(
+  customer: { companyNumber: string | null },
+  form: FormData,
+): Promise<string | null> {
+  if (form.get("consent") !== "on") return "כדי לשלוח צריך לסמן שאתם מאשרים להעביר את הפרטים לספק";
+  const session = await requireRole("CUSTOMER");
+  const verified = await inquiryVerification(customer, session.userId);
+  return verified.ok ? null : verified.reason;
+}
 
 /**
  * פנייה לספק עם ההצעה שהלקוח קיבל. ההצעה והפער מחושבים מחדש כאן, ולא נלקחים מהטופס,
@@ -281,12 +349,16 @@ export async function sendInquiry(_: InquiryFormState, form: FormData): Promise<
   const customer = await currentCustomer();
   const parsed = inquirySchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "פרטים חסרים" };
-  const { basketId, supplierId, message } = parsed.data;
+  const { basketId, supplierId, address, contactName, phone } = parsed.data;
+  const message = parsed.data.message || DEFAULT_NOTE;
   // המחירים שהלקוח משלם היום נשלחים לספק רק אם הלקוח סימן שהוא רוצה לשתף אותם
   const sharePaid = form.get("sharePaid") === "on";
+  const blocked = await inquiryPreconditions(customer, form);
+  if (blocked) return { error: blocked };
 
   const basket = await getBasket(customer.id, basketId);
   if (!basket) return { error: "הסל לא נמצא" };
+  if (basketLimitReached(await basketInquirySuppliers(basket.id), supplierId)) return { error: BASKET_LIMIT_MESSAGE };
   const row = (await analyzeBasket(basket.id)).rows.find((r) => r.supplierId === supplierId);
   if (!row) return { error: "הספק הזה לא מציע כרגע מוצרים מהסל שלך" };
 
@@ -306,11 +378,18 @@ export async function sendInquiry(_: InquiryFormState, form: FormData): Promise<
     };
   }
 
+  // הספק מקבל עכשיו פניות בשווי הזה? (תקרה חודשית, שווי סל מינימלי)
+  const gate = await leadGate(supplierId, row.snapshot.totalAgorot);
+  if (!gate.ok) return { error: gate.reason };
+
   // המכסה היומית נספרת רק לשליחה אמיתית, לא לשגיאה או לאזהרת שינוי מחיר
   if (!(await rateLimit.hit(`inquiry:${customer.id}`, LIMITS.inquiries))) {
     return { error: "שלחתם הרבה פניות היום. נסו שוב מחר." };
   }
-  const profile = JSON.parse(JSON.stringify(await customerProfile(customer.id, basket)));
+  // פרטי הקשר כפי שהעסק אישר בחלון הפנייה: נשלחים לספק מיד
+  const profile = JSON.parse(
+    JSON.stringify(await customerProfile(customer.id, basket, { address, contactName, phone })),
+  );
   // נעילה לפי לקוח וספק: שתי שליחות באותו רגע לא יוצרות שתי פניות פתוחות
   // פנייה קודמת שהספק לא ענה עליה תוך 3 ימים נסגרת, כדי שאפשר יהיה לשלוח חדשה
   if ((await blockOf(customer.id, supplierId)) === "BLOCK") return { error: BLOCKED_MESSAGE };
@@ -340,25 +419,30 @@ export async function sendInquiry(_: InquiryFormState, form: FormData): Promise<
     });
   });
   if (!inquiry) return { error: "כבר שלחת פנייה לספק הזה והיא ממתינה לתשובה" };
+  await createLead(inquiry.id, {
+    valueAgorot: row.snapshot.totalAgorot,
+    consentAt: new Date(),
+    consentVersion: CONSENT_VERSION,
+  });
   await notify([
     {
       supplierId,
       kind: "NEW_INQUIRY",
-      title: `פנייה חדשה מ${customer.businessName}`,
-      body: row.quote.gapAgorot ? `פער של ${shekels(row.quote.gapAgorot)} בחודש מול ספק מתחרה.` : undefined,
+      title: `פנייה חדשה מלקוח חדש: ${customer.businessName}`,
+      body: `סל בשווי ${shekels(row.snapshot.totalAgorot)} בחודש. פרטי הקשר של הלקוח בפנייה; צרו איתו קשר.`,
       href: `/supplier/inquiries/${inquiry.id}`,
     },
   ]);
   await audit({ action: "inquiry.sent", targetType: "inquiry", targetId: inquiry.id, details: { supplierId } });
   revalidatePath("/customer", "layout");
-  redirect("/customer/inquiries?sent=1");
+  redirect(`/customer/inquiries/${inquiry.id}?sent=1`);
 }
 
-const dealInquirySchema = z.object({
+const dealInquirySchema = contactSchema.extend({
   offerId: z.string().min(1),
   quantity: z.union([z.literal(""), z.coerce.number().positive("הכמות צריכה להיות חיובית")]).optional(),
   deliveries: z.coerce.number().int().min(1).max(31).default(4),
-  message: z.string().trim().min(5, "נא לכתוב כמה מילים לספק").max(1000, "ההודעה ארוכה מדי (עד 1,000 תווים)"),
+  message: notesSchema,
 });
 
 /** פנייה לספק בעקבות מבצע שהלקוח ראה בדף המבצעים */
@@ -366,9 +450,17 @@ export async function sendDealInquiry(_: FormState, form: FormData): Promise<For
   const customer = await currentCustomer();
   const parsed = dealInquirySchema.safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "פרטים חסרים" };
-  const { offerId, quantity, deliveries, message } = parsed.data;
+  const { offerId, quantity, deliveries, address, contactName, phone } = parsed.data;
+  const message = parsed.data.message || DEFAULT_NOTE;
+  const blocked = await inquiryPreconditions(customer, form);
+  if (blocked) return { error: blocked };
   const deal = (await customerDeals(customer.id)).find((d) => d.offerId === offerId);
   if (!deal) return { error: "המבצע כבר לא בתוקף" };
+  // שווי הפנייה: מחיר המבצע (או הרגיל) כפול הכמות בהזמנה וההזמנות בחודש; בלי כמות, 0
+  const unitAgorot = deal.promotion?.priceAgorot ?? deal.regularAgorot ?? 0;
+  const valueAgorot = typeof quantity === "number" ? Math.round(unitAgorot * quantity * deliveries) : 0;
+  const gate = await leadGate(deal.supplierId, valueAgorot);
+  if (!gate.ok) return { error: gate.reason };
   if (!(await rateLimit.hit(`inquiry:${customer.id}`, LIMITS.inquiries))) {
     return { error: "שלחתם הרבה פניות היום. נסו שוב מחר." };
   }
@@ -392,12 +484,16 @@ export async function sendDealInquiry(_: FormState, form: FormData): Promise<For
   };
   const profile = JSON.parse(
     JSON.stringify(
-      await customerProfile(customer.id, {
-        name: `מבצע: ${deal.productName}`,
-        deliveriesPerMonth: deliveries,
-        monthlyVolumeMinAgorot: null,
-        items: [],
-      }),
+      await customerProfile(
+        customer.id,
+        {
+          name: `מבצע: ${deal.productName}`,
+          deliveriesPerMonth: deliveries,
+          monthlyVolumeMinAgorot: null,
+          items: [],
+        },
+        { address, contactName, phone },
+      ),
     ),
   );
   // נעילה לפי לקוח וספק: שתי שליחות באותו רגע לא יוצרות שתי פניות פתוחות
@@ -420,12 +516,13 @@ export async function sendDealInquiry(_: FormState, form: FormData): Promise<For
     });
   });
   if (!inquiry) return { error: "כבר שלחת פנייה לספק הזה והיא ממתינה לתשובה" };
+  await createLead(inquiry.id, { valueAgorot, consentAt: new Date(), consentVersion: CONSENT_VERSION });
   await notify([
     {
       supplierId: deal.supplierId,
       kind: "NEW_INQUIRY",
-      title: `פנייה חדשה מ${customer.businessName} בעקבות מבצע`,
-      body: `${deal.productName}: ${dealText}`,
+      title: `פנייה חדשה מלקוח חדש: ${customer.businessName}`,
+      body: `בעקבות מבצע: ${deal.productName}: ${dealText}${valueAgorot ? ` · שווי של כ-${shekels(valueAgorot)} בחודש` : ""}. פרטי הקשר של הלקוח בפנייה; צרו איתו קשר.`,
       href: `/supplier/inquiries/${inquiry.id}`,
     },
   ]);
@@ -436,5 +533,46 @@ export async function sendDealInquiry(_: FormState, form: FormData): Promise<For
     details: { supplierId: deal.supplierId, deal: true },
   });
   revalidatePath("/customer", "layout");
-  redirect("/customer/inquiries?sent=1");
+  redirect(`/customer/inquiries/${inquiry.id}?sent=1`);
+}
+
+/** תעודת עוסק מורשה / תעודת התאגדות לאימות העסק. תעודה חדשה מחליפה את הקודמת וחוזרת לבדיקה */
+export async function uploadBusinessDocument(
+  _: FormState,
+  form: FormData,
+): Promise<FormState & { saved?: boolean }> {
+  const session = await requireRole("CUSTOMER");
+  const customer = await customerForUser(session.userId);
+  if (!(await isManager(session.userId))) return { error: "רק מנהל העסק יכול להעלות תעודה" };
+  if (customer.verifiedAt) return { error: "העסק כבר מאומת" };
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "נא לבחור קובץ" };
+  if (await overLimit("documentUploads", customer.id)) return { error: limitMessage("documentUploads") };
+  if (file.size > MAX_DOC_BYTES) return { error: "הקובץ גדול מדי (עד 5MB)" };
+  const data = Buffer.from(await file.arrayBuffer());
+  const contentType = detectDocType(data);
+  if (!contentType) return { error: "אפשר להעלות PDF, JPG או PNG" };
+  const fields = {
+    fileName: file.name.slice(0, 120) || "תעודה",
+    data,
+    contentType,
+    size: file.size,
+    status: "PENDING" as const,
+    rejectReason: null,
+    reviewedAt: null,
+  };
+  await db.customerDocument.upsert({
+    where: { customerId: customer.id },
+    create: { customerId: customer.id, ...fields },
+    update: fields,
+  });
+  await audit({
+    action: "business.document",
+    targetType: "customer",
+    targetId: customer.id,
+    details: { file: fields.fileName },
+  });
+  revalidatePath("/customer", "layout");
+  revalidatePath("/admin", "layout");
+  return { saved: true };
 }

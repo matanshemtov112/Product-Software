@@ -11,7 +11,7 @@ import { offeredPrice } from "@/lib/matches";
 import { guaranteeMatch } from "@/lib/guarantees";
 import { notify } from "@/lib/notifications";
 import { acceptInquiry, deliveriesFor } from "@/lib/customer/accept-inquiry";
-import { checkoutUrl, holdAmountAgorot, paymentsProvider } from "@/lib/payments/holds";
+import { checkoutUrl, holdAmountAgorot, holdsEnabled, paymentsProvider } from "@/lib/payments/holds";
 import { canCancel, canDecide, inquiryStage, matchStage, parseOutcomeNote } from "@/lib/offer-status";
 
 async function currentCustomer() {
@@ -28,8 +28,8 @@ export async function decideInquiry(form: FormData) {
   const inquiry = await db.negotiationRequest.findFirst({ where: { id, customerId: customer.id } });
   if (!inquiry || !canDecide(inquiryStage(inquiry))) redirect(`/customer/inquiries/${id}`);
   if (decision === "ACCEPTED") {
-    // קבלת הצעה מתחילה בתפיסת מסגרת באשראי (סימן רצינות לספק), כשחברת סליקה מוגדרת
-    const provider = paymentsProvider();
+    // מסעדות לא מתבקשות לכרטיס אשראי: קבלה ישירה. תפיסת מסגרת רק כשהופעלה במפורש (CUSTOMER_CARD_HOLDS=1)
+    const provider = holdsEnabled() ? paymentsProvider() : null;
     if (!provider) {
       await acceptInquiry(inquiry, customer.businessName);
       revalidatePath("/customer", "layout");
