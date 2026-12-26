@@ -11,14 +11,15 @@
  */
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { LEGAL_DOCS } from "@/lib/legal/documents";
+import { billingActive, leadPrice } from "@/lib/billing/lead-billing";
 import { notify, type NewNotification } from "@/lib/notifications";
 
-/** גרסת נוסח ההסכמה בחלון הפנייה; משתנה כשהנוסח משתנה */
-export const CONSENT_VERSION = "2026-12-22";
-
-/** נוסח ההסכמה שהעסק מסמן לפני שליחת פנייה */
-export const CONSENT_TEXT =
-  "אני מאשר/ת להעביר לספק שבחרתי את שם העסק, הכתובת, איש הקשר, הטלפון, ההערות והסל, כדי שייצור איתנו קשר.";
+/**
+ * גרסת ההסכמה להעברת הפרטים, שנשמרת בכל פנייה. העסק מאשר אותה פעם אחת בהרשמה (CONTACT_SHARING),
+ * ובחלון הפנייה רואה שהשליחה היא ההסכמה לפנייה הזאת.
+ */
+export const CONSENT_VERSION = LEGAL_DOCS.CONTACT_SHARING.version;
 
 export type LeadEventKind =
   | "FORM_OPENED"
@@ -379,9 +380,11 @@ export async function leadGate(
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   const supplier = await db.supplier.findUnique({
     where: { id: supplierId },
-    select: { leadMonthlyCap: true, leadMinValueAgorot: true },
+    select: { leadMonthlyCap: true, leadMinValueAgorot: true, billingStatus: true },
   });
   if (!supplier) return { ok: false, reason: GATE_CLOSED_MESSAGE };
+  // כשהחיוב פעיל: ספק בלי נספח מאושר וכרטיס, או עם חוב, לא מקבל פניות
+  if (billingActive() && supplier.billingStatus !== "OK") return { ok: false, reason: GATE_CLOSED_MESSAGE };
   const usedThisMonth = supplier.leadMonthlyCap === null ? 0 : await billableLeadsThisMonth(supplierId);
   return gateDecision({
     monthlyCap: supplier.leadMonthlyCap,
@@ -445,7 +448,8 @@ export async function createLead(
         valueAgorot: Math.max(0, Math.round(input.valueAgorot)),
         billable: rule.billable,
         notBillableReason: rule.reason,
-        priceAgorot: null,
+        // המחיר לפי טבלת נספח א׳ (LEAD_PRICE_TABLE); בלי טבלה נשאר null ולא נגבה
+        priceAgorot: rule.billable ? leadPrice(Math.max(0, Math.round(input.valueAgorot))) : null,
         consentAt: input.consentAt,
         consentVersion: input.consentVersion,
       },

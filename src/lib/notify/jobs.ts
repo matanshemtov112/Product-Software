@@ -15,6 +15,7 @@ import {
 } from "@/lib/email";
 import { closeUnanswered, remindUnanswered } from "@/lib/inquiry-deadlines";
 import { OPEN_INQUIRY } from "@/lib/inquiries";
+import { runBillingJobs } from "@/lib/billing/charges";
 import { ASK_CONTACT_HOURS, invoiceRequestNotification, REMIND_DAYS, STOP_ASKING_DAYS, weekReminder } from "@/lib/leads";
 import { israelDay, notify, type NewNotification } from "@/lib/notifications";
 import { runRetention } from "@/lib/privacy/retention";
@@ -107,6 +108,7 @@ export async function runNotificationJobs(
   await syncAllViolationStages(now);
   await demandAlerts(now);
   await digests(now);
+  await runBillingJobs(now);
   await deliverQueued();
   return true;
 }

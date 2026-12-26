@@ -321,13 +321,15 @@ const inquirySchema = contactSchema.extend({
   message: notesSchema,
 });
 
-/** בדיקות משותפות לפני כל פנייה: הסכמה מסומנת ועסק מאומת */
-async function inquiryPreconditions(
-  customer: { companyNumber: string | null },
-  form: FormData,
-): Promise<string | null> {
-  if (form.get("consent") !== "on") return "כדי לשלוח צריך לסמן שאתם מאשרים להעביר את הפרטים לספק";
+/** בדיקות משותפות לפני כל פנייה: הסכמה להעברת הפרטים (מההרשמה) ועסק מאומת */
+async function inquiryPreconditions(customer: { companyNumber: string | null }): Promise<string | null> {
   const session = await requireRole("CUSTOMER");
+  // ההסכמה להעברת הפרטים ניתנה פעם אחת בהרשמה (או במסך האישור); השליחה עצמה היא ההסכמה לפנייה הזאת
+  const consented = await db.termsAcceptance.findFirst({
+    where: { userId: session.userId, document: "CONTACT_SHARING", version: CONSENT_VERSION },
+    select: { id: true },
+  });
+  if (!consented) return "כדי לשלוח פנייה צריך קודם לאשר שהפרטים שלכם יועברו לספק. היכנסו מחדש לאתר ואשרו.";
   const verified = await inquiryVerification(customer, session.userId);
   return verified.ok ? null : verified.reason;
 }
@@ -353,7 +355,7 @@ export async function sendInquiry(_: InquiryFormState, form: FormData): Promise<
   const message = parsed.data.message || DEFAULT_NOTE;
   // המחירים שהלקוח משלם היום נשלחים לספק רק אם הלקוח סימן שהוא רוצה לשתף אותם
   const sharePaid = form.get("sharePaid") === "on";
-  const blocked = await inquiryPreconditions(customer, form);
+  const blocked = await inquiryPreconditions(customer);
   if (blocked) return { error: blocked };
 
   const basket = await getBasket(customer.id, basketId);
@@ -452,7 +454,7 @@ export async function sendDealInquiry(_: FormState, form: FormData): Promise<For
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "פרטים חסרים" };
   const { offerId, quantity, deliveries, address, contactName, phone } = parsed.data;
   const message = parsed.data.message || DEFAULT_NOTE;
-  const blocked = await inquiryPreconditions(customer, form);
+  const blocked = await inquiryPreconditions(customer);
   if (blocked) return { error: blocked };
   const deal = (await customerDeals(customer.id)).find((d) => d.offerId === offerId);
   if (!deal) return { error: "המבצע כבר לא בתוקף" };

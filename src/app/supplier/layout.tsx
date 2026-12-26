@@ -13,6 +13,7 @@ import { visibleFilter } from "@/lib/notify/prefs";
 import { categoryCounts, supplierForUser } from "@/lib/supplier/catalog";
 import { DomainPicker } from "./domain-picker";
 import { SupplierSidebar } from "./sidebar";
+import { billingActive, BILLING_STATUS_MESSAGE } from "@/lib/billing/lead-billing";
 import { ViolationNotice } from "./violation-notice";
 import { isVerified } from "@/lib/verification";
 
@@ -89,6 +90,7 @@ export default async function SupplierLayout({ children }: { children: React.Rea
   const note = STATUS_NOTE[supplier.status];
 
   const teamRole = await teamRoleOf(session.userId);
+  const billing = billingActive();
 
   return (
     <div data-lacks={lacking(teamRole)} className="flex flex-col gap-6 md:flex-row md:items-start">
@@ -101,6 +103,7 @@ export default async function SupplierLayout({ children }: { children: React.Rea
             agreements={agreements}
             rating={rating}
             unread={unread}
+            billing={billing}
           />
         </Suspense>
       </aside>
@@ -113,6 +116,14 @@ export default async function SupplierLayout({ children }: { children: React.Rea
         )}
         {note && <p className="rounded-md border border-border bg-accent-soft px-4 py-3 text-sm">{note}</p>}
         <ViolationNotice supplierId={supplier.id} stage={supplier.violationStage} />
+        {billing && supplier.billingStatus !== "OK" && (
+          <p role="alert" className="rounded-md border border-danger bg-danger/5 px-4 py-3 text-sm">
+            {BILLING_STATUS_MESSAGE[supplier.billingStatus]}{" "}
+            <Link href="/supplier/billing" className="font-medium text-accent-text underline">
+              לעמוד חיוב ותשלום
+            </Link>
+          </p>
+        )}
         {areaCount === 0 && (
           <p className="rounded-md border border-border bg-accent-soft px-4 py-3 text-sm">
             עוד לא סימנתם את אזורי החלוקה שלכם.{" "}

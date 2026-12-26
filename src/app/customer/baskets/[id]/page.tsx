@@ -34,7 +34,7 @@ import {
   customerProfile,
   inquiryVerification,
 } from "@/lib/customer/profile";
-import { CONSENT_TEXT, leadGate } from "@/lib/leads";
+import { leadGate } from "@/lib/leads";
 import { OPEN_INQUIRY } from "@/lib/inquiries";
 import { seenQuote } from "@/lib/quote-changes";
 import { ConfirmForm } from "@/components/confirm-form";
@@ -395,7 +395,6 @@ export default async function BasketPage({
               contactName: profile.contactName ?? "",
               phone: profile.phone ?? "",
             }}
-            consentText={CONSENT_TEXT}
             defaultMessage={`שלום, אנחנו ${customer.businessName} ומעוניינים לעבוד איתכם על הסל החודשי שלנו. נשמח שתיצרו קשר.`}
             loadedAt={Date.now()}
             verification={verification}
