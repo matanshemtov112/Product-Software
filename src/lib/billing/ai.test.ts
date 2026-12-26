@@ -8,7 +8,9 @@ describe("עוזר AI: חינם בפיילוט, מוכן לתשלום", () => {
     const s = decideAccess({ paid: false, subscribed: false, usedThisMonth: 999, freePerMonth: 0 });
     expect(s).toEqual({ kind: "free" });
     expect(accessAllows(s)).toBe(true);
-    expect(accessNote(s)).toContain("חינם");
+    expect(accessNote(s)).toBe("כאן כדי לחסוך לך זמן וכסף.");
+    // בתקופת ההשקה לא רומזים שהעוזר יעלה כסף בהמשך
+    expect(accessNote(s)).not.toMatch(/חינם|תשלום|מנוי/);
   });
 
   it("בתשלום עם מנוי: פתוח בלי הגבלה", () => {

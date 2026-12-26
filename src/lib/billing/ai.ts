@@ -109,7 +109,7 @@ export function lockedText(side: AgentSide, total: number): string {
 export function accessNote(state: AccessState): string | null {
   switch (state.kind) {
     case "free":
-      return "העוזר חינם בתקופת ההשקה.";
+      return "כאן כדי לחסוך לך זמן וכסף.";
     case "subscribed":
       return null;
     case "trial":
