@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  invoiceRequestText,
+  weekReminder,
   billability,
   canDispute,
   contactQuestionDue,
@@ -114,5 +116,32 @@ describe("חודשים בשעון ישראל", () => {
   it("החודש הקודם", () => {
     expect(previousMonth("2027-01")).toBe("2026-12");
     expect(previousMonth("2026-12")).toBe("2026-11");
+  });
+});
+
+describe("weekReminder", () => {
+  const now = new Date("2026-12-26T10:00:00Z");
+  const ago = (days: number) => new Date(now.getTime() - days * 86_400_000);
+  it("waits a week", () => {
+    expect(weekReminder({ createdAt: ago(6), customerConfirmed: null }, now)).toBeNull();
+  });
+  it("asks again when unanswered", () => {
+    expect(weekReminder({ createdAt: ago(7), customerConfirmed: null }, now)).toBe("ASK_AGAIN");
+  });
+  it("asks for the invoice when the supplier made contact", () => {
+    expect(weekReminder({ createdAt: ago(8), customerConfirmed: true }, now)).toBe("UPLOAD_INVOICE");
+  });
+  it("stays quiet when the supplier did not make contact, or after 14 days", () => {
+    expect(weekReminder({ createdAt: ago(8), customerConfirmed: false }, now)).toBeNull();
+    expect(weekReminder({ createdAt: ago(14), customerConfirmed: true }, now)).toBeNull();
+  });
+});
+
+describe("invoiceRequestText", () => {
+  it("has no reward during the pilot", () => {
+    expect(invoiceRequestText("בשרים", false).title).not.toContain("חינם");
+  });
+  it("offers a free premium month after the pilot", () => {
+    expect(invoiceRequestText("בשרים", true).title).toContain("חודש פרמיום חינם");
   });
 });

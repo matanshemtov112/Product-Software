@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { appUrl, deliverQueued, queueEmails, type OutgoingEmail } from "@/lib/email";
 import { closeUnanswered, remindUnanswered } from "@/lib/inquiry-deadlines";
 import { OPEN_INQUIRY } from "@/lib/inquiries";
-import { ASK_CONTACT_HOURS } from "@/lib/leads";
+import { ASK_CONTACT_HOURS, invoiceRequestText, REMIND_DAYS, STOP_ASKING_DAYS, weekReminder } from "@/lib/leads";
 import { israelDay, notify, type NewNotification } from "@/lib/notifications";
 import { supplierMarket } from "@/lib/supplier/market-load";
 import { CATEGORIES, CATEGORY_LABEL, FREQUENCY_LABEL, effectivePref } from "./categories";
@@ -66,6 +66,7 @@ export async function runNotificationJobs(now = new Date(), { force = false } = 
     ...(await staleSupplierPrices(now)),
     ...(await newInterest(now)),
     ...(await leadContactQuestions(now)),
+    ...(await leadWeekReminders(now)),
   ]);
   await weeklySupplierChecks(now);
   await demandAlerts(now);
@@ -200,6 +201,44 @@ async function leadContactQuestions(now: Date): Promise<NewNotification[]> {
     href: `/customer/inquiries/${l.inquiryId}`,
     dedupeKey: `lead-contact:${l.inquiryId}`,
   }));
+}
+
+/**
+ * למסעדה, שבוע אחרי פנייה (פעם אחת לכל פנייה): אם לא ענתה על "הספק יצר איתכם קשר?" - שואלים שוב;
+ * אם ענתה שכן - מבקשים להעלות את החשבונית של הספק, כדי לבדוק שהמחירים תואמים להצעה.
+ */
+async function leadWeekReminders(now: Date): Promise<NewNotification[]> {
+  const leads = await db.lead.findMany({
+    where: {
+      customerConfirmed: { not: false },
+      createdAt: {
+        lte: new Date(now.getTime() - REMIND_DAYS * DAY),
+        gt: new Date(now.getTime() - STOP_ASKING_DAYS * DAY),
+      },
+    },
+    include: { supplier: { select: { companyName: true } } },
+  });
+  return leads.flatMap((l) => {
+    const due = weekReminder(l, now);
+    if (!due) return [];
+    const text =
+      due === "UPLOAD_INVOICE"
+        ? invoiceRequestText(l.supplier.companyName)
+        : {
+            title: `תזכורת: ${l.supplier.companyName} יצר איתכם קשר?`,
+            body: "עברו כמה ימים מאז הפנייה. ענו בלחיצה אחת, כדי שנדע שהספק חזר אליכם.",
+          };
+    return [
+      {
+        customerId: l.customerId,
+        aboutSupplierId: l.supplierId,
+        kind: "ORDER_FEEDBACK_REQUEST" as const,
+        ...text,
+        href: due === "UPLOAD_INVOICE" ? "/customer/invoices/new" : `/customer/inquiries/${l.inquiryId}`,
+        dedupeKey: `lead-week:${l.inquiryId}`,
+      },
+    ];
+  });
 }
 
 /** לספק: עסקים שראו אותו בהשוואה בפעם הראשונה. התראה אחת ליום עם מספר העסקים, בלי שמות */

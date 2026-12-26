@@ -154,6 +154,41 @@ export function contactQuestionDue(
   return lead.customerConfirmed === null && now.getTime() - lead.createdAt.getTime() >= ASK_CONTACT_HOURS * HOUR;
 }
 
+/** שבוע אחרי הפנייה: תזכורת אחת לעסק */
+export const REMIND_DAYS = 7;
+/** אחרי כמה זמן מפסיקים לשאול ולהזכיר */
+export const STOP_ASKING_DAYS = 14;
+
+/** ההטבה על העלאת חשבונית (חודש פרמיום חינם). כבויה בפיילוט; INVOICE_REWARD=1 מפעיל את הנוסח עם ההטבה */
+export const invoiceRewardActive = () => process.env.INVOICE_REWARD === "1";
+
+/**
+ * מה להזכיר לעסק שבוע אחרי הפנייה: לא ענה אם הספק יצר קשר - שואלים שוב; ענה שכן - מבקשים להעלות את החשבונית
+ * של הספק; ענה שלא - כלום.
+ */
+export function weekReminder(
+  lead: { createdAt: Date; customerConfirmed: boolean | null },
+  now = new Date(),
+): "ASK_AGAIN" | "UPLOAD_INVOICE" | null {
+  const age = now.getTime() - lead.createdAt.getTime();
+  if (age < REMIND_DAYS * DAY || age >= STOP_ASKING_DAYS * DAY) return null;
+  if (lead.customerConfirmed === null) return "ASK_AGAIN";
+  return lead.customerConfirmed ? "UPLOAD_INVOICE" : null;
+}
+
+/** נוסח הבקשה להעלות חשבונית של הספק. עם ההטבה (אחרי הפיילוט): חודש פרמיום חינם */
+export function invoiceRequestText(supplierName: string, reward = invoiceRewardActive()) {
+  return reward
+    ? {
+        title: `העלו את החשבונית של ${supplierName} וקבלו חודש פרמיום חינם, בלי מאמץ`,
+        body: "צלמו או העלו את החשבונית. נבדוק בשבילכם שהמחירים תואמים להצעה, ותקבלו חודש חינם של המעקב האוטומטי.",
+      }
+    : {
+        title: `סגרתם עם ${supplierName}? העלו את החשבונית`,
+        body: "צלמו או העלו את החשבונית של הספק, ונבדוק בשבילכם שהמחירים תואמים להצעה שקיבלתם.",
+      };
+}
+
 /** "YYYY-MM" של התאריך לפי שעון ישראל */
 export function israelMonth(d: Date): string {
   return d.toLocaleDateString("en-CA", { timeZone: "Asia/Jerusalem" }).slice(0, 7);

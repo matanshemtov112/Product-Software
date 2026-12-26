@@ -25,7 +25,7 @@ import { cancelInquiry, decideInquiry } from "../../offers/actions";
 import { GuaranteeBanner } from "@/components/guarantee-banner";
 import { FEEDBACK_TAGS, PROMISE_LABEL, starRatingsEnabled } from "@/lib/ratings/flags";
 import { OrderFeedbackForm } from "./order-feedback";
-import { shouldAskContact } from "@/lib/leads";
+import { invoiceRequestText, shouldAskContact } from "@/lib/leads";
 import { answerContact } from "./contact-actions";
 
 export default async function CustomerInquiry({
@@ -92,6 +92,10 @@ export default async function CustomerInquiry({
     : null;
   // אחרי השליחה: שואלים אם הספק יצר קשר (לספירת הפניות שהספק מחויב עליהן)
   const askContact = await shouldAskContact(inquiry.id);
+  // העסק אמר שהספק יצר קשר: מציעים להעלות את החשבונית של הספק
+  const contacted = (await db.lead.findUnique({ where: { inquiryId: inquiry.id }, select: { customerConfirmed: true } }))
+    ?.customerConfirmed;
+  const invoiceAsk = contacted ? invoiceRequestText(inquiry.supplier.companyName) : null;
   // מסגרת אשראי מתבקשת רק כשהופעלה במפורש; כברירת מחדל עסקים לא מתבקשים לכרטיס
   const holdBefore =
     canDecide(stage) && holdsEnabled()
@@ -121,6 +125,18 @@ export default async function CustomerInquiry({
         <p role="status" className="rounded-md bg-accent-soft px-4 py-3 text-sm">
           תודה על העדכון!
         </p>
+      )}
+
+      {invoiceAsk && (
+        <Card title={invoiceAsk.title}>
+          <p className="text-sm text-muted">{invoiceAsk.body}</p>
+          <Link
+            href="/customer/invoices/new"
+            className="mt-2 inline-block rounded-md bg-accent px-4 py-2 text-sm font-semibold text-accent-ink"
+          >
+            העלאת חשבונית
+          </Link>
+        </Card>
       )}
 
       {askContact && (
