@@ -13,6 +13,8 @@ import { visibleFilter } from "@/lib/notify/prefs";
 import { categoryCounts, supplierForUser } from "@/lib/supplier/catalog";
 import { DomainPicker } from "./domain-picker";
 import { SupplierSidebar } from "./sidebar";
+import { AssistantFab } from "@/components/agent/assistant-fab";
+import { saliState } from "@/lib/agent/sali";
 import { ViolationNotice } from "./violation-notice";
 import { isVerified } from "@/lib/verification";
 
@@ -90,6 +92,11 @@ export default async function SupplierLayout({ children }: { children: React.Rea
 
   const teamRole = await teamRoleOf(session.userId);
 
+  const sali = await saliState(session.userId, {
+    side: "supplier",
+    orgId: supplier.id,
+  });
+
   return (
     <div data-lacks={lacking(teamRole)} className="flex flex-col gap-6 md:flex-row md:items-start">
       <aside className="rounded-lg border border-border bg-surface p-2 md:sticky md:top-4 sidebar-scroll md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto md:overscroll-contain md:pe-1 md:[direction:ltr] md:[&>*]:[direction:rtl] md:border-0 md:bg-transparent md:p-0 md:shadow-none md:w-56 md:shrink-0">
@@ -133,6 +140,14 @@ export default async function SupplierLayout({ children }: { children: React.Rea
         )}
         {children}
       </div>
+      {sali.allowed && (
+        <AssistantFab
+          href="/supplier/assistant"
+          hello="שאלו אותי על המחירון"
+          settingsHref="/supplier/notifications/settings#sali"
+          off={sali.hidden}
+        />
+      )}
     </div>
   );
 }

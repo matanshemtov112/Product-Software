@@ -1,5 +1,6 @@
 "use client";
 
+import { Sali } from "@/components/agent/sali";
 import Link from "next/link";
 import { usePendingNav } from "@/components/use-pending-nav";
 import { BellLink } from "@/components/notifications/bell-link";
@@ -44,7 +45,7 @@ export function SupplierSidebar({
       <BellLink href="/supplier/notifications" unread={unread} />
       <Link href="/supplier/assistant" className={item(pathname === "/supplier/assistant")}>
         <span>עוזר AI</span>
-        <span aria-hidden="true">✨</span>
+        <Sali size={24} />
       </Link>
       <div>
         <p className="px-3 pb-1 text-xs font-medium text-muted">המוצרים שלי</p>
@@ -145,6 +146,14 @@ export function SupplierSidebar({
           <li>
             <Link href="/supplier/verification" className={item(pathname === "/supplier/verification")}>
               אימות החשבון
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/supplier/notifications/settings"
+              className={item(pathname === "/supplier/notifications/settings")}
+            >
+              התראות וסלי
             </Link>
           </li>
           <li>

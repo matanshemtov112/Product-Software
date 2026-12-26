@@ -6,22 +6,29 @@ import { dateTime } from "@/lib/quote-validity";
 import { CATEGORIES, CATEGORY_LABEL, EMAIL_OPTIONS, FREQUENCY_LABEL, effectivePref } from "@/lib/notify/categories";
 import { savedPrefs } from "@/lib/notify/prefs";
 import { PrefsForm } from "./prefs-form";
+import { SaliSetting } from "@/components/agent/sali-setting";
 
 /** הגדרות ההתראות של המשתמש המחובר, משותף למסעדה ולספק */
 export async function NotificationSettings({
   userId,
   email,
   org,
+  sali,
   children,
 }: {
   userId: string;
   email: string;
   org: "CUSTOMER" | "SUPPLIER";
+  /** סלי בפינת המסך: האם מוסתר, והאם מותר בכלל (מנוי לעוזר) */
+  sali?: { hidden: boolean; allowed: boolean };
   children?: React.ReactNode;
 }) {
   const [saved, user] = await Promise.all([
     savedPrefs(userId),
-    db.user.findUnique({ where: { id: userId }, select: { marketingConsentAt: true } }),
+    db.user.findUnique({
+      where: { id: userId },
+      select: { marketingConsentAt: true },
+    }),
   ]);
   const consentAt = user?.marketingConsentAt;
   const marketingNote = consentAt
@@ -40,7 +47,10 @@ export async function NotificationSettings({
       note: c === "MARKETING" ? marketingNote : undefined,
       inApp: pref.inApp,
       email: pref.email,
-      options: EMAIL_OPTIONS[c].map((o) => ({ value: o, label: FREQUENCY_LABEL[o] })),
+      options: EMAIL_OPTIONS[c].map((o) => ({
+        value: o,
+        label: FREQUENCY_LABEL[o],
+      })),
     };
   });
   return (
@@ -51,8 +61,8 @@ export async function NotificationSettings({
         </Link>
         <h1 className="text-2xl font-bold">הגדרות התראות</h1>
         <p className="text-sm text-muted">
-          כל אחד בצוות בוחר לעצמו. האימיילים נשלחים ל-<span dir="ltr">{email}</span>. הזדמנויות לחיסכון מרוכזות בהודעה
-          אחת ולא הודעה לכל מוצר.
+          כל אחד בצוות בוחר לעצמו. האימיילים נשלחים ל-
+          <span dir="ltr">{email}</span>. הזדמנויות לחיסכון מרוכזות בהודעה אחת ולא הודעה לכל מוצר.
         </p>
       </div>
       {!emailConfigured() && (
@@ -63,6 +73,7 @@ export async function NotificationSettings({
       <Card>
         <PrefsForm rows={rows} />
       </Card>
+      {sali && <SaliSetting hidden={sali.hidden} allowed={sali.allowed} />}
       {children}
     </div>
   );

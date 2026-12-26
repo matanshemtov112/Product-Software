@@ -3,21 +3,26 @@ import { NotificationSettings } from "@/components/notifications/settings-page";
 import { requireRole } from "@/lib/auth/current";
 import { customerForUser } from "@/lib/customer/quotes";
 import { db } from "@/lib/db";
+import { saliState } from "@/lib/agent/sali";
 import { updateSupplierBlock } from "../../blocks/actions";
 
 export default async function CustomerNotificationSettings() {
   const session = await requireRole("CUSTOMER");
   const customer = await customerForUser(session.userId);
-  const [user, blocks] = await Promise.all([
-    db.user.findUniqueOrThrow({ where: { id: session.userId }, select: { email: true } }),
+  const [user, blocks, sali] = await Promise.all([
+    db.user.findUniqueOrThrow({
+      where: { id: session.userId },
+      select: { email: true },
+    }),
     db.supplierBlock.findMany({
       where: { customerId: customer.id },
       include: { supplier: { select: { companyName: true } } },
       orderBy: { createdAt: "desc" },
     }),
+    saliState(session.userId, { side: "customer", orgId: customer.id }),
   ]);
   return (
-    <NotificationSettings userId={session.userId} email={user.email} org="CUSTOMER">
+    <NotificationSettings userId={session.userId} email={user.email} org="CUSTOMER" sali={sali}>
       <Card title="ספקים שהשתקתם או חסמתם">
         <p className="mb-3 text-sm text-muted">
           השתקה: לא תקבלו התראות על המחירים והמבצעים של הספק, אבל תשובות לפניות שלכם יגיעו. חסימה: הספק לא יופיע

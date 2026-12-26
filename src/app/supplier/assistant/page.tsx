@@ -1,3 +1,4 @@
+import { Sali } from "@/components/agent/sali";
 import { AgentChat } from "@/components/agent/agent-chat";
 import { agentEnabled, NOT_CONFIGURED } from "@/lib/agent/core";
 import { accessAllows, accessNote, assistantAccess, lockedText } from "@/lib/billing/ai";
@@ -16,7 +17,10 @@ export default async function SupplierAssistant() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold">עוזר AI</h1>
+        <h1 className="flex items-center gap-2 text-2xl font-bold">
+          <Sali size={44} />
+          עוזר AI
+        </h1>
         <p className="text-sm text-muted">
           שאלו על המחירון, על המיקום מול השוק ועל פניות של לקוחות. העוזר יכול להכין עדכון מחיר או תשובה ללקוח, והם
           נשמרים רק אחרי שתאשרו. העוזר לא רואה מחירים של ספקים אחרים ולא פרטי קשר של לקוחות.

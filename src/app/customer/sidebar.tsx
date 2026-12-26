@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BellLink } from "@/components/notifications/bell-link";
 import { Needs } from "@/components/needs";
+import { Sali } from "@/components/agent/sali";
 
 /** כמה זמן עבר מהבדיקה האחרונה, בניסוח קצר */
 function since(days: number | null) {
@@ -86,7 +87,10 @@ export function CustomerSidebar({
           href="/customer/assistant"
           className={`mx-1 -mt-2 rounded-md border px-3 py-2 text-center text-sm font-medium ${pathname === "/customer/assistant" ? "border-accent bg-accent-soft text-accent" : "border-border hover:border-accent hover:text-accent"}`}
         >
-          ✦ העוזר החכם
+          <span className="inline-flex items-center justify-center gap-1.5">
+            <Sali size={24} />
+            העוזר החכם
+          </span>
         </Link>
         <Needs p="buy">
           <Link
@@ -206,6 +210,14 @@ export function CustomerSidebar({
           <li>
             <Link href="/account/privacy" className={item(pathname === "/account/privacy")}>
               המידע שלי
+            </Link>
+          </li>
+          <li>
+            <Link
+              href="/customer/notifications/settings"
+              className={item(pathname === "/customer/notifications/settings")}
+            >
+              התראות וסלי
             </Link>
           </li>
           <li>
