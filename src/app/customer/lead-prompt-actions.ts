@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth/current";
+import { requirePermission } from "@/lib/auth/permission-check";
 import { customerForUser } from "@/lib/customer/quotes";
 import { confirmContact, declineLeadInvoice } from "@/lib/leads";
 
@@ -18,6 +19,8 @@ export async function answerContactPrompt(form: FormData) {
 /** "לא הזמנו מהספק בסוף": לא מבקשים יותר חשבונית על הפנייה הזאת */
 export async function declineInvoicePrompt(form: FormData) {
   const session = await requireRole("CUSTOMER");
+  // כמו העלאת החשבונית: רק מי שמורשה לקנות (צופה לא רואה את הבקשה)
+  await requirePermission("buy", session.userId);
   const customer = await customerForUser(session.userId);
   await declineLeadInvoice(String(form.get("inquiryId") ?? ""), customer.id);
   revalidatePath("/customer", "layout");
