@@ -76,7 +76,7 @@ export default async function SupplierProfile() {
           submitLabel="שמירת התחומים"
         />
       </Card>
-      <Card title="מדרגות מחיר">
+      <Card title="מדרגות מחיר לפי גודל קנייה בחודש" id="tiers">
         <TiersForm
           initial={supplier.priceTiers.map((t) => ({ id: t.id, name: t.name, min: t.minMonthlyAgorot / 100 }))}
         />

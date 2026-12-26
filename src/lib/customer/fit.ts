@@ -1,4 +1,5 @@
 import { PREFERENCE_WEIGHTS, type Preference, type SupplierInput } from "@/lib/engine";
+import { tierText } from "@/lib/supplier/tiers";
 import { shekels } from "@/lib/format";
 import { promiseBadge, promiseFactor } from "@/lib/ratings/promises";
 
@@ -18,6 +19,9 @@ export interface FitInput {
   bestAlternativeAgorot: number;
   gapAgorot: number;
   tierName: string;
+  tierRange?: string;
+  /** המדרגה הבאה של הספק, כשהיא מוזילה את המוצרים */
+  nextTier?: { range: string; missingAgorot: number; savingAgorot: number };
   /** כמה מהפניות הספק עונה תוך 3 ימים, ותוך כמה זמן (נספר רק מ-3 פניות) */
   response?: { total: number; rate: number; text: string | null };
 }
@@ -66,7 +70,12 @@ export function rankSuppliers(rows: FitInput[], lineCount: number, preference: P
       `אמינות ${Math.round(r.supplier.reliability * 100)}%`,
       ...(r.response?.text ? [r.response.text] : []),
       r.deliveryAgorot ? `משלוחים ${shekels(r.deliveryAgorot)} בחודש` : "משלוח חינם",
-      `מדרגת מחיר: ${r.tierName}`,
+      `מדרגת מחיר: ${tierText(r.tierName, r.tierRange)}`,
+      ...(r.nextTier
+        ? [
+            `קנייה של עוד ${shekels(r.nextTier.missingAgorot)} בחודש אצל הספק מעבירה למדרגה ${r.nextTier.range}, והמוצרים האלה יוזלו ב-${shekels(r.nextTier.savingAgorot)} בחודש`,
+          ]
+        : []),
     ];
     return {
       ...r,

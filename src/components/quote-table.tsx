@@ -3,6 +3,7 @@ import { PriceStatusBadge, SaleMark, WasPrice } from "./price-badge";
 import { shekels } from "@/lib/format";
 import type { QuoteSnapshot } from "@/lib/inquiries";
 import { UNIT_LABEL } from "@/lib/supplier/catalog";
+import { tierText } from "@/lib/supplier/tiers";
 
 /** טבלת ההצעה שהלקוח קיבל מהמערכת לספק אחד */
 export function QuoteTable({ quote }: { quote: QuoteSnapshot }) {
@@ -94,10 +95,16 @@ export function QuoteTable({ quote }: { quote: QuoteSnapshot }) {
         </table>
       </div>
       <p className="text-xs text-muted">
-        מדרגת מחיר: {quote.tierName}
+        מדרגת מחיר: {tierText(quote.tierName, quote.tierRange)}
         {showPaid && " · מחיר בירוק: הלקוח משלם היום פחות מהמחירון"}
         {quote.missingProducts.length > 0 && ` · לא כלול (הספק לא מוכר): ${quote.missingProducts.join(", ")}`}
       </p>
+      {quote.nextTier && (
+        <p className="rounded-md bg-good-soft px-3 py-2 text-sm text-good">
+          במדרגה הבאה (קנייה של {quote.nextTier.range} בחודש) המוצרים האלה זולים ב-{shekels(quote.nextTier.savingAgorot)}{" "}
+          בחודש. חסרים {shekels(quote.nextTier.missingAgorot)} בחודש בקנייה אצל הספק כדי להגיע אליה.
+        </p>
+      )}
     </div>
   );
 }

@@ -22,6 +22,7 @@ import { saveOffer } from "../actions";
 import { brandChangeNeedsDecision } from "@/lib/supplier/offer-changes";
 import { ImageField } from "./image-field";
 import { KOSHER_LABELS, KOSHER_LEVELS } from "@/lib/kosher";
+import { isRangeName, tierRangeLabel } from "@/lib/supplier/tiers";
 import {
   STORAGE_OPTIONS,
   frozenCategoryChoice,
@@ -184,6 +185,14 @@ export function ProductForm({
   const [promoPrices, setPromoPrices] = useState(initial.promoPrices ?? {});
   const [validUntil, setValidUntil] = useState(initial.validUntil ?? "");
   const [promoUntil, setPromoUntil] = useState(initial.promoUntil ?? "");
+  // מחיר אחד לכל הלקוחות, או מחיר לפי גודל הקנייה החודשית (מדרגות)
+  const [tierMode, setTierMode] = useState<"single" | "tiers">(() =>
+    tiers.slice(1).some((t) => initial.prices[t.id] || initial.promoPrices?.[t.id]) ? "tiers" : "single",
+  );
+  const tierStarts = tiers.map((t) => t.minMonthlyAgorot / 100);
+  const shownTiers = (
+    tiers.length ? tiers : [{ id: "new", name: "רגיל", minMonthlyAgorot: 0 }]
+  ).slice(0, tierMode === "single" ? 1 : undefined);
   const prices = promotion ? promoPrices : regularPrices;
   const setPrices = promotion ? setPromoPrices : setRegularPrices;
   const [dealOn, setDealOn] = useState(
@@ -686,14 +695,63 @@ export function ProductForm({
             </p>
           )}
         </div>
+        <div className="flex flex-col gap-2">
+          <span className="text-sm font-medium">מדרגות מחיר לפי גודל הקנייה בחודש</span>
+          <input type="hidden" name="tierMode" value={tierMode} />
+          <div
+            role="radiogroup"
+            aria-label="מדרגות מחיר"
+            className="flex flex-wrap gap-2 text-sm"
+          >
+            {(
+              [
+                ["single", "ללא מדרגות: מחיר אחד לכל הלקוחות"],
+                ["tiers", "מחיר לפי גודל הקנייה בחודש"],
+              ] as const
+            ).map(([value, label]) => (
+              <label
+                key={value}
+                className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 ${tierMode === value ? "border-accent bg-good-soft text-good" : "border-border"}`}
+              >
+                <input
+                  type="radio"
+                  checked={tierMode === value}
+                  onChange={() => setTierMode(value)}
+                  className="accent-accent"
+                />
+                {label}
+              </label>
+            ))}
+          </div>
+          {tierMode === "tiers" && tiers.length <= 1 && (
+            <p className="rounded-md bg-accent-soft px-3 py-2 text-sm">
+              עדיין לא הגדרתם מדרגות (למשל עד ₪5,000, ₪5,000–10,000 וכן הלאה).{" "}
+              <a href="/supplier/profile#tiers" className="text-accent-text underline">
+                הגדרת מדרגות בפרופיל
+              </a>{" "}
+              (אפשר לשמור קודם את המוצר במחיר אחד).
+            </p>
+          )}
+          {tierMode === "tiers" && tiers.length > 1 && (
+            <p className="text-xs text-muted">
+              הסכום הוא כל מה שהמסעדה קונה אצלכם בחודש, ללא מע״מ. מדרגה שתשאירו ריקה תקבל את המחיר של המדרגה שמתחתיה.
+            </p>
+          )}
+          {tierMode === "single" && tiers.length > 1 && (
+            <p className="text-xs text-muted">
+              כל הלקוחות יקבלו את אותו מחיר, בלי קשר לגודל הקנייה. מחירי מדרגות שהיו למוצר יוסרו בשמירה.
+            </p>
+          )}
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          {(tiers.length
-            ? tiers
-            : [{ id: "new", name: "רגיל", minMonthlyAgorot: 0 }]
-          ).map((t, i) => (
+          {shownTiers.map((t, i) => (
             <Field
               key={t.id}
-              label={`${promotion ? "מבצע · " : ""}${t.name}${t.minMonthlyAgorot ? ` (מ-₪${(t.minMonthlyAgorot / 100).toLocaleString("he-IL")} בחודש)` : ""}${i === 0 && !promotion ? " *" : ""}`}
+              label={`${promotion ? "מבצע · " : ""}${
+                tierMode === "single" || tiers.length <= 1
+                  ? "מחיר לכל הלקוחות"
+                  : `קנייה ${tierRangeLabel(tierStarts, i)} בחודש${isRangeName(t.name) ? "" : ` (${t.name})`}`
+              }${i === 0 && !promotion ? " *" : ""}`}
             >
               <Input
                 name={`price_${t.id}`}

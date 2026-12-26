@@ -135,10 +135,23 @@ export interface PricedLine {
   };
 }
 
+export interface NextTier {
+  /** טווח המדרגה הבאה, למשל "₪30,000–50,000" */
+  range: string;
+  /** כמה עוד צריך לקנות אצל הספק בחודש, ללא מע״מ, כדי להגיע אליה */
+  missingAgorot: number;
+  /** בכמה המוצרים שבסל יוזלו בחודש במדרגה הבאה */
+  savingAgorot: number;
+}
+
 export interface SupplierShare {
   supplierId: string;
   supplierName: string;
   tierName: string;
+  /** טווח הקנייה החודשית של המדרגה, למשל "₪5,000–10,000"; ריק לספק עם מדרגה אחת */
+  tierRange?: string;
+  /** המדרגה הבאה של הספק, כשהיא מוזילה את המוצרים האלה */
+  nextTier?: NextTier;
   lines: PricedLine[];
   productsAgorot: number;
   deliveryAgorot: number;

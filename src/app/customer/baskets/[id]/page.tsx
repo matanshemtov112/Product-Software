@@ -159,6 +159,8 @@ export default async function BasketPage({
       bestAlternativeAgorot: r.quote.bestAlternativeAgorot,
       gapAgorot: r.quote.gapAgorot,
       tierName: r.quote.share.tierName,
+      tierRange: r.quote.share.tierRange,
+      nextTier: r.quote.share.nextTier,
     })),
     analysis.lineCount,
     customer.preference,
