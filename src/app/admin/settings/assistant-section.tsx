@@ -126,8 +126,10 @@ export async function AssistantSection() {
           <h2 className="text-lg font-semibold">{SETTINGS.aiAssistantsPaid.label}</h2>
           <p className="text-sm text-muted">
             כבוי: העוזר חינם לכל המסעדות והספקים (תקופת הפיילוט). פועל: העוזר פתוח בלי הגבלה רק למי שיש לו מנוי (ספק:{" "}
-            {PLAN_OF.supplier}, מסעדה: {PLAN_OF.customer}), וכל השאר מקבלים {num(free)} הודעות חינם בחודש לכל עסק. את
-            המספר משנים במשתנה AI_FREE_MESSAGES בשרת. עד שיחובר חיוב באשראי, נותנים מנוי כאן בטבלה.
+            {PLAN_OF.supplier}, מסעדה: {PLAN_OF.customer}), {free > 0
+              ? `וכל השאר מקבלים ${num(free)} הודעות חינם בחודש לכל עסק (לפי AI_FREE_MESSAGES בשרת). `
+              : "ומי שאין לו מנוי לא יכול להשתמש בעוזר בכלל. "}
+            עד שיחובר חיוב באשראי, נותנים מנוי כאן בטבלה.
           </p>
         </div>
         <form action={toggleSetting} className="flex items-center gap-3">

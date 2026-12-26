@@ -8,7 +8,8 @@ import { customerSubscribed, supplierSubscribed, type Feature } from "./plans";
  *
  * - כל עוד מנהל המערכת לא הפעיל "עוזר AI בתשלום" (/admin/settings), העוזר פתוח לכולם.
  * - אחרי שמפעילים: מי שיש לו מנוי פעיל (Subscription: ספק Pro/Enterprise, מסעדה Premium) משתמש בלי הגבלה,
- *   וכל השאר מקבלים מספר הודעות חינם בחודש (AI_FREE_MESSAGES, ברירת מחדל 20; 0 = בלי הודעות חינם).
+ *   וכל השאר לא יכולים להשתמש בעוזר בכלל (החלטת בעל המערכת, 26.12.2026). אפשר בכל זאת לתת הודעות
+ *   חינם בחודש דרך AI_FREE_MESSAGES בשרת (ברירת מחדל 0).
  * - כל הודעה נספרת בטבלת AgentUsage, יחד עם הטוקנים, כדי לדעת כמה העוזר עולה ולתמחר אותו.
  */
 
@@ -22,7 +23,7 @@ export const FEATURE_OF: Record<AgentSide, Feature> = {
 /** שם המנוי שנותנים מהניהול לכל צד */
 export const PLAN_OF: Record<AgentSide, string> = { customer: "Premium", supplier: "Pro" };
 
-export const DEFAULT_FREE_MESSAGES = 20;
+export const DEFAULT_FREE_MESSAGES = 0;
 
 export function freeMessagesPerMonth(env: Record<string, string | undefined> = process.env): number {
   const raw = env.AI_FREE_MESSAGES;
@@ -97,7 +98,7 @@ export async function assistantAccess(org: AgentOrg, now = new Date()): Promise<
   });
 }
 
-/** ההודעה שמוצגת במקום תשובה כשנגמרו ההודעות החינמיות */
+/** ההודעה שמוצגת במקום תשובה למי שאין לו מנוי (או שנגמרו לו ההודעות החינמיות) */
 export function lockedText(side: AgentSide, total: number): string {
   const who = side === "customer" ? "המסעדה" : "הספק";
   const free = total > 0 ? `נוצלו כל ההודעות החינמיות של החודש (${total}). ` : "";
