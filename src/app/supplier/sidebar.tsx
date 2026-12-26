@@ -129,6 +129,11 @@ export function SupplierSidebar({
             </Link>
           </li>
           <li>
+            <Link href="/account/privacy" className={item(pathname === "/account/privacy")}>
+              המידע שלי
+            </Link>
+          </li>
+          <li>
             <Link href="/supplier/verification" className={item(pathname === "/supplier/verification")}>
               אימות החשבון
             </Link>

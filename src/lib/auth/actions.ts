@@ -20,6 +20,18 @@ import { dummyHash, hashPassword, verifyPassword } from "./password";
 import { beginMfa, clearMfaCookie, clearSessionCookie, startSession } from "./start-session";
 import { HOME_BY_ROLE, revokeUntil, SESSION_COOKIE, verifySession } from "./session";
 import { MFA_COOKIE } from "./two-factor";
+import { recordAcceptance } from "@/lib/legal/acceptance";
+import { setMarketingConsent } from "@/lib/notify/consent";
+
+/** אחרי הרשמה: שומרים את האישור לתנאים (גרסה, זמן, IP, דפדפן), והסכמה לפרסומת רק אם סומנה */
+async function recordRegisterConsent(
+  user: { id: string; customerId: string | null; supplierId: string | null },
+  side: "customer" | "supplier",
+  marketing: boolean,
+) {
+  await recordAcceptance(user, [side === "supplier" ? "SUPPLIER_TERMS" : "TERMS", "PRIVACY", "AUTHORITY"], "register");
+  if (marketing) await setMarketingConsent(user.id, true, "register");
+}
 
 export interface FormState {
   error?: string;
@@ -105,6 +117,11 @@ const accountFields = {
     .trim()
     .refine((v) => israeliMobile(v) !== null, "נא להזין מספר נייד ישראלי, למשל 052-1234567")
     .transform((v) => displayMobile(israeliMobile(v)!)),
+  // תיבות סימון: תנאים ופרטיות חובה, הצהרת הרשאה חובה (הנרשם הוא מנהל העסק), פרסומת רשות
+  // (שדה חסר = לא סומן; בלי optional, כדי שהבדיקה תרוץ גם כשהשדה לא נשלח בכלל)
+  acceptTerms: z.literal("on", { error: "כדי להירשם צריך לאשר את התנאים ואת מדיניות הפרטיות" }),
+  authority: z.literal("on", { error: "כדי להירשם צריך לאשר שאתם מוסמכים לפעול בשם העסק" }),
+  marketing: z.string().optional(),
 };
 
 /** ח.פ. או עוסק מורשה: 9 ספרות עם ספרת ביקורת תקינה */
@@ -232,6 +249,7 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
     );
     if ("error" in user) return user;
     await rateLimit.hit(registerKey, LIMITS.register);
+    await recordRegisterConsent(user, "customer", data.marketing === "on");
     await startSession(user);
     await sendFirstPhoneCode(user.id, data.phone);
     await audit({
@@ -278,6 +296,7 @@ export async function register(_: FormState, form: FormData): Promise<FormState>
   );
   if ("error" in user) return user;
   await rateLimit.hit(registerKey, LIMITS.register);
+  await recordRegisterConsent(user, "supplier", data.marketing === "on");
   // עסק שכבר רשום עם אותו ח.פ.: מסמנים אותו לבדיקה (ייתכן שהספק פתח קודם חשבון עסק)
   const sameNumber = await db.customer.findMany({
     where: { companyNumber: data.companyNumber, ownerSupplierId: null },

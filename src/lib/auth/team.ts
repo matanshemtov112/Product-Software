@@ -21,7 +21,7 @@ export async function currentMember() {
 
 export async function teamMembers(org: { customerId: string } | { supplierId: string }) {
   return db.user.findMany({
-    where: org,
+    where: { ...org, deletedAt: null },
     select: { id: true, name: true, email: true, phone: true, isManager: true, teamRole: true, createdAt: true },
     orderBy: [{ isManager: "desc" }, { createdAt: "asc" }],
   });

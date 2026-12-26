@@ -1,5 +1,6 @@
 // נתוני דמו לפיתוח: אזורים, עץ הקטגוריות, קטלוג קנוני, ארבעה ספקים מומצאים, לקוח דמו ואדמין.
 // הספקים והמחירים מומצאים ואינם מייצגים ספקים אמיתיים. כל המחירים ללא מע״מ.
+import { LEGAL_DOCS, requiredDocs } from "../src/lib/legal/documents";
 import {
   type PackType,
   PrismaClient,
@@ -448,6 +449,7 @@ async function main() {
     db.notificationEvent.deleteMany(),
     db.emailMessage.deleteMany(),
     db.user.deleteMany(),
+    db.termsAcceptance.deleteMany(),
     db.abuseReport.deleteMany(),
     db.auditLog.deleteMany(),
     db.negotiationRequest.deleteMany(),
@@ -1249,6 +1251,24 @@ async function main() {
       },
     });
   }
+
+  // משתמשי ההדגמה כבר אישרו את התנאים בגרסה הנוכחית, כדי שלא יעצרו במסך האישור
+  const everyone = await db.user.findMany({
+    where: { role: { not: "ADMIN" } },
+    select: { id: true, role: true, isManager: true, customerId: true, supplierId: true },
+  });
+  await db.termsAcceptance.createMany({
+    data: everyone.flatMap((u) =>
+      requiredDocs(u.role, u.isManager).map((document) => ({
+        userId: u.id,
+        customerId: u.customerId,
+        supplierId: u.supplierId,
+        document,
+        version: LEGAL_DOCS[document].version,
+        method: "seed",
+      })),
+    ),
+  });
 
   console.log(
     `Seeded ${REGIONS.length} regions, ${categories.size} categories, ${PRODUCTS.length} products, ${SUPPLIERS.length} suppliers. Demo password: ${DEMO_PASSWORD}`,

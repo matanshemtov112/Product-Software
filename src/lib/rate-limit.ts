@@ -67,6 +67,8 @@ export const LIMITS = {
   priceListDownloads: { max: 30, windowMs: 60 * 60_000 },
   /** בחירת סיסמה חדשה מקישור איפוס, לכל כתובת */
   passwordResetSubmit: { max: 20, windowMs: 60 * 60_000 },
+  /** הורדת "המידע שלי", לכל משתמש */
+  dataExports: { max: 10, windowMs: 24 * 60 * 60_000 },
 } satisfies Record<string, Limit>;
 
 /** איפה נשמרים הניסיונות: במסד, או בזיכרון (בבדיקות) */

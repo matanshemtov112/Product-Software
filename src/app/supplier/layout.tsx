@@ -1,3 +1,4 @@
+import { accountGate } from "@/lib/legal/gate";
 import { legacyReviewsEnabled } from "@/lib/ratings/flags";
 import { closeUnanswered, remindUnanswered } from "@/lib/inquiry-deadlines";
 import Link from "next/link";
@@ -27,6 +28,8 @@ const STATUS_NOTE = {
 
 export default async function SupplierLayout({ children }: { children: React.ReactNode }) {
   const session = await requireRole("SUPPLIER");
+  // חשבון שמחכה למחיקה, או תנאים שעוד לא אושרו בגרסה הנוכחית: קודם המסך המתאים
+  await accountGate(session.userId);
   kickNotificationJobs();
   const supplier = await supplierForUser(session.userId);
   // פניות שלא נענו: תזכורת אחרי 24 שעות, סגירה אחרי 3 ימים

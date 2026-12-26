@@ -168,6 +168,42 @@ model User {
   totpEnabledAt           DateTime?
   /// קודי גיבוי חד-פעמיים (גיבוב), למקרה שהטלפון אבד
   recoveryCodes           String[]                 @default([])
+  /// המשתמש ביקש למחוק את החשבון: נמחק סופית 30 יום אחרי (עד אז אפשר לבטל). null = לא ביקש
+  deletionRequestedAt     DateTime?
+  /// החשבון נמחק: הפרטים האישיים הוחלפו ב"משתמש שנמחק" ואי אפשר להיכנס אליו
+  deletedAt               DateTime?
+}
+
+/// מסמכים משפטיים שמשתמש מאשר
+enum LegalDocument {
+  /// תנאי שימוש לעסקים
+  TERMS
+  /// הסכם ספקים
+  SUPPLIER_TERMS
+  /// מדיניות פרטיות
+  PRIVACY
+  /// הצהרה שהמשתמש מוסמך לפעול ולהתחייב בשם העסק
+  AUTHORITY
+}
+
+/**
+ * הוכחת הסכמה: מי אישר איזה מסמך, באיזו גרסה, מתי ומאיפה.
+ * בלי קשר (foreign key) למשתמש, כדי שהרשומה תישאר גם אחרי הסרה ממצוות או מחיקת חשבון
+ */
+model TermsAcceptance {
+  id         String        @id @default(cuid())
+  userId     String
+  customerId String?
+  supplierId String?
+  document   LegalDocument
+  version    String
+  acceptedAt DateTime      @default(now())
+  ip         String?
+  userAgent  String?
+  /// איך ניתנה ההסכמה: register (תיבת סימון בהרשמה) או gate (מסך אישור אחרי עדכון תנאים)
+  method     String
+
+  @@index([userId, document])
 }
 
 /// ספירת ניסיונות להגבלת קצב (כניסה, הרשמה, קריאות AI). משותף לכל השרתים ושורד הפעלה מחדש
@@ -242,6 +278,8 @@ model Customer {
   alerts               PriceAlert[]
   notifications        Notification[]
   supplierBlocks       SupplierBlock[]
+  /// העסק נמחק (המשתמש האחרון בו מחק את החשבון): השם והפרטים הוחלפו, והמידע הפרטי נמחק
+  deletedAt            DateTime?
   createdAt            DateTime               @default(now())
 
   @@index([companyNumber])
@@ -319,6 +357,8 @@ model Supplier {
   negotiations             NegotiationRequest[]
   matchRequests            MatchRequest[]
   currentBaskets           Basket[]
+  /// הספק נמחק (המשתמש האחרון בו מחק את החשבון): מושעה, המוצרים בארכיון ופרטי הקשר נמחקו
+  deletedAt                DateTime?
   createdAt                DateTime               @default(now())
 }
 
