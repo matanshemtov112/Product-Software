@@ -9,7 +9,7 @@ import { register } from "@/lib/auth/actions";
 import { KindToggle } from "@/components/kind-toggle";
 import { BotFields } from "@/components/bot-fields";
 import { VOLUME_RANGES } from "@/lib/customer/volume";
-import { AUTHORITY_TEXT } from "@/lib/legal/documents";
+import { AUTHORITY_TEXT, CONTACT_SHARING_TEXT } from "@/lib/legal/documents";
 
 const BUSINESS_TYPES = ["מסעדה", "בית קפה", "קייטרינג", "מלון", "מאפייה", "יצרן מזון", "אחר"];
 
@@ -134,6 +134,12 @@ function ConsentBoxes({ kind }: { kind: "customer" | "supplier" }) {
           </Link>
         </span>
       </label>
+      {kind === "customer" && (
+        <label className="flex items-start gap-2">
+          <input type="checkbox" name="contactSharing" required className={box} />
+          <span>{CONTACT_SHARING_TEXT}</span>
+        </label>
+      )}
       <label className="flex items-start gap-2">
         <input type="checkbox" name="authority" required className={box} />
         <span>{AUTHORITY_TEXT}</span>

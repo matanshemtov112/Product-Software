@@ -28,6 +28,7 @@ const ITEMS: { href: string; label: string; pending?: keyof Pending }[] = [
   },
   { href: "/admin/categories", label: "קטגוריות" },
   { href: "/admin/leads", label: "פניות וחיובים", pending: "leadDisputes" },
+  { href: "/admin/billing", label: "חיובי ספקים" },
   { href: "/admin/feedback", label: "משוב מלקוחות", pending: "feedback" },
   { href: "/admin/verification", label: "אימות ספקים", pending: "documents" },
   { href: "/admin/violations", label: "הפרות מחיר", pending: "violations" },

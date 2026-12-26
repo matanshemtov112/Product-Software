@@ -11,14 +11,15 @@
  */
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { LEGAL_DOCS } from "@/lib/legal/documents";
+import { billingActive, billingAllowsLeads, leadPrice } from "@/lib/billing/lead-billing";
 import { notify, type NewNotification } from "@/lib/notifications";
 
-/** גרסת נוסח ההסכמה בחלון הפנייה; משתנה כשהנוסח משתנה */
-export const CONSENT_VERSION = "2026-12-22";
-
-/** נוסח ההסכמה שהעסק מסמן לפני שליחת פנייה */
-export const CONSENT_TEXT =
-  "אני מאשר/ת להעביר לספק שבחרתי את שם העסק, הכתובת, איש הקשר, הטלפון, ההערות והסל, כדי שייצור איתנו קשר.";
+/**
+ * גרסת ההסכמה להעברת הפרטים, שנשמרת בכל פנייה. העסק מאשר אותה פעם אחת בהרשמה (CONTACT_SHARING),
+ * ובחלון הפנייה רואה שהשליחה היא ההסכמה לפנייה הזאת.
+ */
+export const CONSENT_VERSION = LEGAL_DOCS.CONTACT_SHARING.version;
 
 export type LeadEventKind =
   | "FORM_OPENED"
@@ -52,9 +53,10 @@ export const ASK_CONTACT_HOURS = 48;
 /** ההודעה לעסק כשהספק לא מקבל פניות (תקרה מלאה או סל קטן מהמינימום); בלי לפרט למה */
 export const GATE_CLOSED_MESSAGE = "הספק לא מקבל פניות כרגע";
 
-export type NotBillableReason = "DUPLICATE" | "EXISTING_CUSTOMER" | "DISPUTE_APPROVED";
+export type NotBillableReason = "FREE_PERIOD" | "DUPLICATE" | "EXISTING_CUSTOMER" | "DISPUTE_APPROVED";
 
 export const NOT_BILLABLE_LABEL: Record<NotBillableReason, string> = {
+  FREE_PERIOD: "החודש הראשון שלכם באתר, בחינם",
   DUPLICATE: `פנייה חוזרת מאותו עסק בתוך ${DUPLICATE_DAYS} יום`,
   EXISTING_CUSTOMER: "העסק כבר לקוח שלכם",
   DISPUTE_APPROVED: "הערעור שלכם התקבל",
@@ -113,7 +115,12 @@ export function billability(input: {
   createdAt: Date;
   previousLeadAt: Date | null;
   existingCustomer: boolean;
+  /** סוף תקופת החינם של הספק (החודש הראשון אחרי אישור ההצטרפות) */
+  freeUntil?: Date | null;
 }): { billable: true; reason: null } | { billable: false; reason: NotBillableReason } {
+  if (input.freeUntil && input.createdAt.getTime() < input.freeUntil.getTime()) {
+    return { billable: false, reason: "FREE_PERIOD" };
+  }
   if (input.existingCustomer) return { billable: false, reason: "EXISTING_CUSTOMER" };
   if (input.previousLeadAt && input.createdAt.getTime() - input.previousLeadAt.getTime() < DUPLICATE_DAYS * DAY) {
     return { billable: false, reason: "DUPLICATE" };
@@ -379,9 +386,11 @@ export async function leadGate(
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   const supplier = await db.supplier.findUnique({
     where: { id: supplierId },
-    select: { leadMonthlyCap: true, leadMinValueAgorot: true },
+    select: { leadMonthlyCap: true, leadMinValueAgorot: true, billingStatus: true, freeUntil: true },
   });
   if (!supplier) return { ok: false, reason: GATE_CLOSED_MESSAGE };
+  // כשהחיוב פעיל: ספק בלי נספח מאושר וכרטיס (אחרי תקופת החינם), או עם חוב, לא מקבל פניות
+  if (billingActive() && !billingAllowsLeads(supplier)) return { ok: false, reason: GATE_CLOSED_MESSAGE };
   const usedThisMonth = supplier.leadMonthlyCap === null ? 0 : await billableLeadsThisMonth(supplierId);
   return gateDecision({
     monthlyCap: supplier.leadMonthlyCap,
@@ -426,15 +435,21 @@ export async function createLead(
   if (!inquiry || inquiry.lead) return;
   const { customerId, supplierId } = inquiry;
   const now = new Date();
-  const [previous, existing] = await Promise.all([
+  const [previous, existing, supplier] = await Promise.all([
     db.lead.findFirst({
       where: { customerId, supplierId, createdAt: { gt: new Date(now.getTime() - DUPLICATE_DAYS * DAY) } },
       orderBy: { createdAt: "desc" },
       select: { createdAt: true },
     }),
     isExistingCustomer(customerId, supplierId, inquiryId),
+    db.supplier.findUnique({ where: { id: supplierId }, select: { freeUntil: true } }),
   ]);
-  const rule = billability({ createdAt: now, previousLeadAt: previous?.createdAt ?? null, existingCustomer: existing });
+  const rule = billability({
+    createdAt: now,
+    previousLeadAt: previous?.createdAt ?? null,
+    existingCustomer: existing,
+    freeUntil: supplier?.freeUntil ?? null,
+  });
   try {
     await db.lead.create({
       data: {
@@ -445,7 +460,8 @@ export async function createLead(
         valueAgorot: Math.max(0, Math.round(input.valueAgorot)),
         billable: rule.billable,
         notBillableReason: rule.reason,
-        priceAgorot: null,
+        // המחיר לפי טבלת נספח א׳ (LEAD_PRICE_TABLE); בלי טבלה נשאר null ולא נגבה
+        priceAgorot: rule.billable ? leadPrice(Math.max(0, Math.round(input.valueAgorot))) : null,
         consentAt: input.consentAt,
         consentVersion: input.consentVersion,
       },

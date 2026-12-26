@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth/current";
 import { HOME_BY_ROLE } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { pendingDocs } from "@/lib/legal/acceptance";
-import { AUTHORITY_TEXT, LEGAL_DOCS } from "@/lib/legal/documents";
+import { LEGAL_DOCS } from "@/lib/legal/documents";
 import { AcceptForm } from "./accept-form";
 
 export const metadata = { title: "אישור תנאים" };
@@ -20,7 +20,7 @@ export default async function AcceptTermsPage() {
   if (docs.length === 0) redirect(HOME_BY_ROLE[session.role]);
   const items = docs.map((doc) => ({
     doc,
-    label: doc === "AUTHORITY" ? AUTHORITY_TEXT : `קראתי ואני מסכים/ה ל${LEGAL_DOCS[doc].title}`,
+    label: LEGAL_DOCS[doc].checkbox ?? `קראתי ואני מסכים/ה ל${LEGAL_DOCS[doc].title}`,
     href: LEGAL_DOCS[doc].href,
   }));
   return (
