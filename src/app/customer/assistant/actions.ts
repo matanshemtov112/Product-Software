@@ -7,6 +7,7 @@ import { CUSTOMER_TOOLS, type CustomerOrg } from "@/lib/agent/customer/tools";
 import type { AgentContext, ConfirmResult, TurnResult } from "@/lib/agent/types";
 import { customerForUser } from "@/lib/customer/quotes";
 import { customerFakeCall, customerFakeEnabled } from "@/lib/agent/customer/dev-fake";
+import { accessAllows, assistantAccess, lockedText, recordAgentUsage } from "@/lib/billing/ai";
 
 /** המשתמש המחובר והמסעדה שלו; נבדק מחדש בכל הודעה */
 async function context(): Promise<AgentContext<CustomerOrg>> {
@@ -21,6 +22,12 @@ export async function customerAgentTurn(rawHistory: unknown, text: string): Prom
   if (!history) {
     return { history: [], display: [{ type: "error", text: "השיחה ארוכה מדי. התחילו שיחה חדשה." }] };
   }
+  // בפיילוט חינם; כשהעוזר בתשלום, בלי מנוי יש מספר הודעות חינם בחודש
+  const access = await assistantAccess({ side: "customer", orgId: ctx.org.customerId });
+  if (!accessAllows(access)) {
+    return { history, display: [{ type: "error", text: lockedText("customer", access.kind === "locked" ? access.total : 0) }] };
+  }
+  const fake = customerFakeEnabled();
   return runAgent({
     side: "customer",
     system: CUSTOMER_SYSTEM,
@@ -29,7 +36,9 @@ export async function customerAgentTurn(rawHistory: unknown, text: string): Prom
     history,
     userText: String(text ?? ""),
     limitKey: ctx.userId,
-    call: customerFakeEnabled() ? customerFakeCall : undefined,
+    call: fake ? customerFakeCall : undefined,
+    onUsage: (usage) =>
+      recordAgentUsage({ userId: ctx.userId, side: "customer", customerId: ctx.org.customerId }, usage),
   });
 }
 

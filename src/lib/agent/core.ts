@@ -112,6 +112,24 @@ export interface RunOptions<Org> {
   limitKey: string;
   effort?: "low" | "medium" | "high";
   call?: ModelCall;
+  /** נקרא פעם אחת בסוף התור, אם המודל נקרא בכלל: כמה טוקנים התור עלה (לספירת שימוש ותמחור) */
+  onUsage?: (usage: AgentTurnUsage) => Promise<void>;
+}
+
+/** סכום הטוקנים של כל הקריאות למודל בתור אחד */
+export interface AgentTurnUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+}
+
+export function addUsage(total: AgentTurnUsage, usage: Anthropic.Beta.BetaUsage | null | undefined) {
+  if (!usage) return;
+  total.inputTokens += usage.input_tokens ?? 0;
+  total.outputTokens += usage.output_tokens ?? 0;
+  total.cacheReadTokens += usage.cache_read_input_tokens ?? 0;
+  total.cacheWriteTokens += usage.cache_creation_input_tokens ?? 0;
 }
 
 /**
@@ -119,6 +137,26 @@ export interface RunOptions<Org> {
  * כלים שמשנים משהו לא רצים כאן: הם הופכים לכרטיס אישור.
  */
 export async function runAgent<Org>(opts: RunOptions<Org>): Promise<TurnResult> {
+  const usage: AgentTurnUsage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 };
+  const calls = { count: 0 };
+  try {
+    return await runTurn(opts, usage, calls);
+  } finally {
+    if (calls.count > 0 && opts.onUsage) {
+      try {
+        await opts.onUsage(usage);
+      } catch (error) {
+        console.error("agent usage callback failed", error);
+      }
+    }
+  }
+}
+
+async function runTurn<Org>(
+  opts: RunOptions<Org>,
+  usage: AgentTurnUsage,
+  calls: { count: number },
+): Promise<TurnResult> {
   const { side, system, tools, ctx, limitKey } = opts;
   const text = opts.userText.trim().slice(0, 4000);
   const display: DisplayItem[] = [];
@@ -159,6 +197,8 @@ export async function runAgent<Org>(opts: RunOptions<Org>): Promise<TurnResult> 
     } catch (error) {
       return { history: opts.history, display: [...display, { type: "error", text: errorText(error) }] };
     }
+    calls.count++;
+    addUsage(usage, response.usage);
 
     history.push({ role: "assistant", content: response.content });
     const said = textOf(response.content);

@@ -7,6 +7,7 @@ import { supplierSystem } from "@/lib/agent/supplier/prompt";
 import { supplierTools, type SupplierCtx } from "@/lib/agent/supplier/tools";
 import { requireRole } from "@/lib/auth/current";
 import { supplierForUser } from "@/lib/supplier/catalog";
+import { accessAllows, assistantAccess, lockedText, recordAgentUsage } from "@/lib/billing/ai";
 
 /** ההקשר של העוזר: המשתמש המחובר והספק שלו, מהמסד בכל קריאה (לא מהדפדפן) */
 async function context(): Promise<SupplierCtx> {
@@ -21,6 +22,12 @@ export async function sendToSupplierAgent(rawHistory: unknown, text: string): Pr
   if (!history) {
     return { history: [], display: [{ type: "error", text: "השיחה ארוכה מדי או לא תקינה. התחילו שיחה חדשה." }] };
   }
+  // בפיילוט חינם; כשהעוזר בתשלום, בלי מנוי יש מספר הודעות חינם בחודש
+  const supplierId = ctx.org.supplier.id;
+  const access = await assistantAccess({ side: "supplier", orgId: supplierId });
+  if (!accessAllows(access)) {
+    return { history, display: [{ type: "error", text: lockedText("supplier", access.kind === "locked" ? access.total : 0) }] };
+  }
   return runAgent({
     side: "supplier",
     system: supplierSystem(ctx.org.supplier.companyName),
@@ -29,6 +36,7 @@ export async function sendToSupplierAgent(rawHistory: unknown, text: string): Pr
     history,
     userText: String(text ?? ""),
     limitKey: `supplier:${ctx.userId}`,
+    onUsage: (usage) => recordAgentUsage({ userId: ctx.userId, side: "supplier", supplierId }, usage),
   });
 }
 

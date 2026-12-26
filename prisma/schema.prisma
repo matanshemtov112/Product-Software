@@ -1559,3 +1559,30 @@ model LeadEvent {
   @@index([inquiryId, kind])
   @@index([createdAt])
 }
+
+/**
+ * שימוש בעוזר ה-AI, יום אחד למשתמש ולצד (מסעדה או ספק). כל הודעה היא קריאה ל-Claude שעולה כסף:
+ * הנתונים כאן מראים למנהל כמה כל עסק משתמש, כדי לתמחר את העוזר אחרי הפיילוט, ומשמשים לספירת
+ * ההודעות החינמיות בחודש כשהעוזר בתשלום
+ */
+model AgentUsage {
+  id               String   @id @default(cuid())
+  userId           String
+  /// "customer" או "supplier"
+  side             String
+  customerId       String?
+  supplierId       String?
+  /// היום בשעון ישראל, YYYY-MM-DD
+  day              String
+  messages         Int      @default(0)
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  cacheReadTokens  Int      @default(0)
+  cacheWriteTokens Int      @default(0)
+  updatedAt        DateTime @updatedAt
+
+  @@unique([userId, side, day])
+  @@index([customerId, day])
+  @@index([supplierId, day])
+  @@index([day])
+}

@@ -28,6 +28,7 @@ export const AUDIT_LABEL: Record<string, string> = {
   "lead.dispute_rejected": "ערעור על פנייה נדחה",
   "login.success": "כניסה",
   "setting.changed": "שינוי הגדרת אתר",
+  "subscription.assistant": "מנוי לעוזר AI",
   "image.landing_consent": "אישור תמונה למסך הכניסה",
   "login.failed": "ניסיון כניסה שנכשל",
   "login.blocked": "כניסה נחסמה (יותר מדי ניסיונות)",

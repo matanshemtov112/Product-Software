@@ -2,6 +2,7 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { db } from "@/lib/db";
 import { SETTINGS, settingOn } from "@/lib/site-settings";
 import { toggleSetting } from "./actions";
+import { AssistantSection } from "./assistant-section";
 
 export const metadata = { title: "הגדרות האתר · ניהול" };
 
@@ -48,6 +49,7 @@ export default async function AdminSettings() {
           </form>
         </div>
       </section>
+      <AssistantSection />
     </div>
   );
 }
