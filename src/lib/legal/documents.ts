@@ -2,13 +2,13 @@ import type { LegalDocument, Role } from "@prisma/client";
 
 /**
  * המסמכים המשפטיים והגרסה הנוכחית של כל אחד.
- * הנוסח עצמו עדיין טיוטה שעורך דין צריך לכתוב ולאשר. כשנוסח משתנה באופן מהותי, מעלים כאן את הגרסה:
+ * הנוסח עצמו ב-src/content/legal (ממתין לאישור עורך הדין). כשנוסח משתנה באופן מהותי, מעלים כאן את הגרסה:
  * כל משתמש יתבקש לאשר מחדש בכניסה הבאה (מסך /account/terms), והאישור נשמר ב-TermsAcceptance.
  */
 export const LEGAL_DOCS: Record<LegalDocument, { version: string; title: string; href: string | null }> = {
-  TERMS: { version: "draft-2026-12-21", title: "תנאי השימוש לעסקים", href: "/terms" },
-  SUPPLIER_TERMS: { version: "draft-2026-12-21", title: "הסכם הספקים", href: "/terms/suppliers" },
-  PRIVACY: { version: "draft-2026-12-21", title: "מדיניות הפרטיות", href: "/privacy" },
+  TERMS: { version: "2026-12-26", title: "תנאי השימוש לעסקים", href: "/terms" },
+  SUPPLIER_TERMS: { version: "2026-12-26", title: "הסכם הספקים", href: "/terms/suppliers" },
+  PRIVACY: { version: "2026-12-26", title: "מדיניות הפרטיות", href: "/privacy" },
   AUTHORITY: { version: "1", title: "הצהרה על הרשאה לפעול בשם העסק", href: null },
 };
 

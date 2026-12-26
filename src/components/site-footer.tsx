@@ -17,6 +17,9 @@ export function SiteFooter() {
         <Link href="/privacy" className="hover:text-foreground hover:underline">
           פרטיות
         </Link>
+        <Link href="/accessibility" className="hover:text-foreground hover:underline">
+          הצהרת נגישות
+        </Link>
         <Link href="/cookies" className="hover:text-foreground hover:underline">
           מדיניות עוגיות
         </Link>

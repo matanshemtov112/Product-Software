@@ -1,34 +1,16 @@
-import { DraftDocument } from "@/components/legal/draft-document";
+import { LegalPage } from "@/components/legal/legal-page";
+import text from "@/content/legal/terms";
 import { LEGAL_DOCS } from "@/lib/legal/documents";
 
-export const metadata = { title: "תנאי שימוש לעסקים" };
+export const metadata = { title: "תנאי שימוש למסעדות ולעסקים" };
 
-/** תנאי השימוש לעסקים (מסעדות, מפעלים וכו׳). עובד בלי להתחבר */
-export default function TermsPage() {
+export default function Page() {
   return (
-    <DraftDocument
-      title="תנאי שימוש לעסקים"
+    <LegalPage
+      title="תנאי שימוש למסעדות ולעסקים"
       version={LEGAL_DOCS.TERMS.version}
-      intro="התנאים לשימוש באתר לעסקים שקונים מספקים: השוואת מחירים, פניות לספקים ומעקב אחרי מחירים."
-      sections={[
-        { heading: "מי מפעיל את השירות", covers: "שם המפעיל, ח.פ., כתובת ודרך ליצירת קשר" },
-        {
-          heading: "מה השירות עושה ומה לא",
-          covers: "השוואת מחירים בלבד; ההזמנה, האספקה והתשלום נעשים ישירות מול הספק ומחוץ לאתר",
-        },
-        { heading: "המחירים באחריות הספקים", covers: "הספקים מעדכנים את המחירים; האתר לא מתחייב שהמחיר מדויק או זמין" },
-        { heading: "חשבון, צוות והרשאות", covers: "מי רשאי לפתוח חשבון לעסק, אחריות המנהל על משתמשי הצוות" },
-        {
-          heading: "תפיסת מסגרת באשראי",
-          covers: "מתי נתפסת מסגרת כשמקבלים הצעה, על איזה סכום, לכמה זמן, מתי היא משתחררת ומתי נגבית עמלה",
-        },
-        { heading: "שימוש אסור", covers: "התחזות, איסוף מחירים אוטומטי, דיווחים כוזבים על ספקים" },
-        { heading: "דיווחים וחוות דעת על ספקים", covers: "אחריות המדווח, מה קורה עם הדיווח" },
-        { heading: "הגבלת אחריות", covers: "גבולות האחריות של המפעיל" },
-        { heading: "השעיה וסגירת חשבון", covers: "מתי המפעיל רשאי להשעות, ומה קורה במחיקת חשבון" },
-        { heading: "שינויים בתנאים", covers: "הודעה מראש (מוצע: 14 יום) ובקשת אישור מחדש בשינוי מהותי" },
-        { heading: "דין ושיפוט", covers: "הדין החל ובית המשפט המוסמך" },
-      ]}
+      intro="לעסקים שמשווים מחירים ושולחים פניות לספקים. מאשרים אותם בהרשמה כעסק."
+      text={text}
     />
   );
 }

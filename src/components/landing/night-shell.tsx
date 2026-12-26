@@ -57,8 +57,17 @@ export function NightFooter() {
       <div className={`${nightContainer} flex flex-wrap items-center justify-between gap-4 py-7 text-xs text-muted`}>
         <p>המחירים מוצגים ללא מע״מ</p>
         <nav aria-label="מידע משפטי" className="flex flex-wrap gap-6">
+          <Link href="/terms" className="hover:text-foreground hover:underline">
+            תנאי שימוש
+          </Link>
+          <Link href="/terms/suppliers" className="hover:text-foreground hover:underline">
+            הסכם ספקים
+          </Link>
           <Link href="/privacy" className="hover:text-foreground hover:underline">
             פרטיות
+          </Link>
+          <Link href="/accessibility" className="hover:text-foreground hover:underline">
+            הצהרת נגישות
           </Link>
           <Link href="/cookies" className="hover:text-foreground hover:underline">
             מדיניות עוגיות
