@@ -15,6 +15,8 @@ import { CustomerSidebar } from "./sidebar";
 import { LeadPromptDialog } from "./lead-prompt";
 import { leadPrompt } from "@/lib/leads";
 import { roleCan } from "@/lib/auth/permissions";
+import { AssistantFab } from "@/components/agent/assistant-fab";
+import { saliState } from "@/lib/agent/sali";
 import { switchSide } from "@/lib/auth/actions";
 
 export const dynamic = "force-dynamic";
@@ -104,6 +106,10 @@ export default async function CustomerLayout({ children }: { children: React.Rea
   const teamRole = await teamRoleOf(session.userId);
   // שאלה אחרי פנייה לספק, קופצת על המסך (ראו leadPrompt)
   const prompt = await leadPrompt(customer.id);
+  const sali = await saliState(session.userId, {
+    side: "customer",
+    orgId: customer.id,
+  });
 
   return (
     <div data-lacks={lacking(teamRole)} className="flex flex-col gap-6 md:flex-row md:items-start">
@@ -143,6 +149,14 @@ export default async function CustomerLayout({ children }: { children: React.Rea
         )}
         {children}
       </div>
+      {sali.allowed && (
+        <AssistantFab
+          href="/customer/assistant"
+          hello="צריכים עזרה עם הסל?"
+          settingsHref="/customer/notifications/settings#sali"
+          off={sali.hidden}
+        />
+      )}
       {prompt && (
         <LeadPromptDialog
           key={`${prompt.kind}:${prompt.inquiryId}`}

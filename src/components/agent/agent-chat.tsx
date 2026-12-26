@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState, useTransition } from "react";
+import { Sali, SALI_NAME } from "./sali";
 import type { AgentHistory, ConfirmResult, DisplayItem, PendingAction, TurnResult } from "@/lib/agent/types";
 
 /** מה שמוצג בצ'אט: הודעות המשתמש, תשובות העוזר וכרטיסי אישור */
@@ -137,7 +138,10 @@ export function AgentChat({
       >
         {entries.length === 0 && (
           <div className="flex flex-col gap-3">
-            <p className="text-sm text-muted">{intro}</p>
+            <div className="flex items-center gap-3">
+              <Sali mood="happy" size={72} />
+              <p className="text-sm text-muted">{intro}</p>
+            </div>
             {enabled && (
               <div className="flex flex-wrap gap-2">
                 {suggestions.map((s) => (
@@ -157,7 +161,12 @@ export function AgentChat({
         {entries.map((entry, i) => (
           <EntryView key={i} entry={entry} busy={pending} onDecide={(a, ok) => decide(i, a, ok)} />
         ))}
-        {pending && <p className="text-sm text-muted">העוזר חושב…</p>}
+        {pending && (
+          <p className="flex items-center gap-2 self-end text-sm text-muted" data-agent-thinking>
+            {SALI_NAME} חושב…
+            <Sali mood="think" size={36} className="sali-think" />
+          </p>
+        )}
         <div ref={bottom} />
       </div>
 
@@ -222,7 +231,12 @@ function EntryView({
     );
   }
   if (entry.type === "text") {
-    return <p className="max-w-[95%] self-end whitespace-pre-wrap text-sm leading-6">{entry.text}</p>;
+    return (
+      <div className="flex max-w-[95%] items-end gap-2 self-end">
+        <p className="min-w-0 whitespace-pre-wrap rounded-lg bg-background px-3 py-2 text-sm leading-6">{entry.text}</p>
+        <Sali size={32} />
+      </div>
+    );
   }
   if (entry.type === "error") {
     return (
@@ -275,7 +289,8 @@ function EntryView({
           </button>
         </div>
       ) : (
-        <p className={`text-sm ${entry.done === "ok" ? "text-accent" : entry.done === "failed" ? "text-danger" : "text-muted"}`}>
+        <p className={`flex flex-wrap items-center gap-x-1 text-sm ${entry.done === "ok" ? "text-accent" : entry.done === "failed" ? "text-danger" : "text-muted"}`}>
+          {entry.done === "ok" && <Sali mood="happy" size={28} />}
           {entry.done === "cancelled" ? "בוטל" : entry.result}
           {entry.resultLink && (
             <>

@@ -1,3 +1,4 @@
+import { Sali } from "@/components/agent/sali";
 import { AgentChat } from "@/components/agent/agent-chat";
 import { agentEnabled, NOT_CONFIGURED } from "@/lib/agent/core";
 import { CUSTOMER_SUGGESTIONS } from "@/lib/agent/customer/prompt";
@@ -16,7 +17,10 @@ export default async function AssistantPage() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-2xl font-bold">העוזר החכם</h1>
+        <h1 className="flex items-center gap-2 text-2xl font-bold">
+          <Sali size={44} />
+          העוזר החכם
+        </h1>
         <p className="text-sm text-muted">
           כתבו מה אתם צריכים, והעוזר ימצא מוצרים, יבנה ויעדכן סלים, יסביר את ההשוואה ויבדוק את הפניות שלכם. כל שינוי
           מחכה לאישור שלכם, ופניות לספקים אתם שולחים בעצמכם.
@@ -31,7 +35,7 @@ export default async function AssistantPage() {
       {note && <p className="text-xs text-muted">{note}</p>}
       <AgentChat
         storageKey={`agent:customer:${session.userId}`}
-        intro="שלום! אני העוזר של המסעדה. אפשר לבקש ממני לבנות סל, לבדוק איפה חוסכים, או לבדוק מה קורה עם הפניות. הנה כמה רעיונות:"
+        intro="שלום! אני סלי, העוזר של המסעדה. אפשר לבקש ממני לבנות סל, לבדוק איפה חוסכים, או לבדוק מה קורה עם הפניות. הנה כמה רעיונות:"
         suggestions={CUSTOMER_SUGGESTIONS}
         send={customerAgentTurn}
         disabledPlaceholder={access.kind === "locked" ? "העוזר זמין במנוי" : undefined}

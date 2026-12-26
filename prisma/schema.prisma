@@ -180,6 +180,8 @@ model User {
   deletionRequestedAt     DateTime?
   /// החשבון נמחק: הפרטים האישיים הוחלפו ב"משתמש שנמחק" ואי אפשר להיכנס אליו
   deletedAt               DateTime?
+  /// המשתמש כיבה את סלי (הדמות של העוזר החכם) מפינת המסך. העוזר עצמו נשאר זמין מהתפריט
+  saliHidden              Boolean                  @default(false)
 }
 
 /// מסמכים משפטיים שמשתמש מאשר

@@ -284,3 +284,14 @@ nav[data-navigating] a[data-pending] .text-muted {
 
 /* דף הנחיתה: לחיצה על "איך זה עובד" או "שאלות נפוצות" גוללת מהר וברכות לחלק המתאים */
 html:has(#how) { scroll-behavior: smooth; }
+
+/* סלי, הדמות של העוזר החכם: קפיצה קטנה ועדינה */
+@keyframes sali-bob {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-4px) rotate(-2deg); }
+}
+.sali-bob > img { animation: sali-bob 2.8s ease-in-out infinite; }
+.sali-think { animation: sali-bob 0.9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sali-bob > img, .sali-think { animation: none; }
+}
