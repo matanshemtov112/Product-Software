@@ -210,7 +210,8 @@ async function leadContactQuestions(now: Date): Promise<NewNotification[]> {
 async function leadWeekReminders(now: Date): Promise<NewNotification[]> {
   const leads = await db.lead.findMany({
     where: {
-      customerConfirmed: { not: false },
+      // לא ענו או ענו שכן ("not: false" ב-SQL היה מפספס את מי שלא ענה)
+      OR: [{ customerConfirmed: null }, { customerConfirmed: true }],
       createdAt: {
         lte: new Date(now.getTime() - REMIND_DAYS * DAY),
         gt: new Date(now.getTime() - STOP_ASKING_DAYS * DAY),
