@@ -15,6 +15,11 @@ export function companyDetails() {
     courtDistrict: env("COURT_DISTRICT"),
     hostingProvider: env("HOSTING_PROVIDER"),
     paymentProvider: env("PAYMENT_PROVIDER_NAME"),
+    hostingRegion: env("HOSTING_REGION"),
+    phone: env("COMPANY_PHONE"),
+    accessibilityName: env("ACCESSIBILITY_COORDINATOR_NAME"),
+    accessibilityPhone: env("ACCESSIBILITY_COORDINATOR_PHONE", process.env.COMPANY_PHONE),
+    accessibilityEmail: env("ACCESSIBILITY_COORDINATOR_EMAIL", process.env.CONTACT_EMAIL),
   };
 }
 
