@@ -4,7 +4,6 @@ import { requireRole } from "@/lib/auth/current";
 import { isManager } from "@/lib/auth/team";
 import { categoryTree } from "@/lib/categories";
 import { db } from "@/lib/db";
-import { shekels } from "@/lib/format";
 import { supplierForUser } from "@/lib/supplier/catalog";
 import { supplierLogoUrl } from "@/lib/supplier/logo";
 import { DomainPicker } from "../domain-picker";
