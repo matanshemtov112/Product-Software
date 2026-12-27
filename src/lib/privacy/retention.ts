@@ -23,6 +23,8 @@ export const RETENTION = {
   demandSignalDays: 180,
   /** מסמך אימות שנדחה */
   rejectedDocumentDays: 90,
+  /** תעודת עוסק של עסק שאושרה: אחרי האישור נשאר רק הסימון "מאומת", הקובץ נמחק */
+  approvedCustomerDocumentDays: 365,
   /** מסמך אימות שפג תוקפו */
   expiredDocumentDays: 365,
   /** תקופת החרטה אחרי בקשה למחיקת חשבון */
@@ -60,6 +62,15 @@ export async function runRetention(now = new Date()) {
       ],
     },
   });
+  // מסמכי אימות של עסקים (תעודת עוסק): שנדחו אחרי 90 יום, שאושרו אחרי שנה (הסימון "מאומת" נשאר)
+  const customerDocuments = await db.customerDocument.deleteMany({
+    where: {
+      OR: [
+        { status: "REJECTED", updatedAt: { lt: ago(now, RETENTION.rejectedDocumentDays) } },
+        { status: "APPROVED", updatedAt: { lt: ago(now, RETENTION.approvedCustomerDocumentDays) } },
+      ],
+    },
+  });
   const invoices = await purgeOldInvoices(now);
   const accounts = await finalizeDueDeletions(now);
 
@@ -70,6 +81,7 @@ export async function runRetention(now = new Date()) {
     phoneCodes: phoneCodes.count,
     demandSignals: demandSignals.count,
     documents: documents.count,
+    customerDocuments: customerDocuments.count,
     invoices,
     accounts,
   };

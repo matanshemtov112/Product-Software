@@ -57,7 +57,8 @@ export default async function CookiesPage() {
           </table>
         </div>
         <p className="mt-3 text-xs text-muted">
-          איננו שומרים מידע בזיכרון המקומי של הדפדפן (localStorage) למעקב.
+          איננו שומרים בדפדפן מידע למעקב. בזיכרון הדפדפן נשמרים רק המיקום של כפתור העוזר החכם, והשיחה עם העוזר עד
+          שסוגרים את הלשונית.
         </p>
       </Card>
 
