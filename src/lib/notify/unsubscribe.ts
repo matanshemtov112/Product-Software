@@ -1,3 +1,4 @@
+import { BUSINESS_EMAIL } from "@/lib/legal/company";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { NotificationCategory } from "@prisma/client";
 import { serverSecret } from "@/lib/auth/server-secret";
@@ -39,7 +40,7 @@ export function unsubscribeUrl(userId: string, category: NotificationCategory) {
 export function senderDetails() {
   const name = process.env.SENDER_NAME || "Supplier Trade";
   const address = process.env.SENDER_ADDRESS || "";
-  const contact = process.env.SENDER_CONTACT || process.env.EMAIL_FROM || "";
+  const contact = process.env.SENDER_CONTACT || BUSINESS_EMAIL;
   return [name, address, contact].filter(Boolean).join(" · ");
 }
 
