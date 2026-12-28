@@ -28,7 +28,7 @@ export const LEGAL_DOCS: Record<
 > = {
   TERMS: { version: "2026-12-27", title: "תנאי השימוש לעסקים", href: "/terms" },
   SUPPLIER_TERMS: {
-    version: "2026-12-27",
+    version: "2026-12-28",
     title: "הסכם הספקים",
     href: "/terms/suppliers",
   },
