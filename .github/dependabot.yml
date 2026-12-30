@@ -1,0 +1,19 @@
+# בודק כל שבוע אם יצאו עדכוני אבטחה לספריות, ופותח בקשת שינוי (PR) לעדכון.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: mvp-build
+    schedule:
+      interval: weekly
+      day: sunday
+      timezone: Asia/Jerusalem
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: mvp-build
+    schedule:
+      interval: monthly
