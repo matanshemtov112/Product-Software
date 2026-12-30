@@ -36,6 +36,7 @@ export async function sendToSupplierAgent(rawHistory: unknown, text: string): Pr
     history,
     userText: String(text ?? ""),
     limitKey: `supplier:${ctx.userId}`,
+    orgLimitKey: `supplier:${supplierId}`,
     onUsage: (usage) => recordAgentUsage({ userId: ctx.userId, side: "supplier", supplierId }, usage),
   });
 }
