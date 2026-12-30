@@ -17,9 +17,44 @@ export const AGENT_MODEL = "claude-opus-5-5";
 /** כמה סבבים של כלים מותר בתור אחד, כדי שהסוכן לא ירוץ בלי סוף */
 export const MAX_STEPS = 8;
 /** גודל מרבי של השיחה שהדפדפן שולח (בתווים); מעבר לזה מבקשים להתחיל שיחה חדשה */
-export const MAX_HISTORY_CHARS = 400_000;
-/** הודעות לסוכן לכל משתמש: כל הודעה עולה כסף */
-export const AGENT_LIMIT: Limit = { max: 60, windowMs: 60 * 60_000 };
+export const MAX_HISTORY_CHARS = 150_000;
+/** אורך מרבי של הודעה אחת לעוזר (תווים): שאלות קצרות וענייניות */
+export const MAX_MESSAGE_CHARS = 500;
+
+function envInt(name: string, fallback: number): number {
+  const n = Number(process.env[name]);
+  return Number.isInteger(n) && n > 0 ? n : fallback;
+}
+
+/**
+ * כמה הודעות מותר לשלוח לעוזר: כל הודעה עולה כסף, והעוזר נועד לשאלות עבודה ולא לשיחה ארוכה.
+ * לכל משתמש בשעה וביום, ולכל העסק יחד ביום. אפשר לשנות במשתני סביבה.
+ */
+export function agentLimits(): { userHour: Limit; userDay: Limit; orgDay: Limit } {
+  const hour = 60 * 60_000;
+  const day = 24 * hour;
+  return {
+    userHour: { max: envInt("AGENT_MAX_PER_HOUR", 15), windowMs: hour },
+    userDay: { max: envInt("AGENT_MAX_PER_DAY", 40), windowMs: day },
+    orgDay: { max: envInt("AGENT_MAX_PER_BUSINESS_DAY", 120), windowMs: day },
+  };
+}
+
+/** בודק את כל המגבלות; מחזיר הודעה למשתמש כשעבר אחת מהן */
+async function limitMessage(userKey: string, orgKey: string | undefined): Promise<string | null> {
+  const l = agentLimits();
+  if (!(await rateLimit.hit(`agent:${userKey}`, l.userHour))) {
+    const minutes = await rateLimit.retryMinutes(`agent:${userKey}`, l.userHour);
+    return `הגעתם למספר ההודעות לעוזר בשעה (${l.userHour.max}). אפשר לשאול שוב בעוד ${minutes} דקות.`;
+  }
+  if (!(await rateLimit.hit(`agent-day:${userKey}`, l.userDay))) {
+    return `הגעתם למספר ההודעות לעוזר ביום (${l.userDay.max}). אפשר להמשיך מחר, וכל הדפים באתר ממשיכים לעבוד כרגיל.`;
+  }
+  if (orgKey && !(await rateLimit.hit(`agent-org:${orgKey}`, l.orgDay))) {
+    return "העסק שלכם הגיע למספר ההודעות לעוזר להיום. אפשר להמשיך מחר, וכל הדפים באתר ממשיכים לעבוד כרגיל.";
+  }
+  return null;
+}
 /** כמה זמן כרטיס אישור בתוקף */
 const PENDING_TTL = "30m";
 
@@ -110,6 +145,8 @@ export interface RunOptions<Org> {
   userText: string;
   /** מפתח להגבלת קצב (למשל לפי משתמש) */
   limitKey: string;
+  /** מפתח להגבלה של העסק כולו (כל המשתמשים שלו יחד) */
+  orgLimitKey?: string;
   effort?: "low" | "medium" | "high";
   call?: ModelCall;
   /** נקרא פעם אחת בסוף התור, אם המודל נקרא בכלל: כמה טוקנים התור עלה (לספירת שימוש ותמחור) */
@@ -158,17 +195,13 @@ async function runTurn<Org>(
   calls: { count: number },
 ): Promise<TurnResult> {
   const { side, system, tools, ctx, limitKey } = opts;
-  const text = opts.userText.trim().slice(0, 4000);
+  const text = opts.userText.trim().slice(0, MAX_MESSAGE_CHARS);
   const display: DisplayItem[] = [];
   if (!text) return { history: opts.history, display };
   if (!opts.call && !agentEnabled()) return { history: opts.history, display: [{ type: "error", text: NOT_CONFIGURED }] };
-  if (!rateLimit.hit(`agent:${limitKey}`, AGENT_LIMIT)) {
-    const minutes = rateLimit.retryMinutes(`agent:${limitKey}`, AGENT_LIMIT);
-    return {
-      history: opts.history,
-      display: [{ type: "error", text: `שלחתם הרבה הודעות לעוזר בשעה האחרונה. נסו שוב בעוד ${minutes} דקות.` }],
-    };
-  }
+  // ההגבלה נבדקת לפני הקריאה למודל (בעבר הבדיקה לא חיכתה לתשובה מהמסד, וההגבלה לא עבדה בכלל)
+  const limited = await limitMessage(limitKey, opts.orgLimitKey);
+  if (limited) return { history: opts.history, display: [{ type: "error", text: limited }] };
 
   const history: AgentHistory = [...opts.history, { role: "user", content: text }];
   const call = opts.call ?? defaultCall;

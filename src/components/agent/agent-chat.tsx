@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { type FormEvent, useEffect, useRef, useState, useTransition } from "react";
 import { Sali, SALI_NAME } from "./sali";
+
+/** אותו מספר כמו MAX_MESSAGE_CHARS בשרת (src/lib/agent/core.ts): שאלות קצרות וענייניות */
+const MAX_MESSAGE_CHARS = 500;
 import type { AgentHistory, ConfirmResult, DisplayItem, PendingAction, TurnResult } from "@/lib/agent/types";
 
 /** מה שמוצג בצ'אט: הודעות המשתמש, תשובות העוזר וכרטיסי אישור */
@@ -185,7 +188,7 @@ export function AgentChat({
             }
           }}
           rows={2}
-          maxLength={4000}
+          maxLength={MAX_MESSAGE_CHARS}
           disabled={!enabled}
           placeholder={enabled ? placeholder : disabledPlaceholder}
           className="min-w-0 flex-1 resize-none rounded-md border border-border bg-surface px-3 py-2 text-base outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
@@ -210,6 +213,11 @@ export function AgentChat({
           )}
         </div>
       </form>
+      {text.length > MAX_MESSAGE_CHARS - 100 && (
+        <p className="text-xs text-muted" aria-live="polite">
+          {text.length}/{MAX_MESSAGE_CHARS} תווים. שאלה קצרה עובדת הכי טוב.
+        </p>
+      )}
     </div>
   );
 }

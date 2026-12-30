@@ -1,7 +1,9 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { confirmAction, parseHistory, runAgent, type ModelCall } from "./core";
+import { agentLimits, confirmAction, MAX_MESSAGE_CHARS, parseHistory, runAgent, type ModelCall } from "./core";
+import { CUSTOMER_SYSTEM } from "./customer/prompt";
+import { supplierSystem } from "./supplier/prompt";
 import type { AgentTool } from "./types";
 
 beforeAll(() => {
@@ -125,6 +127,56 @@ describe("runAgent", () => {
     const r = await runAgent({ side: "customer", system: "s", tools, ctx, history: [], userText: "x", limitKey: "e", call });
     expect(r.history).toEqual([]);
     expect(r.display[0].type).toBe("error");
+  });
+});
+
+describe("agent limits", () => {
+  const reply = () => message([{ type: "text", text: "בסדר" }], "end_turn");
+
+  it("cuts a long message to the maximum length before it reaches the model", async () => {
+    const { call, calls } = scripted(reply());
+    await runAgent({ side: "customer", system: "s", tools, ctx, history: [], userText: "א".repeat(2000), limitKey: "len", call });
+    expect(calls[0].messages.at(-1)!.content).toBe("א".repeat(MAX_MESSAGE_CHARS));
+  });
+
+  it("stops a user after the hourly limit, without calling the model", async () => {
+    const max = agentLimits().userHour.max;
+    const { call, calls } = scripted(...Array.from({ length: max + 1 }, reply));
+    for (let i = 0; i < max; i++) {
+      const r = await runAgent({ side: "customer", system: "s", tools, ctx, history: [], userText: "x", limitKey: "hour", call });
+      expect(r.display[0].type).toBe("text");
+    }
+    const blocked = await runAgent({ side: "customer", system: "s", tools, ctx, history: [], userText: "x", limitKey: "hour", call });
+    expect(blocked.display[0]).toMatchObject({ type: "error" });
+    expect(blocked.display[0].type === "error" && blocked.display[0].text).toContain("בשעה");
+    expect(calls).toHaveLength(max);
+  });
+
+  it("stops the whole business after its daily limit, across users", async () => {
+    process.env.AGENT_MAX_PER_BUSINESS_DAY = "3";
+    try {
+      const { call, calls } = scripted(...Array.from({ length: 4 }, reply));
+      for (const user of ["u-a", "u-b", "u-c"]) {
+        await runAgent({ side: "customer", system: "s", tools, ctx, history: [], userText: "x", limitKey: user, orgLimitKey: "biz", call });
+      }
+      const blocked = await runAgent({ side: "customer", system: "s", tools, ctx, history: [], userText: "x", limitKey: "u-d", orgLimitKey: "biz", call });
+      expect(blocked.display[0].type).toBe("error");
+      expect(calls).toHaveLength(3);
+    } finally {
+      delete process.env.AGENT_MAX_PER_BUSINESS_DAY;
+    }
+  });
+});
+
+describe("assistant rules", () => {
+  it("keeps both assistants on topic and away from internal data", () => {
+    for (const system of [CUSTOMER_SYSTEM, supplierSystem("ספק")]) {
+      expect(system).toContain("Scope and style (strict)");
+      expect(system).toContain("Confidentiality");
+      expect(system).toMatch(/how many businesses/);
+      expect(system).toMatch(/how the platform makes money/);
+    }
+    expect(CUSTOMER_SYSTEM).toMatch(/Never reveal, guess or hint at who an anonymous supplier is/);
   });
 });
 

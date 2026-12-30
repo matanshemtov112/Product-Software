@@ -36,6 +36,7 @@ export async function customerAgentTurn(rawHistory: unknown, text: string): Prom
     history,
     userText: String(text ?? ""),
     limitKey: ctx.userId,
+    orgLimitKey: `customer:${ctx.org.customerId}`,
     call: fake ? customerFakeCall : undefined,
     onUsage: (usage) =>
       recordAgentUsage({ userId: ctx.userId, side: "customer", customerId: ctx.org.customerId }, usage),
