@@ -39,13 +39,13 @@ class StaleFormError extends Error {}
 
 const offerSchema = z.object({
   offerId: z.string().optional(),
-  productName: z.string().trim().min(2, "נא למלא שם מוצר"),
+  productName: z.string().trim().min(2, "נא למלא שם מוצר").max(120, "שם המוצר ארוך מדי (עד 120 תווים)"),
   categoryId: z.string().min(1, "נא לבחור סוג מוצר"),
   unit: z.enum(["KG", "LITER", "UNIT"]),
   storage: z.enum(["", "DRY", "CHILLED", "FROZEN"]).default(""),
   categoryRequest: z.string().trim().max(80, "תיאור הסוג החסר ארוך מדי").optional(),
-  brand: z.string().trim().optional(),
-  supplierSku: z.string().trim().optional(),
+  brand: z.string().trim().max(60, "שם המותג ארוך מדי (עד 60 תווים)").optional(),
+  supplierSku: z.string().trim().max(60, "המק״ט ארוך מדי").optional(),
   barcode: z
     .string()
     .trim()
@@ -688,8 +688,8 @@ export async function restoreOffer(form: FormData) {
 }
 
 const profileSchema = z.object({
-  companyName: z.string().trim().min(2, "נא למלא שם חברה"),
-  contactPhone: z.string().trim().optional(),
+  companyName: z.string().trim().min(2, "נא למלא שם חברה").max(80, "שם החברה ארוך מדי (עד 80 תווים)"),
+  contactPhone: z.string().trim().max(30, "מספר טלפון ארוך מדי").optional(),
   contactEmail: z.union([z.literal(""), z.string().trim().email("אימייל לא תקין")]).optional(),
   minOrder: z.coerce.number().min(0, "מינימום הזמנה לא יכול להיות שלילי"),
   paymentTermsDays: z.coerce.number().int().min(0).max(180),

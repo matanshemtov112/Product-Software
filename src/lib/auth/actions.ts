@@ -151,7 +151,7 @@ export async function logout() {
 }
 
 const accountFields = {
-  name: z.string().trim().min(2, "שם קצר מדי"),
+  name: z.string().trim().min(2, "שם קצר מדי").max(80, "השם ארוך מדי"),
   email: z.string().trim().toLowerCase().email("אימייל לא תקין"),
   password: z.string().min(8, "סיסמה של 8 תווים לפחות"),
   // נייד ישראלי, נשמר בפורמט 052-1234567; מאומת בקוד SMS אחרי ההרשמה
@@ -184,10 +184,10 @@ const customerSchema = z.object({
   ...accountFields,
   kind: z.literal("customer"),
   contactSharing: z.literal("on", { error: "כדי להירשם צריך לאשר שהפרטים יועברו לספק כשתשלחו אליו פנייה" }),
-  businessName: z.string().trim().min(2, "נא למלא שם עסק"),
+  businessName: z.string().trim().min(2, "נא למלא שם עסק").max(80, "שם העסק ארוך מדי (עד 80 תווים)"),
   companyNumber: businessNumber("ח.פ. או מספר עוסק"),
   businessType: z.string().trim().min(2, "נא לבחור סוג עסק"),
-  city: z.string().trim().min(2, "נא למלא עיר"),
+  city: z.string().trim().min(2, "נא למלא עיר").max(60, "שם העיר ארוך מדי"),
   address: z.string().trim().max(120, "הכתובת ארוכה מדי").optional(),
   totalVolume: z.string().optional(),
   regionId: z.string().min(1, "נא לבחור אזור"),
@@ -197,7 +197,7 @@ const customerSchema = z.object({
 const supplierSchema = z.object({
   ...accountFields,
   kind: z.literal("supplier"),
-  companyName: z.string().trim().min(2, "נא למלא שם חברה"),
+  companyName: z.string().trim().min(2, "נא למלא שם חברה").max(80, "שם החברה ארוך מדי (עד 80 תווים)"),
   companyNumber: businessNumber("ח.פ."),
 });
 

@@ -81,7 +81,13 @@ export type DisplayItem =
   | { type: "pending"; action: PendingAction }
   | { type: "error"; text: string };
 
-export type AgentHistory = Anthropic.Beta.BetaMessageParam[];
+/**
+ * הודעה בשיחה. השרת חותם על כל הודעה (sig), כי השיחה נשמרת בדפדפן:
+ * כך אי אפשר לשתול תשובות מזויפות של העוזר, תוצאות כלים מזויפות או הודעות ארוכות.
+ */
+export type AgentMessage = Anthropic.Beta.BetaMessageParam & { sig?: string };
+
+export type AgentHistory = AgentMessage[];
 
 export interface TurnResult {
   history: AgentHistory;
@@ -95,4 +101,6 @@ export interface ConfirmResult {
   link?: AgentLink;
   /** הודעה שנוספת להיסטוריה כדי שהסוכן ידע מה קרה */
   note: string;
+  /** אותה הודעה, חתומה, כמו שהצ'אט מוסיף אותה לשיחה */
+  message: AgentMessage;
 }

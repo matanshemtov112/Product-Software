@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
 import { jwtVerify, SignJWT } from "jose";
 import { z } from "zod";
@@ -6,6 +7,7 @@ import type {
   ActionTool,
   AgentContext,
   AgentHistory,
+  AgentMessage,
   AgentTool,
   ConfirmResult,
   DisplayItem,
@@ -16,8 +18,8 @@ export const AGENT_MODEL = "claude-opus-5-5";
 
 /** כמה סבבים של כלים מותר בתור אחד, כדי שהסוכן לא ירוץ בלי סוף */
 export const MAX_STEPS = 8;
-/** גודל מרבי של השיחה שהדפדפן שולח (בתווים); מעבר לזה מבקשים להתחיל שיחה חדשה */
-export const MAX_HISTORY_CHARS = 150_000;
+/** גודל מרבי של השיחה שנשלחת למודל (בתווים); מעבר לזה ההודעות הישנות נזרקות */
+export const MAX_HISTORY_CHARS = 60_000;
 /** אורך מרבי של הודעה אחת לעוזר (תווים): שאלות קצרות וענייניות */
 export const MAX_MESSAGE_CHARS = 500;
 
@@ -71,15 +73,65 @@ export type ModelCall = (params: CreateParams) => Promise<Anthropic.Beta.BetaMes
 
 const defaultCall: ModelCall = (params) => new Anthropic().beta.messages.create(params);
 
-const contentSchema = z.union([z.string(), z.array(z.object({ type: z.string() }).passthrough())]);
-const historySchema = z.array(z.object({ role: z.enum(["user", "assistant"]), content: contentSchema }));
+const messageSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  content: z.union([z.string(), z.array(z.object({ type: z.string() }).passthrough())]),
+  sig: z.string().max(100),
+});
+const historySchema = z.array(messageSchema).max(400);
 
-/** בודק שהשיחה שהגיעה מהדפדפן במבנה תקין ולא גדולה מדי */
-export function parseHistory(raw: unknown): AgentHistory | null {
+/** מי מחזיק בשיחה: החתימה קשורה למשתמש ולצד, כך ששיחה של אחד לא עוברת לאחר */
+export interface HistoryOwner {
+  side: string;
+  userId: string;
+}
+
+function messageSig(owner: HistoryOwner, role: string, content: unknown) {
+  return createHmac("sha256", secret())
+    .update(`agent-history\n${owner.side}\n${owner.userId}\n${JSON.stringify([role, content])}`)
+    .digest("base64url");
+}
+
+/** חותם על הודעה שהשרת הוסיף לשיחה */
+export function signMessage(owner: HistoryOwner, message: Anthropic.Beta.BetaMessageParam): AgentMessage {
+  return { ...message, sig: messageSig(owner, message.role, message.content) } as AgentMessage;
+}
+
+function validSig(owner: HistoryOwner, m: z.infer<typeof messageSchema>) {
+  const expected = Buffer.from(messageSig(owner, m.role, m.content));
+  const given = Buffer.from(m.sig);
+  return expected.length === given.length && timingSafeEqual(expected, given);
+}
+
+/** ההודעות כמו שהן נשלחות למודל, בלי החתימות */
+function forModel(history: AgentHistory): Anthropic.Beta.BetaMessageParam[] {
+  return history.map((m) => {
+    const copy: AgentMessage = { ...m };
+    delete copy.sig;
+    return copy;
+  });
+}
+
+/** שיחה ארוכה מדי: זורקים הודעות ישנות, ומתחילים תמיד בהודעה שהמשתמש כתב */
+function trimHistory(history: AgentHistory): AgentHistory {
+  let start = 0;
+  const size = (from: number) => JSON.stringify(history.slice(from)).length;
+  while (start < history.length && size(start) > MAX_HISTORY_CHARS) {
+    start++;
+    while (start < history.length && typeof history[start].content !== "string") start++;
+  }
+  return history.slice(start);
+}
+
+/**
+ * בודק את השיחה שהגיעה מהדפדפן: מבנה תקין, וכל הודעה חתומה על ידי השרת לאותו משתמש ולאותו צד.
+ * הודעה שלא נחתמה (שתולה או ששונתה) פוסלת את כל השיחה.
+ */
+export function parseHistory(raw: unknown, owner: HistoryOwner): AgentHistory | null {
   const parsed = historySchema.safeParse(raw);
   if (!parsed.success) return null;
-  if (JSON.stringify(parsed.data).length > MAX_HISTORY_CHARS) return null;
-  return parsed.data as AgentHistory;
+  if (!parsed.data.every((m) => validSig(owner, m))) return null;
+  return trimHistory(parsed.data as AgentHistory);
 }
 
 function secret(): Uint8Array {
@@ -195,6 +247,7 @@ async function runTurn<Org>(
   calls: { count: number },
 ): Promise<TurnResult> {
   const { side, system, tools, ctx, limitKey } = opts;
+  const owner: HistoryOwner = { side, userId: ctx.userId };
   const text = opts.userText.trim().slice(0, MAX_MESSAGE_CHARS);
   const display: DisplayItem[] = [];
   if (!text) return { history: opts.history, display };
@@ -203,7 +256,7 @@ async function runTurn<Org>(
   const limited = await limitMessage(limitKey, opts.orgLimitKey);
   if (limited) return { history: opts.history, display: [{ type: "error", text: limited }] };
 
-  const history: AgentHistory = [...opts.history, { role: "user", content: text }];
+  const history: AgentHistory = [...opts.history, signMessage(owner, { role: "user", content: text })];
   const call = opts.call ?? defaultCall;
   const byName = new Map(tools.map((t) => [t.name, t]));
   const toolDefs: Anthropic.Beta.BetaTool[] = tools.map((t) => ({
@@ -225,7 +278,7 @@ async function runTurn<Org>(
         output_config: { effort: opts.effort ?? "medium" },
         system,
         tools: toolDefs,
-        messages: history,
+        messages: forModel(history),
       });
     } catch (error) {
       return { history: opts.history, display: [...display, { type: "error", text: errorText(error) }] };
@@ -233,7 +286,7 @@ async function runTurn<Org>(
     calls.count++;
     addUsage(usage, response.usage);
 
-    history.push({ role: "assistant", content: response.content });
+    history.push(signMessage(owner, { role: "assistant", content: response.content }));
     const said = textOf(response.content);
     if (said) display.push({ type: "text", text: said });
 
@@ -254,7 +307,7 @@ async function runTurn<Org>(
       if (out.display) display.push(out.display);
       results.push({ type: "tool_result", tool_use_id: use.id, content: out.text, is_error: out.isError || undefined });
     }
-    history.push({ role: "user", content: results });
+    history.push(signMessage(owner, { role: "user", content: results }));
   }
 
   display.push({ type: "error", text: "העוזר עבד על זה יותר מדי זמן ועצר. נסו לחלק את הבקשה לשלבים." });
@@ -305,7 +358,15 @@ export async function confirmAction<Org>(opts: {
   tools: AgentTool<Org>[];
   ctx: AgentContext<Org>;
 }): Promise<ConfirmResult> {
-  const fail = (summary: string): ConfirmResult => ({ ok: false, summary, note: `[הפעולה לא בוצעה: ${summary}]` });
+  const owner: HistoryOwner = { side: opts.side, userId: opts.ctx.userId };
+  const result = (ok: boolean, summary: string, note: string, link?: ConfirmResult["link"]): ConfirmResult => ({
+    ok,
+    summary,
+    link,
+    note,
+    message: signMessage(owner, { role: "user", content: note }),
+  });
+  const fail = (summary: string) => result(false, summary, `[הפעולה לא בוצעה: ${summary}]`);
   const pending = await verifyPending(opts.token);
   if (!pending || pending.side !== opts.side || pending.userId !== opts.ctx.userId) {
     return fail("האישור פג או לא תקין. בקשו מהעוזר שוב.");
@@ -319,12 +380,7 @@ export async function confirmAction<Org>(opts: {
   if (!markUsed(pending.jti)) return fail("הפעולה הזו כבר בוצעה.");
   try {
     const out = await (tool as ActionTool<Org>).execute(opts.ctx, parsed.data);
-    return {
-      ok: true,
-      summary: out.summary ?? "בוצע",
-      link: out.link,
-      note: `[המשתמש אישר את הפעולה והיא בוצעה. ${out.text}]`,
-    };
+    return result(true, out.summary ?? "בוצע", `[המשתמש אישר את הפעולה והיא בוצעה. ${out.text}]`, out.link);
   } catch (error) {
     // פעולה שנכשלה אפשר לנסות שוב
     used.delete(pending.jti);
@@ -333,9 +389,9 @@ export async function confirmAction<Org>(opts: {
   }
 }
 
-/** המשתמש לחץ "ביטול": רק הערה להיסטוריה */
-export function cancelNote(title: string) {
-  return `[המשתמש ביטל את הפעולה "${title}". אל תבצע אותה בלי בקשה חדשה.]`;
+/** המשתמש לחץ "ביטול": רק הערה חתומה להיסטוריה */
+export function cancelNote(owner: HistoryOwner, title: string): AgentMessage {
+  return signMessage(owner, { role: "user", content: `[המשתמש ביטל את הפעולה "${title}". אל תבצע אותה בלי בקשה חדשה.]` });
 }
 
 function errorText(error: unknown) {
