@@ -6,7 +6,7 @@ import { Sali, SALI_NAME } from "./sali";
 
 /** אותו מספר כמו MAX_MESSAGE_CHARS בשרת (src/lib/agent/core.ts): שאלות קצרות וענייניות */
 const MAX_MESSAGE_CHARS = 500;
-import type { AgentHistory, ConfirmResult, DisplayItem, PendingAction, TurnResult } from "@/lib/agent/types";
+import type { AgentHistory, AgentMessage, ConfirmResult, DisplayItem, PendingAction, TurnResult } from "@/lib/agent/types";
 
 /** מה שמוצג בצ'אט: הודעות המשתמש, תשובות העוזר וכרטיסי אישור */
 type Entry =
@@ -57,7 +57,7 @@ export function AgentChat({
   suggestions: string[];
   send: (history: AgentHistory, text: string) => Promise<TurnResult>;
   confirm: (token: string) => Promise<ConfirmResult>;
-  cancel: (title: string) => Promise<string>;
+  cancel: (title: string) => Promise<AgentMessage>;
   enabled: boolean;
   /** הטקסט בתיבת ההודעה כשהעוזר לא זמין */
   disabledPlaceholder?: string;
@@ -106,23 +106,22 @@ export function AgentChat({
 
   const decide = (index: number, action: PendingAction, approve: boolean) => {
     startTransition(async () => {
-      let note: string;
+      let note: AgentMessage | null = null;
       let update: Partial<Entry>;
       try {
         if (approve) {
           const r = await confirm(action.token);
-          note = r.note;
+          note = r.message;
           update = { done: r.ok ? "ok" : "failed", result: r.summary, resultLink: r.link };
         } else {
           note = await cancel(action.card.title);
           update = { done: "cancelled" };
         }
       } catch {
-        note = "[הפעולה לא בוצעה בגלל תקלה]";
         update = { done: "failed", result: "משהו השתבש. נסו שוב." };
       }
       // ההערה נכנסת לשיחה, כדי שהעוזר ידע בתור הבא מה אושר ומה בוטל
-      setHistory((h) => [...h, { role: "user", content: note }]);
+      if (note) setHistory((h) => [...h, note]);
       setEntries((list) => list.map((en, i) => (i === index ? ({ ...en, ...update } as Entry) : en)));
     });
   };

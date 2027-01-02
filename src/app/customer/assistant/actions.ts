@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/auth/current";
 import { cancelNote, confirmAction, parseHistory, runAgent } from "@/lib/agent/core";
 import { CUSTOMER_SYSTEM } from "@/lib/agent/customer/prompt";
 import { CUSTOMER_TOOLS, type CustomerOrg } from "@/lib/agent/customer/tools";
-import type { AgentContext, ConfirmResult, TurnResult } from "@/lib/agent/types";
+import type { AgentContext, AgentMessage, ConfirmResult, TurnResult } from "@/lib/agent/types";
 import { customerForUser } from "@/lib/customer/quotes";
 import { customerFakeCall, customerFakeEnabled } from "@/lib/agent/customer/dev-fake";
 import { accessAllows, assistantAccess, lockedText, recordAgentUsage } from "@/lib/billing/ai";
@@ -18,9 +18,9 @@ async function context(): Promise<AgentContext<CustomerOrg>> {
 
 export async function customerAgentTurn(rawHistory: unknown, text: string): Promise<TurnResult> {
   const ctx = await context();
-  const history = parseHistory(rawHistory);
+  const history = parseHistory(rawHistory, { side: "customer", userId: ctx.userId });
   if (!history) {
-    return { history: [], display: [{ type: "error", text: "השיחה ארוכה מדי. התחילו שיחה חדשה." }] };
+    return { history: [], display: [{ type: "error", text: "השיחה לא תקינה. התחלנו שיחה חדשה, נסו לשאול שוב." }] };
   }
   // בפיילוט חינם; כשהעוזר בתשלום, בלי מנוי יש מספר הודעות חינם בחודש
   const access = await assistantAccess({ side: "customer", orgId: ctx.org.customerId });
@@ -48,7 +48,7 @@ export async function customerAgentConfirm(token: string): Promise<ConfirmResult
   return confirmAction({ side: "customer", token: String(token ?? ""), tools: CUSTOMER_TOOLS, ctx });
 }
 
-export async function customerAgentCancel(title: string): Promise<string> {
-  await requireRole("CUSTOMER");
-  return cancelNote(String(title ?? "").slice(0, 200));
+export async function customerAgentCancel(title: string): Promise<AgentMessage> {
+  const session = await requireRole("CUSTOMER");
+  return cancelNote({ side: "customer", userId: session.userId }, String(title ?? "").slice(0, 200));
 }

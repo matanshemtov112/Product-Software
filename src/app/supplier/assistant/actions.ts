@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { cancelNote, confirmAction, parseHistory, runAgent } from "@/lib/agent/core";
-import type { ConfirmResult, TurnResult } from "@/lib/agent/types";
+import type { AgentMessage, ConfirmResult, TurnResult } from "@/lib/agent/types";
 import { supplierSystem } from "@/lib/agent/supplier/prompt";
 import { supplierTools, type SupplierCtx } from "@/lib/agent/supplier/tools";
 import { requireRole } from "@/lib/auth/current";
@@ -18,9 +18,9 @@ async function context(): Promise<SupplierCtx> {
 
 export async function sendToSupplierAgent(rawHistory: unknown, text: string): Promise<TurnResult> {
   const ctx = await context();
-  const history = parseHistory(rawHistory);
+  const history = parseHistory(rawHistory, { side: "supplier", userId: ctx.userId });
   if (!history) {
-    return { history: [], display: [{ type: "error", text: "השיחה ארוכה מדי או לא תקינה. התחילו שיחה חדשה." }] };
+    return { history: [], display: [{ type: "error", text: "השיחה לא תקינה. התחלנו שיחה חדשה, נסו לשאול שוב." }] };
   }
   // בפיילוט חינם; כשהעוזר בתשלום, בלי מנוי יש מספר הודעות חינם בחודש
   const supplierId = ctx.org.supplier.id;
@@ -48,7 +48,7 @@ export async function confirmSupplierAction(token: string): Promise<ConfirmResul
   return result;
 }
 
-export async function cancelSupplierAction(title: string): Promise<string> {
-  await requireRole("SUPPLIER");
-  return cancelNote(String(title ?? "").slice(0, 200));
+export async function cancelSupplierAction(title: string): Promise<AgentMessage> {
+  const session = await requireRole("SUPPLIER");
+  return cancelNote({ side: "supplier", userId: session.userId }, String(title ?? "").slice(0, 200));
 }
