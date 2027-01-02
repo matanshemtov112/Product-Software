@@ -14,11 +14,11 @@ describe("marketPosition", () => {
     expect(marketPosition(1100, [1000, 1050, 1100, 1300])).toEqual({ band: "TOP" });
   });
 
-  it("bands by the cut needed to reach the third cheapest", () => {
-    const others = [900, 950, 1000, 1500];
-    expect(marketPosition(1040, others)).toEqual({ band: "NEAR" }); // ~3.8%
-    expect(marketPosition(1100, others)).toEqual({ band: "FAR" }); // ~9.1%
-    expect(marketPosition(1300, others)).toEqual({ band: "VERY_FAR" }); // ~23%
+  it("bands by the cut needed to reach the average of the three cheapest", () => {
+    const others = [940, 950, 960, 1500]; // ממוצע 3 הזולים: 950
+    expect(marketPosition(990, others)).toEqual({ band: "NEAR" }); // ~4%
+    expect(marketPosition(1050, others)).toEqual({ band: "FAR" }); // ~9.5%
+    expect(marketPosition(1300, others)).toEqual({ band: "VERY_FAR" }); // ~27%
   });
 
   it("never exposes a market price, rank or supplier count", () => {

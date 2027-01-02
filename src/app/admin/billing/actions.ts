@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit";
 import { adminAction } from "@/lib/auth/admin";
 import { attemptCharge, syncBillingStatus } from "@/lib/billing/charges";
+import { freeDays, freeUntilFrom } from "@/lib/billing/lead-billing";
 import { db } from "@/lib/db";
 
 /** אדמין: ניסיון חיוב עכשיו, סימון כשולם (תשלום שהתקבל בדרך אחרת), או ויתור על החיוב */
@@ -65,6 +66,29 @@ export async function setFreeUntil(form: FormData) {
       from: supplier.freeUntil?.toISOString() ?? null,
       to: freeUntil?.toISOString() ?? null,
     },
+  });
+  revalidatePath("/admin/billing");
+}
+
+/**
+ * אדמין, ביום שמתחילים לגבות: כל ספק שכבר אושר (ספקי הפיילוט) מקבל 30 יום בחינם מהיום,
+ * כמו שכתוב בהסכם הספקים (סעיף 9.1 ונספח א.2). ספק שתקופת החינם שלו ארוכה יותר לא משתנה.
+ */
+export async function pilotFreeMonth() {
+  await adminAction();
+  const until = freeUntilFrom(new Date());
+  const result = await db.supplier.updateMany({
+    where: {
+      status: { in: ["APPROVED", "SUSPENDED"] },
+      OR: [{ freeUntil: null }, { freeUntil: { lt: until } }],
+    },
+    data: { freeUntil: until },
+  });
+  await audit({
+    action: "billing.pilot_free_month",
+    targetType: "supplier",
+    targetId: "all",
+    details: { until: until.toISOString(), days: freeDays(), suppliers: result.count },
   });
   revalidatePath("/admin/billing");
 }

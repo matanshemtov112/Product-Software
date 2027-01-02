@@ -26,14 +26,14 @@ export const LEGAL_DOCS: Record<
     checkbox?: string;
   }
 > = {
-  TERMS: { version: "2026-12-27", title: "תנאי השימוש לעסקים", href: "/terms" },
+  TERMS: { version: "2027-01-02", title: "תנאי השימוש לעסקים", href: "/terms" },
   SUPPLIER_TERMS: {
-    version: "2026-12-27",
+    version: "2027-01-02",
     title: "הסכם הספקים",
     href: "/terms/suppliers",
   },
   PRIVACY: {
-    version: "2026-12-27",
+    version: "2027-01-02",
     title: "מדיניות הפרטיות",
     href: "/privacy",
   },
@@ -50,7 +50,7 @@ export const LEGAL_DOCS: Record<
     checkbox: CONTACT_SHARING_TEXT,
   },
   PAYMENT_ANNEX: {
-    version: "2026-12-27",
+    version: "2027-01-02",
     title: "נספח התשלום לפי פנייה",
     href: "/terms/suppliers#annex",
   },

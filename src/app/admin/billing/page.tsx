@@ -5,13 +5,14 @@ import {
   billingActive,
   billingProvider,
   CHARGE_DAY,
+  freeDays,
   graceDays,
   priceTable,
 } from "@/lib/billing/lead-billing";
 import { db } from "@/lib/db";
 import { shekels } from "@/lib/format";
 import { monthLabel } from "@/lib/leads";
-import { adminCharge, setFreeUntil } from "./actions";
+import { adminCharge, pilotFreeMonth, setFreeUntil } from "./actions";
 
 export const metadata = { title: "חיובי ספקים" };
 
@@ -99,6 +100,20 @@ export default async function AdminBilling() {
       </section>
       <section className="rounded-lg border border-border bg-surface p-4">
         <h2 className="mb-2 font-semibold">מצב החיוב של הספקים</h2>
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-muted">
+            ביום שמתחילים לגבות: לפי ההסכם, ספקי הפיילוט מקבלים {freeDays()} יום
+            בחינם מאותו יום.
+          </span>
+          <ConfirmForm
+            action={pilotFreeMonth}
+            fields={{}}
+            confirm={`לתת לכל הספקים שכבר אושרו ${freeDays()} יום בחינם מהיום?`}
+            className="text-accent-text hover:underline"
+          >
+            לתת לספקי הפיילוט {freeDays()} יום בחינם מהיום
+          </ConfirmForm>
+        </div>
         <table className="w-full text-sm">
           <thead>
             <tr className="text-muted">
